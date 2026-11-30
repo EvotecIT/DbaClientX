@@ -81,8 +81,8 @@ public abstract partial class DatabaseClientBase
             GetProviderErrorKind(exception));
 
     /// <summary>Creates a safe diagnostic for a native provider failure at a command boundary.</summary>
-    internal DbaQueryExecutionException CreateProviderFailureException(DbException exception)
-        => CreateQueryExecutionException("The database operation failed.", null, exception);
+    internal DbaQueryExecutionException CreateProviderFailureException(DbException exception, string? commandText)
+        => CreateQueryExecutionException("The database operation failed.", commandText, exception);
 
     /// <summary>Returns a provider-native numeric error code suitable for public diagnostics.</summary>
     protected virtual int? GetProviderErrorCode(Exception exception)

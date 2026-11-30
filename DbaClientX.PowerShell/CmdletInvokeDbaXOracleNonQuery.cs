@@ -90,7 +90,7 @@ public sealed class CmdletInvokeDbaXOracleNonQuery : PSCmdlet {
                 : oracle.ExecuteNonQuery(Server, Database, resolvedUsername, resolvedPassword, Query, parameters);
             WriteObject(affected);
         } catch (Exception ex) {
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracleNonQuery", Database);
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracleNonQuery", Database, Query);
         }
     }
 }

@@ -26,6 +26,8 @@ public class InvokeDbaXQueryCmdletTests
     {
         const string querySecret = "statement-secret-value";
         const string providerSecret = "provider-secret-value";
+        string query = $"SELECT '{querySecret}'";
+        string fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(query))).ToLowerInvariant();
         Exception? inner = number == -2146893019
             ? nativeTls
                 ? new System.ComponentModel.Win32Exception(number, providerSecret)
@@ -43,7 +45,7 @@ public class InvokeDbaXQueryCmdletTests
             powerShell.AddCommand("Invoke-DbaXQuery")
                 .AddParameter("Server", "localhost")
                 .AddParameter("Database", "master")
-                .AddParameter("Query", $"SELECT '{querySecret}'")
+                .AddParameter("Query", query)
                 .AddParameter("ReturnType", returnType)
                 .AddParameter("ErrorAction", errorAction);
             if (stream) powerShell.AddParameter("Stream");
@@ -70,6 +72,7 @@ public class InvokeDbaXQueryCmdletTests
 
             Assert.Contains(expectedMessage, record.Exception.Message, StringComparison.Ordinal);
             Assert.Contains($"Provider error code: {number}", record.Exception.Message, StringComparison.Ordinal);
+            Assert.Contains($"Statement fingerprint: {fingerprint}", record.Exception.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(providerSecret, record.Exception.ToString(), StringComparison.Ordinal);
             Assert.DoesNotContain(querySecret, record.Exception.ToString(), StringComparison.Ordinal);
         }

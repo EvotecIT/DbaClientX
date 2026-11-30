@@ -149,7 +149,7 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
                 }
             }
         } catch (Exception ex) {
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracle", Database);
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracle", Database, Query);
         }
     }
 

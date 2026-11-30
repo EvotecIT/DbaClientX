@@ -130,7 +130,7 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
             var affected = sqlServer.ExecuteNonQuery(connectionString, Query, parameters);
             WriteObject(affected);
         } catch (Exception ex) {
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXNonQuery", Database);
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXNonQuery", Database, Query);
         }
     }
 

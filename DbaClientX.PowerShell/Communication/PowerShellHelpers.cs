@@ -219,12 +219,12 @@ internal static class PowerShellHelpers
         }
     }
 
-    internal static string GetSafeErrorMessage(Exception exception)
+    internal static string GetSafeErrorMessage(Exception exception, string? commandText = null)
     {
         if (exception == null) throw new ArgumentNullException(nameof(exception));
         if (exception is DbException providerException)
         {
-            return CreateSafeProviderFailure(providerException).Message;
+            return CreateSafeProviderFailure(providerException, commandText).Message;
         }
 
         return IsTrustedLibraryException(exception)
@@ -233,7 +233,7 @@ internal static class PowerShellHelpers
     }
 
     /// <summary>Projects a native streaming or connection failure using the same provider diagnostics as buffered queries.</summary>
-    private static DbaQueryExecutionException CreateSafeProviderFailure(DbException exception)
+    private static DbaQueryExecutionException CreateSafeProviderFailure(DbException exception, string? commandText)
     {
         using DatabaseClientBase? provider = exception switch
         {
@@ -244,24 +244,24 @@ internal static class PowerShellHelpers
             Microsoft.Data.Sqlite.SqliteException => new SQLite(),
             _ => null
         };
-        return provider?.CreateProviderFailureException(exception)
-            ?? new DbaQueryExecutionException("The database operation failed.", null, exception);
+        return provider?.CreateProviderFailureException(exception, commandText)
+            ?? new DbaQueryExecutionException("The database operation failed.", commandText, exception);
     }
 
     /// <summary>Honors ErrorAction while keeping native provider details out of cmdlet errors.</summary>
-    internal static void ReportExecutionError(PSCmdlet cmdlet, Exception exception, ActionPreference errorAction, string errorId, object? target)
+    internal static void ReportExecutionError(PSCmdlet cmdlet, Exception exception, ActionPreference errorAction, string errorId, object? target, string? commandText = null)
     {
         if (errorAction == ActionPreference.Stop)
         {
             if (exception is DbException providerException)
             {
-                throw CreateSafeProviderFailure(providerException);
+                throw CreateSafeProviderFailure(providerException, commandText);
             }
 
             ExceptionDispatchInfo.Capture(exception).Throw();
         }
 
-        var error = CreateSafeErrorRecord(exception, errorId, target);
+        var error = CreateSafeErrorRecord(exception, errorId, target, commandText);
         if (cmdlet is AsyncPSCmdlet asyncCmdlet)
         {
             asyncCmdlet.WriteError(error);
@@ -273,7 +273,7 @@ internal static class PowerShellHelpers
     }
 
     /// <summary>Sanitizes native failures in commands that already report execution failures as terminating errors.</summary>
-    internal static async Task ExecuteWithSafeProviderErrorsAsync(Func<Task> execute)
+    internal static async Task ExecuteWithSafeProviderErrorsAsync(Func<Task> execute, string commandText)
     {
         try
         {
@@ -281,7 +281,7 @@ internal static class PowerShellHelpers
         }
         catch (DbException exception)
         {
-            throw CreateSafeProviderFailure(exception);
+            throw CreateSafeProviderFailure(exception, commandText);
         }
     }
 
@@ -294,7 +294,7 @@ internal static class PowerShellHelpers
         => string.Equals(assemblyName, "DbaClientX.Core", StringComparison.OrdinalIgnoreCase) ||
            assemblyName?.StartsWith("DbaClientX.", StringComparison.OrdinalIgnoreCase) == true;
 
-    internal static ErrorRecord CreateSafeErrorRecord(Exception exception, string errorId, object? target = null)
+    internal static ErrorRecord CreateSafeErrorRecord(Exception exception, string errorId, object? target = null, string? commandText = null)
     {
         if (exception == null) throw new ArgumentNullException(nameof(exception));
         if (string.IsNullOrWhiteSpace(errorId)) throw new ArgumentException("Error identifier cannot be empty.", nameof(errorId));
@@ -306,7 +306,7 @@ internal static class PowerShellHelpers
             InvalidOperationException or DbaClientXException => ErrorCategory.InvalidOperation,
             _ => ErrorCategory.NotSpecified
         };
-        var safeException = new DbaClientXException(GetSafeErrorMessage(exception));
+        var safeException = new DbaClientXException(GetSafeErrorMessage(exception, commandText));
         return new ErrorRecord(
             safeException,
             errorId + "." + exception.GetType().Name,

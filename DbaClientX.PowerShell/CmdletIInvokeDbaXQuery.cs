@@ -352,7 +352,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 }
             }
         } catch (Exception ex) {
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXQuery", Database);
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXQuery", Database, string.IsNullOrEmpty(StoredProcedure) ? Query : StoredProcedure);
         }
     }
 

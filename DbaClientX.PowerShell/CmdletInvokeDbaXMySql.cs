@@ -153,7 +153,7 @@ public sealed class CmdletInvokeDbaXMySql : AsyncPSCmdlet {
                 }
             }
         } catch (Exception ex) {
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXMySql", Database);
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXMySql", Database, Query);
         }
     }
 
