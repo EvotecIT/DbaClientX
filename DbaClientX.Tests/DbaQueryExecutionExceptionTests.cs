@@ -77,7 +77,7 @@ public sealed class DbaQueryExecutionExceptionTests
     [Theory]
     [InlineData(-2)]
     [InlineData(1205)]
-    public void ToString_RendersNativeErrorCodeWithoutProviderDetails(int errorCode)
+    public void Message_RendersNativeErrorCodeWithoutProviderDetails(int errorCode)
     {
         const string secret = "provider-and-query-secret";
         var native = new InvalidOperationException(secret);
@@ -88,12 +88,12 @@ public sealed class DbaQueryExecutionExceptionTests
             native,
             providerErrorCode: errorCode);
 
-        string rendered = exception.ToString();
+        string rendered = exception.Message;
 
         Assert.Contains($"Provider error code: {errorCode}", rendered, StringComparison.Ordinal);
         Assert.DoesNotContain(secret, rendered, StringComparison.Ordinal);
         Assert.Contains(exception.QueryFingerprint!, rendered, StringComparison.Ordinal);
-        Assert.Equal("Database operation failed. Statement fingerprint: " + exception.QueryFingerprint + ".", exception.Message);
+        Assert.StartsWith("Database operation failed. Statement fingerprint: " + exception.QueryFingerprint + ".", rendered, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -128,9 +128,24 @@ public sealed class DbaQueryExecutionExceptionTests
         DbaQueryExecutionException exception = provider.Wrap(native);
 
         Assert.Equal(PostgresErrorCodes.UndefinedTable, exception.ProviderSqlState);
+        Assert.Null(exception.ProviderErrorCode);
         Assert.Equal(DbaProviderErrorKind.MissingTable, exception.ProviderErrorKind);
         Assert.Equal(typeof(PostgresException).FullName, exception.ProviderExceptionType);
+        Assert.Contains($"SQLSTATE: {PostgresErrorCodes.UndefinedTable}", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Provider error code", exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("provider-secret", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PostgreSqlTimeout_ReportsCauseWithoutNativeExceptionText()
+    {
+        const string secret = "native-timeout-diagnostic";
+        using var provider = new PostgreSqlExceptionFactory();
+        var exception = provider.Wrap(new NpgsqlException(secret, new TimeoutException(secret)));
+
+        Assert.Equal(DbaProviderErrorKind.Timeout, exception.ProviderErrorKind);
+        Assert.Contains("The database operation timed out", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, exception.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

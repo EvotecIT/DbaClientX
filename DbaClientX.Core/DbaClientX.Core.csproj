@@ -42,6 +42,7 @@
     <InternalsVisibleTo Include="DbaClientX.PostgreSql" />
     <InternalsVisibleTo Include="DbaClientX.MySql" />
     <InternalsVisibleTo Include="DbaClientX.Oracle" />
+    <InternalsVisibleTo Include="DBAClientX.PowerShell" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Diagnostics.DiagnosticSource" />

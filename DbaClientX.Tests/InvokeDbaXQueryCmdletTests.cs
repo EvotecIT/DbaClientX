@@ -12,6 +12,79 @@ namespace DbaClientX.Tests;
 [Collection(CmdletFactoryCollection.Name)]
 public class InvokeDbaXQueryCmdletTests
 {
+    [Theory]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, -2146893019, true, "issuing authority is not trusted")]
+    [InlineData(true, ReturnType.PSObject, ActionPreference.Continue, -2146893019, true, "issuing authority is not trusted")]
+    [InlineData(true, ReturnType.DataRow, ActionPreference.Continue, -2146893019, true, "issuing authority is not trusted")]
+    [InlineData(true, ReturnType.PSObject, ActionPreference.Stop, -2146893019, true, "issuing authority is not trusted")]
+    [InlineData(true, ReturnType.DataRow, ActionPreference.Stop, -2146893019, true, "issuing authority is not trusted")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, -2146893019, false, "The TLS handshake failed")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 18456, false, "Database login failed")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, -2, false, "The database operation timed out")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 102, false, "Provider error code: 102")]
+    public void Query_ReportsSafeProviderDiagnostics(bool stream, ReturnType returnType, ActionPreference errorAction, int number, bool nativeTls, string expectedMessage)
+    {
+        const string querySecret = "statement-secret-value";
+        const string providerSecret = "provider-secret-value";
+        Exception? inner = number == -2146893019
+            ? nativeTls
+                ? new System.ComponentModel.Win32Exception(number, providerSecret)
+                : new System.Security.Authentication.AuthenticationException(providerSecret)
+            : null;
+        var native = ProviderRetryTests.CreateSqlException(providerSecret, inner, (number, 16, 0));
+        native.Data["parameter"] = providerSecret;
+        CmdletIInvokeDbaXQuery.SqlServerFactory = () => new ProviderFailureSqlServer(native);
+
+        try
+        {
+            var state = InitialSessionState.CreateDefault();
+            state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQuery", typeof(CmdletIInvokeDbaXQuery), null));
+            using var powerShell = PowerShell.Create(state);
+            powerShell.AddCommand("Invoke-DbaXQuery")
+                .AddParameter("Server", "localhost")
+                .AddParameter("Database", "master")
+                .AddParameter("Query", $"SELECT '{querySecret}'")
+                .AddParameter("ReturnType", returnType)
+                .AddParameter("ErrorAction", errorAction);
+            if (stream) powerShell.AddParameter("Stream");
+
+            ErrorRecord record;
+            if (errorAction == ActionPreference.Stop)
+            {
+                record = Assert.ThrowsAny<RuntimeException>(() => powerShell.Invoke()).ErrorRecord;
+                Exception? current = record.Exception;
+                while (current != null && current is not DbaQueryExecutionException)
+                {
+                    current = current.InnerException;
+                }
+
+                Assert.Equal(number, Assert.IsType<DbaQueryExecutionException>(current).ProviderErrorCode);
+            }
+            else
+            {
+                Assert.Empty(powerShell.Invoke());
+                record = Assert.Single(powerShell.Streams.Error);
+                string expectedType = stream ? nameof(SqlException) : nameof(DbaQueryExecutionException);
+                Assert.StartsWith($"InvokeDbaXQuery.{expectedType},", record.FullyQualifiedErrorId, StringComparison.Ordinal);
+            }
+
+            Assert.Contains(expectedMessage, record.Exception.Message, StringComparison.Ordinal);
+            Assert.Contains($"Provider error code: {number}", record.Exception.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(providerSecret, record.Exception.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(querySecret, record.Exception.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            CmdletIInvokeDbaXQuery.SqlServerFactory = () => new SqlServer();
+        }
+    }
+
+    private sealed class ProviderFailureSqlServer(SqlException exception) : SqlServer
+    {
+        protected override Task OpenConnectionAsync(SqlConnection connection, CancellationToken cancellationToken)
+            => Task.FromException(exception);
+    }
+
     [Fact]
     public void DataTableReturnType_EmitsSingleDataTable()
     {

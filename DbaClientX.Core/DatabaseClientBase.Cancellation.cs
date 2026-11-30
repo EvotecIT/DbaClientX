@@ -70,7 +70,7 @@ public abstract partial class DatabaseClientBase
     /// <summary>Creates a query failure that retains only safe provider classification metadata.</summary>
     protected DbaQueryExecutionException CreateQueryExecutionException(
         string message,
-        string commandText,
+        string? commandText,
         Exception exception)
         => new(
             message,
@@ -80,11 +80,13 @@ public abstract partial class DatabaseClientBase
             GetProviderSqlState(exception),
             GetProviderErrorKind(exception));
 
+    /// <summary>Creates a safe diagnostic for a native provider failure at a command boundary.</summary>
+    internal DbaQueryExecutionException CreateProviderFailureException(DbException exception)
+        => CreateQueryExecutionException("The database operation failed.", null, exception);
+
     /// <summary>Returns a provider-native numeric error code suitable for public diagnostics.</summary>
     protected virtual int? GetProviderErrorCode(Exception exception)
-        => exception is DbaQueryExecutionException queryException
-            ? queryException.ProviderErrorCode
-            : (exception as System.Data.Common.DbException)?.ErrorCode;
+        => DbaQueryExecutionException.GetFallbackProviderErrorCode(exception);
 
     /// <summary>Returns a provider SQLSTATE suitable for public diagnostics.</summary>
     protected virtual string? GetProviderSqlState(Exception exception)
@@ -94,9 +96,12 @@ public abstract partial class DatabaseClientBase
 
     /// <summary>Returns a portable provider failure category suitable for public diagnostics.</summary>
     protected virtual DbaProviderErrorKind GetProviderErrorKind(Exception exception)
-        => exception is DbaQueryExecutionException queryException
-            ? queryException.ProviderErrorKind
-            : DbaProviderErrorKind.Unknown;
+        => exception switch
+        {
+            DbaQueryExecutionException queryException => queryException.ProviderErrorKind,
+            TimeoutException => DbaProviderErrorKind.Timeout,
+            _ => DbaProviderErrorKind.Unknown
+        };
 
     /// <summary>Creates a standard caller-cancellation exception while retaining only sanitized provider context.</summary>
     protected static OperationCanceledException CreateCallerCancellationException(

@@ -18,6 +18,25 @@ namespace DbaClientX.Tests;
 [Collection(CmdletFactoryCollection.Name)]
 public class StreamedDataTableCmdletTests
 {
+    [Fact]
+    public void InvokeDbaXQueryStream_ReportsSqliteCodeWithoutStatementIdentifiers()
+    {
+        const string sensitiveName = "private_missing_table";
+        var state = InitialSessionState.CreateDefault();
+        state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQueryStream", typeof(CmdletInvokeDbaXQueryStream), null));
+        using var powerShell = PowerShell.Create(state);
+        powerShell.AddCommand("Invoke-DbaXQueryStream")
+            .AddParameter("Provider", "SQLite")
+            .AddParameter("ConnectionString", "Data Source=:memory:")
+            .AddParameter("Query", $"SELECT * FROM {sensitiveName}");
+
+        var error = Assert.ThrowsAny<RuntimeException>(() => powerShell.Invoke()).ErrorRecord;
+
+        Assert.Contains("Provider error code: 1", error.Exception.Message, StringComparison.Ordinal);
+        Assert.Contains("category: MissingTable", error.Exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(sensitiveName, error.Exception.ToString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(ReturnType.DataTable)]
     [InlineData(ReturnType.DataSet)]

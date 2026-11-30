@@ -312,10 +312,17 @@ public partial class PostgreSql
 
     /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
-        => FindPostgresException(exception) is PostgresException postgresException &&
-           PostgreSqlTableCopyAdapter.IsMissingTableSqlState(postgresException.SqlState)
-            ? DbaProviderErrorKind.MissingTable
+    {
+        if (FindPostgresException(exception) is PostgresException postgresException &&
+            PostgreSqlTableCopyAdapter.IsMissingTableSqlState(postgresException.SqlState))
+        {
+            return DbaProviderErrorKind.MissingTable;
+        }
+
+        return exception is NpgsqlException { InnerException: TimeoutException }
+            ? DbaProviderErrorKind.Timeout
             : base.GetProviderErrorKind(exception);
+    }
 
     private static PostgresException? FindPostgresException(Exception exception)
     {

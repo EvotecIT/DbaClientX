@@ -245,12 +245,7 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
         }
         catch (Exception ex)
         {
-            if (_errorAction == ActionPreference.Stop)
-            {
-                throw;
-            }
-
-            WriteError(PowerShellHelpers.CreateSafeErrorRecord(ex, "WriteDbaXTableData", DestinationTable));
+            PowerShellHelpers.ReportExecutionError(this, ex, _errorAction, "WriteDbaXTableData", DestinationTable);
         }
     }
 

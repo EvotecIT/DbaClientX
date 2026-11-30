@@ -115,10 +115,7 @@ public sealed class CmdletInvokeDbaXMySqlScalar : AsyncPSCmdlet {
                     break;
             }
         } catch (Exception ex) {
-            if (ErrorAction == ActionPreference.Stop) {
-                throw;
-            }
-            WriteError(PowerShellHelpers.CreateSafeErrorRecord(ex, "InvokeDbaXMySqlScalar", Database));
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXMySqlScalar", Database);
         }
     }
 

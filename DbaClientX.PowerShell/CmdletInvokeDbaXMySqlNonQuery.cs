@@ -92,10 +92,7 @@ public sealed class CmdletInvokeDbaXMySqlNonQuery : PSCmdlet {
                 : mySql.ExecuteNonQuery(Server, Database, resolvedUsername, resolvedPassword, Query, parameters);
             WriteObject(affected);
         } catch (Exception ex) {
-            if (ErrorAction == ActionPreference.Stop) {
-                throw;
-            }
-            WriteError(PowerShellHelpers.CreateSafeErrorRecord(ex, "InvokeDbaXMySqlNonQuery", Database));
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXMySqlNonQuery", Database);
         }
     }
 }

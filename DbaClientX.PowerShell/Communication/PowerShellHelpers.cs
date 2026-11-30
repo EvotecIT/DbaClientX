@@ -6,6 +6,7 @@ using System.Data.Common;
 using System.Linq;
 using System.Management.Automation;
 using System.Net;
+using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 using DBAClientX.Invoker;
 
@@ -221,9 +222,67 @@ internal static class PowerShellHelpers
     internal static string GetSafeErrorMessage(Exception exception)
     {
         if (exception == null) throw new ArgumentNullException(nameof(exception));
+        if (exception is DbException providerException)
+        {
+            return CreateSafeProviderFailure(providerException).Message;
+        }
+
         return IsTrustedLibraryException(exception)
             ? exception.Message
             : $"The database operation failed with {exception.GetType().Name}.";
+    }
+
+    /// <summary>Projects a native streaming or connection failure using the same provider diagnostics as buffered queries.</summary>
+    private static DbaQueryExecutionException CreateSafeProviderFailure(DbException exception)
+    {
+        using DatabaseClientBase? provider = exception switch
+        {
+            Microsoft.Data.SqlClient.SqlException => new SqlServer(),
+            Npgsql.NpgsqlException => new PostgreSql(),
+            MySqlConnector.MySqlException => new MySql(),
+            global::Oracle.ManagedDataAccess.Client.OracleException => new Oracle(),
+            Microsoft.Data.Sqlite.SqliteException => new SQLite(),
+            _ => null
+        };
+        return provider?.CreateProviderFailureException(exception)
+            ?? new DbaQueryExecutionException("The database operation failed.", null, exception);
+    }
+
+    /// <summary>Honors ErrorAction while keeping native provider details out of cmdlet errors.</summary>
+    internal static void ReportExecutionError(PSCmdlet cmdlet, Exception exception, ActionPreference errorAction, string errorId, object? target)
+    {
+        if (errorAction == ActionPreference.Stop)
+        {
+            if (exception is DbException providerException)
+            {
+                throw CreateSafeProviderFailure(providerException);
+            }
+
+            ExceptionDispatchInfo.Capture(exception).Throw();
+        }
+
+        var error = CreateSafeErrorRecord(exception, errorId, target);
+        if (cmdlet is AsyncPSCmdlet asyncCmdlet)
+        {
+            asyncCmdlet.WriteError(error);
+        }
+        else
+        {
+            cmdlet.WriteError(error);
+        }
+    }
+
+    /// <summary>Sanitizes native failures in commands that already report execution failures as terminating errors.</summary>
+    internal static async Task ExecuteWithSafeProviderErrorsAsync(Func<Task> execute)
+    {
+        try
+        {
+            await execute().ConfigureAwait(false);
+        }
+        catch (DbException exception)
+        {
+            throw CreateSafeProviderFailure(exception);
+        }
     }
 
     private static bool IsTrustedLibraryException(Exception exception)

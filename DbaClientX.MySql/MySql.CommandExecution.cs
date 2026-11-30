@@ -311,6 +311,10 @@ public partial class MySql
             : base.GetProviderErrorCode(exception);
 
     /// <inheritdoc />
+    protected override string? GetProviderSqlState(Exception exception)
+        => FindMySqlException(exception)?.SqlState ?? base.GetProviderSqlState(exception);
+
+    /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
         => FindMySqlException(exception) is MySqlException mySqlException &&
            MySqlTableCopyAdapter.IsMissingTableErrorCode(mySqlException.ErrorCode)

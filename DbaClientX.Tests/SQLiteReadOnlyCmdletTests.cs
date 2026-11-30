@@ -234,14 +234,13 @@ public sealed class SQLiteReadOnlyCmdletTests : IDisposable
     private const int SqliteCannotOpen = 14;
 
     /// <summary>
-    /// Buffered queries surface <see cref="DbaQueryExecutionException"/>; streamed queries surface the raw <c>SqliteException</c>.
+    /// Both buffered and streamed cmdlet errors expose the SQLite code in a sanitized diagnostic.
     /// </summary>
     private static bool HasSqliteError(Exception exception, int errorCode)
     {
         for (Exception? current = exception; current != null; current = current.InnerException)
         {
-            if ((current is DbaQueryExecutionException execution && execution.ProviderErrorCode == errorCode)
-                || (current is Microsoft.Data.Sqlite.SqliteException sqlite && sqlite.SqliteErrorCode == errorCode))
+            if (current is DbaQueryExecutionException execution && execution.ProviderErrorCode == errorCode)
             {
                 return true;
             }

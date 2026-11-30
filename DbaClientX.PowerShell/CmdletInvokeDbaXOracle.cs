@@ -149,10 +149,7 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
                 }
             }
         } catch (Exception ex) {
-            if (ErrorAction == ActionPreference.Stop) {
-                throw;
-            }
-            WriteError(PowerShellHelpers.CreateSafeErrorRecord(ex, "InvokeDbaXOracle", Database));
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracle", Database);
         }
     }
 

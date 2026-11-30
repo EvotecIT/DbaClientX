@@ -144,10 +144,7 @@ public sealed class CmdletInvokeDbaXSQLite : AsyncPSCmdlet {
                 }
             }
         } catch (Exception ex) {
-            if (ErrorAction == ActionPreference.Stop) {
-                throw;
-            }
-            WriteError(PowerShellHelpers.CreateSafeErrorRecord(ex, "InvokeDbaXSQLite", DbaXProviderHelpers.GetSafeSQLiteTarget(Database)));
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXSQLite", DbaXProviderHelpers.GetSafeSQLiteTarget(Database));
         }
     }
 

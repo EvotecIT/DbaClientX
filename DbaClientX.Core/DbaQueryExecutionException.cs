@@ -19,7 +19,7 @@ public class DbaQueryExecutionException : DbaClientXException
     /// <remarks>The original exception is intentionally not retained because provider messages, data, and stack traces can contain command text or parameter values.</remarks>
     public string? ProviderExceptionType { get; }
 
-    /// <summary>Gets the provider error code when the original exception was a <see cref="System.Data.Common.DbException"/>.</summary>
+    /// <summary>Gets the provider error code, when available. Generic <c>E_FAIL</c> HRESULTs are omitted.</summary>
     public int? ProviderErrorCode { get; }
 
     /// <summary>Gets the provider SQLSTATE when one was supplied as a five-character alphanumeric code.</summary>
@@ -92,33 +92,56 @@ public class DbaQueryExecutionException : DbaClientXException
         QueryFingerprint = CreateFingerprint(query);
         DbaQueryExecutionException? queryException = innerException as DbaQueryExecutionException;
         ProviderExceptionType = queryException?.ProviderExceptionType ?? innerException?.GetType().FullName;
-        ProviderErrorCode = providerErrorCode ?? queryException?.ProviderErrorCode ??
-            (innerException as System.Data.Common.DbException)?.ErrorCode;
+        ProviderErrorCode = providerErrorCode ?? GetFallbackProviderErrorCode(innerException);
         ProviderSqlState = NormalizeSqlState(providerSqlState ?? queryException?.ProviderSqlState);
         ProviderErrorKind = providerErrorKind == DbaProviderErrorKind.Unknown && queryException != null
             ? queryException.ProviderErrorKind
             : providerErrorKind;
     }
 
-    /// <summary>Includes retained provider error metadata in the diagnostic exception text.</summary>
-    /// <remarks>The message is unchanged. Raw query text, parameter values, and the original provider exception remain excluded.</remarks>
-    public override string ToString()
+    /// <summary>Retains existing provider metadata without reporting the generic CLR failure code.</summary>
+    internal static int? GetFallbackProviderErrorCode(Exception? exception)
     {
-        string diagnostic = base.ToString();
-        if (ProviderErrorCode == null && ProviderSqlState == null && ProviderErrorKind == DbaProviderErrorKind.Unknown)
-        {
-            return diagnostic;
-        }
+        if (exception is DbaQueryExecutionException queryException) return queryException.ProviderErrorCode;
 
-        return diagnostic + Environment.NewLine +
-            $"Provider error code: {ProviderErrorCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unavailable"}; " +
-            $"SQLSTATE: {ProviderSqlState ?? "unavailable"}; category: {ProviderErrorKind}.";
+        const int genericFailure = unchecked((int)0x80004005);
+        int? errorCode = (exception as System.Data.Common.DbException)?.ErrorCode;
+        return errorCode == genericFailure ? null : errorCode;
+    }
+
+    /// <summary>Gets the operation message with safe provider diagnostics, when available.</summary>
+    public override string Message
+    {
+        get
+        {
+            string message = base.Message;
+            string? cause = ProviderErrorKind switch
+            {
+                DbaProviderErrorKind.MissingTable => "The requested table, view, or schema was not found.",
+                DbaProviderErrorKind.MissingColumn => "The requested column was not found.",
+                DbaProviderErrorKind.DuplicateColumn => "A column with the requested name already exists.",
+                DbaProviderErrorKind.CertificateValidationFailed => "The server's TLS certificate could not be validated because its issuing authority is not trusted. Verify the certificate chain and trust the issuing CA on the client.",
+                DbaProviderErrorKind.TlsHandshakeFailed => "The TLS handshake failed. Check the server certificate name and trust chain, and verify that the client and server support compatible TLS settings.",
+                DbaProviderErrorKind.AuthenticationFailed => "Database login failed. Verify the credentials and authentication settings.",
+                DbaProviderErrorKind.DatabaseUnavailable => "The requested database could not be opened. Verify its name, availability, and access permissions.",
+                DbaProviderErrorKind.PermissionDenied => "The database denied permission for the operation.",
+                DbaProviderErrorKind.Timeout => "The database operation timed out.",
+                _ => null
+            };
+            if (cause != null) message += " " + cause;
+
+            var details = new List<string>(3);
+            if (ProviderErrorCode is int code) details.Add($"Provider error code: {code.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            if (ProviderSqlState != null) details.Add($"SQLSTATE: {ProviderSqlState}");
+            if (cause != null) details.Add($"category: {ProviderErrorKind}");
+            return details.Count == 0 ? message : $"{message} ({string.Join(", ", details)})";
+        }
     }
 
     private static string? NormalizeSqlState(string? sqlState)
     {
         if (sqlState == null || sqlState.Length != 5 ||
-            sqlState.Any(static value => !char.IsLetterOrDigit(value)))
+            sqlState.Any(static value => value is not (>= '0' and <= '9' or >= 'A' and <= 'Z' or >= 'a' and <= 'z')))
         {
             return null;
         }
