@@ -123,10 +123,7 @@ public sealed class CmdletInvokeDbaXOracleScalar : AsyncPSCmdlet {
                     break;
             }
         } catch (Exception ex) {
-            if (ErrorAction == ActionPreference.Stop) {
-                throw;
-            }
-            WriteError(PowerShellHelpers.CreateSafeErrorRecord(ex, "InvokeDbaXOracleScalar", Database));
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracleScalar", Database, Query);
         }
     }
 

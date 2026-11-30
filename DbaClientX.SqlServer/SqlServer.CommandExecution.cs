@@ -181,10 +181,27 @@ public partial class SqlServer
 
     /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
-        => FindSqlException(exception) is SqlException sqlException &&
-           SqlServerTableCopyAdapter.IsMissingTableErrorNumber(sqlException.Number)
-            ? DbaProviderErrorKind.MissingTable
-            : base.GetProviderErrorKind(exception);
+    {
+        if (FindSqlException(exception) is not SqlException sqlException)
+        {
+            return base.GetProviderErrorKind(exception);
+        }
+
+        // Managed SNI uses the same number for every TLS AuthenticationException.
+        const int untrustedRoot = unchecked((int)0x80090325);
+        return sqlException.Number switch
+        {
+            untrustedRoot when sqlException.InnerException is System.ComponentModel.Win32Exception native &&
+                native.NativeErrorCode == untrustedRoot => DbaProviderErrorKind.CertificateValidationFailed,
+            untrustedRoot => DbaProviderErrorKind.TlsHandshakeFailed,
+            18456 => DbaProviderErrorKind.AuthenticationFailed,
+            4060 => DbaProviderErrorKind.DatabaseUnavailable,
+            229 or 297 or 300 or 15562 => DbaProviderErrorKind.PermissionDenied,
+            -2 => DbaProviderErrorKind.Timeout,
+            int number when SqlServerTableCopyAdapter.IsMissingTableErrorNumber(number) => DbaProviderErrorKind.MissingTable,
+            _ => DbaProviderErrorKind.Unknown
+        };
+    }
 
     private static SqlException? FindSqlException(Exception exception)
     {

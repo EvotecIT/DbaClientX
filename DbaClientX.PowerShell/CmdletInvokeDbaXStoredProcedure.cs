@@ -48,7 +48,10 @@ public sealed class CmdletInvokeDbaXStoredProcedure : AsyncPSCmdlet
     public int QueryTimeout { get; set; }
 
     /// <inheritdoc />
-    protected override async Task ProcessRecordAsync()
+    protected override Task ProcessRecordAsync()
+        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(ExecuteAsync, Procedure);
+
+    private async Task ExecuteAsync()
     {
         PowerShellHelpers.RejectFullConnectionTransactionSwitch(UseTransaction, MyInvocation.MyCommand.Name);
 

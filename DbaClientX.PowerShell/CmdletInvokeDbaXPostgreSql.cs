@@ -164,10 +164,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
                 }
             }
         } catch (Exception ex) {
-            if (ErrorAction == ActionPreference.Stop) {
-                throw;
-            }
-            WriteError(PowerShellHelpers.CreateSafeErrorRecord(ex, "InvokeDbaXPostgreSql", Database));
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXPostgreSql", Database, string.IsNullOrEmpty(StoredProcedure) ? Query : StoredProcedure);
         }
     }
 

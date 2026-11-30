@@ -78,6 +78,9 @@ public class ProviderRetryTests
         => CreateSqlException(Enumerable.Repeat((number, errorClass, state), errorCount).ToArray());
 
     private static SqlException CreateSqlException(params (int Number, byte Class, byte State)[] errors)
+        => CreateSqlException("msg", null, errors);
+
+    internal static SqlException CreateSqlException(string message, Exception? innerException, params (int Number, byte Class, byte State)[] errors)
     {
         var errorCtor = typeof(SqlError).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
             .First(c => c.GetParameters().Length == 8);
@@ -94,7 +97,7 @@ public class ProviderRetryTests
         }
         var ctor = typeof(SqlException).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
             .First(c => c.GetParameters().Length == 4);
-        return (SqlException)ctor.Invoke(new object?[] { "msg", collection, null, Guid.NewGuid() });
+        return (SqlException)ctor.Invoke(new object?[] { message, collection, innerException, Guid.NewGuid() });
     }
 
     [Fact]

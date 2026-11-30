@@ -44,7 +44,10 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
     public int QueryTimeout { get; set; }
 
     /// <inheritdoc />
-    protected override async Task ProcessRecordAsync()
+    protected override Task ProcessRecordAsync()
+        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(ExecuteAsync, Query);
+
+    private async Task ExecuteAsync()
     {
         PowerShellHelpers.RejectFullConnectionTransactionSwitch(UseTransaction, MyInvocation.MyCommand.Name);
 

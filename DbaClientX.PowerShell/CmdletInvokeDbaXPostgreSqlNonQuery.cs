@@ -92,10 +92,7 @@ public sealed class CmdletInvokeDbaXPostgreSqlNonQuery : PSCmdlet {
                 : postgreSql.ExecuteNonQuery(Server, Database, resolvedUsername, resolvedPassword, Query, parameters);
             WriteObject(affected);
         } catch (Exception ex) {
-            if (ErrorAction == ActionPreference.Stop) {
-                throw;
-            }
-            WriteError(PowerShellHelpers.CreateSafeErrorRecord(ex, "InvokeDbaXPostgreSqlNonQuery", Database));
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXPostgreSqlNonQuery", Database, Query);
         }
     }
 }
