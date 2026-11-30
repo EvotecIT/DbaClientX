@@ -5,6 +5,9 @@ namespace DBAClientX;
 /// </summary>
 public class DbaQueryExecutionException : DbaClientXException
 {
+    /// <summary>The Windows SSPI error for a certificate chain rooted in an untrusted authority.</summary>
+    internal const int UntrustedRootHResult = unchecked((int)0x80090325);
+
     /// <summary>
     /// Gets the query text that was being executed when the exception occurred.
     /// </summary>
@@ -120,9 +123,12 @@ public class DbaQueryExecutionException : DbaClientXException
                 DbaProviderErrorKind.MissingTable => "The requested table, view, or schema was not found.",
                 DbaProviderErrorKind.MissingColumn => "The requested column was not found.",
                 DbaProviderErrorKind.DuplicateColumn => "A column with the requested name already exists.",
-                DbaProviderErrorKind.CertificateValidationFailed => "The server's TLS certificate could not be validated because its issuing authority is not trusted. Verify the certificate chain and trust the issuing CA on the client.",
+                DbaProviderErrorKind.CertificateValidationFailed when ProviderErrorCode == UntrustedRootHResult =>
+                    "The server's TLS certificate could not be validated because its issuing authority is not trusted. Verify the certificate chain and trust the issuing CA on the client.",
+                DbaProviderErrorKind.CertificateValidationFailed =>
+                    "The TLS certificate could not be validated. Verify its validity, name, and trust chain.",
                 DbaProviderErrorKind.TlsHandshakeFailed => "The TLS handshake failed. Check the server certificate name and trust chain, and verify that the client and server support compatible TLS settings.",
-                DbaProviderErrorKind.AuthenticationFailed => "Database login failed. Verify the credentials and authentication settings.",
+                DbaProviderErrorKind.AuthenticationFailed => "Database login failed. Verify the credentials, account status, and authentication settings.",
                 DbaProviderErrorKind.DatabaseUnavailable => "The requested database could not be opened. Verify its name, availability, and access permissions.",
                 DbaProviderErrorKind.PermissionDenied => "The database denied permission for the operation.",
                 DbaProviderErrorKind.Timeout => "The database operation timed out.",

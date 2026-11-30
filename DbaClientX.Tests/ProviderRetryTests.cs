@@ -17,11 +17,11 @@ public class ProviderRetryTests
         public bool IsCancellation(Exception exception) => IsProviderCancellationException(exception);
     }
 
-    private static MySqlException CreateMySqlException(MySqlErrorCode code, Exception? innerException = null)
+    internal static MySqlException CreateMySqlException(MySqlErrorCode code, Exception? innerException = null, string message = "", string? sqlState = null)
     {
         var ctor = typeof(MySqlException).GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance,
             null, new[] { typeof(MySqlErrorCode), typeof(string), typeof(string), typeof(Exception) }, null)!;
-        return (MySqlException)ctor.Invoke(new object?[] { code, null, string.Empty, innerException });
+        return (MySqlException)ctor.Invoke(new object?[] { code, sqlState, message, innerException });
     }
 
     [Fact]
@@ -157,11 +157,11 @@ public class ProviderRetryTests
         public bool IsCancellation(Exception exception) => IsProviderCancellationException(exception);
     }
 
-    private static OracleException CreateOracleException(int number)
+    internal static OracleException CreateOracleException(int number, string message = "")
     {
         var ctor = typeof(OracleException).GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance,
             null, new[] { typeof(int), typeof(string), typeof(string), typeof(string), typeof(int) }, null)!;
-        return (OracleException)ctor.Invoke(new object?[] { number, string.Empty, string.Empty, string.Empty, 0 });
+        return (OracleException)ctor.Invoke(new object?[] { number, message, string.Empty, string.Empty, 0 });
     }
 
     [Fact]

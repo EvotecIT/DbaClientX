@@ -313,21 +313,41 @@ public partial class PostgreSql
     /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
     {
-        if (FindPostgresException(exception) is PostgresException postgresException &&
-            PostgreSqlTableCopyAdapter.IsMissingTableSqlState(postgresException.SqlState))
+        if (FindPostgresException(exception) is PostgresException postgresException)
         {
-            return DbaProviderErrorKind.MissingTable;
+            return (postgresException.SqlState, postgresException.Routine, postgresException.MessageText) switch
+            {
+                (PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification, _, _) =>
+                    DbaProviderErrorKind.AuthenticationFailed,
+                // These SQLSTATEs can also describe cancellation, an unavailable lock, or a user-defined error.
+                (PostgresErrorCodes.QueryCanceled, "ProcessInterrupts", "canceling statement due to statement timeout") or
+                (PostgresErrorCodes.LockNotAvailable, "ProcessInterrupts", "canceling statement due to lock timeout") =>
+                    DbaProviderErrorKind.Timeout,
+                (string state, _, _) when PostgreSqlTableCopyAdapter.IsMissingTableSqlState(state) => DbaProviderErrorKind.MissingTable,
+                _ => base.GetProviderErrorKind(exception)
+            };
         }
 
-        return exception is NpgsqlException { InnerException: TimeoutException }
-            ? DbaProviderErrorKind.Timeout
-            : base.GetProviderErrorKind(exception);
+        return exception switch
+        {
+            NpgsqlException { InnerException: TimeoutException } => DbaProviderErrorKind.Timeout,
+            // Npgsql can also report authentication failures outside TLS. Match its TLS-specific context.
+            NpgsqlException { Message: "Exception while performing SSL handshake", InnerException: not OperationCanceledException } =>
+                DbaProviderErrorKind.TlsHandshakeFailed,
+            NpgsqlException { Message: "SSL connection requested. No SSL enabled connection from this host is configured." } =>
+                DbaProviderErrorKind.TlsHandshakeFailed,
+            _ => base.GetProviderErrorKind(exception)
+        };
     }
 
     private static PostgresException? FindPostgresException(Exception exception)
     {
         for (Exception? current = exception; current != null; current = current.InnerException)
+        {
+            // Npgsql preserves mixed multi-host failures as an aggregate. Its first cause is not representative.
+            if (current is AggregateException { InnerExceptions.Count: > 1 }) break;
             if (current is PostgresException postgresException) return postgresException;
+        }
         return null;
     }
 }

@@ -1,5 +1,6 @@
 using DBAClientX;
 using DBAClientX.DataMovement;
+using MySqlConnector;
 using Npgsql;
 
 namespace DbaClientX.Tests;
@@ -148,6 +149,141 @@ public sealed class DbaQueryExecutionExceptionTests
         Assert.DoesNotContain(secret, exception.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(PostgresErrorCodes.InvalidPassword, "invalid password for private-login", null, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(PostgresErrorCodes.InvalidAuthorizationSpecification, "authentication rule rejected private-login", null, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(PostgresErrorCodes.QueryCanceled, "canceling statement due to statement timeout", "ProcessInterrupts", DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(PostgresErrorCodes.LockNotAvailable, "canceling statement due to lock timeout", "ProcessInterrupts", DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(PostgresErrorCodes.QueryCanceled, "canceling statement due to statement timeout", "exec_stmt_raise", DbaProviderErrorKind.Unknown, "SQLSTATE: 57014")]
+    [InlineData(PostgresErrorCodes.QueryCanceled, "canceling statement due to user request", "ProcessInterrupts", DbaProviderErrorKind.Unknown, "SQLSTATE: 57014")]
+    [InlineData(PostgresErrorCodes.LockNotAvailable, "could not obtain lock", null, DbaProviderErrorKind.Unknown, "SQLSTATE: 55P03")]
+    public void PostgreSqlServerError_ReportsSafeDiagnosis(string state, string message, string? routine, DbaProviderErrorKind kind, string expected)
+    {
+        using var provider = new PostgreSqlExceptionFactory();
+        var native = new PostgresException(message, "ERROR", "ERROR", state, detail: "private-provider-detail", routine: routine);
+
+        var exception = provider.Wrap(native);
+
+        Assert.Equal(kind, exception.ProviderErrorKind);
+        Assert.Equal(state, exception.ProviderSqlState);
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(message, exception.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("private-provider-detail", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Exception while performing SSL handshake", DbaProviderErrorKind.TlsHandshakeFailed, "The TLS handshake failed")]
+    [InlineData("SSL connection requested. No SSL enabled connection from this host is configured.", DbaProviderErrorKind.TlsHandshakeFailed, "The TLS handshake failed")]
+    [InlineData("Exception while authenticating", DbaProviderErrorKind.Unknown, "Failed to execute stored procedure.")]
+    public void NpgsqlAuthenticationFailure_UsesTheTlsSpecificDriverContext(string context, DbaProviderErrorKind kind, string expected)
+    {
+        using var provider = new PostgreSqlExceptionFactory();
+        var native = new NpgsqlException(context, new System.Security.Authentication.AuthenticationException("private-endpoint"));
+
+        var exception = provider.Wrap(native);
+
+        Assert.Equal(kind, exception.ProviderErrorKind);
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-endpoint", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NpgsqlWrappedHandshakeCancellation_StaysUnclassified()
+    {
+        using var provider = new PostgreSqlExceptionFactory();
+        var native = new NpgsqlException("Exception while performing SSL handshake", new OperationCanceledException());
+
+        Assert.Equal(DbaProviderErrorKind.Unknown, provider.Wrap(native).ProviderErrorKind);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NpgsqlMixedHostFailures_StayUnclassifiedRegardlessOfHostOrder(bool reverse)
+    {
+        using var provider = new PostgreSqlExceptionFactory();
+        Exception[] hostFailures =
+        {
+            new PostgresException("private-login-detail", "ERROR", "ERROR", PostgresErrorCodes.InvalidPassword),
+            new NpgsqlException("Exception while performing SSL handshake", new System.Security.Authentication.AuthenticationException("private-tls-detail"))
+        };
+        if (reverse) Array.Reverse(hostFailures);
+        var native = new NpgsqlException("Failed to connect to a suitable host.", new AggregateException(hostFailures));
+
+        var exception = provider.Wrap(native);
+
+        Assert.Equal(DbaProviderErrorKind.Unknown, exception.ProviderErrorKind);
+        Assert.Null(exception.ProviderSqlState);
+        Assert.DoesNotContain("private-login-detail", exception.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("private-tls-detail", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(MySqlErrorCode.AccessDenied, "Login for private-user rejected.", DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(MySqlErrorCode.CommandTimeoutExpired, "private command data", DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(MySqlErrorCode.QueryTimeout, "private server-side command data", DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(MySqlErrorCode.UnableToConnectToHost, "Connect Timeout expired.", DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(MySqlErrorCode.UnableToConnectToHost, "Connect Timeout expired. All pooled connections are in use.", DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(MySqlErrorCode.UnableToConnectToHost, "SSL Authentication Error", DbaProviderErrorKind.TlsHandshakeFailed, "The TLS handshake failed")]
+    [InlineData(MySqlErrorCode.UnableToConnectToHost, "MySQL Server rejected client certificate", DbaProviderErrorKind.TlsHandshakeFailed, "The TLS handshake failed")]
+    [InlineData(MySqlErrorCode.UnableToConnectToHost, "Unable to connect to any of the specified MySQL hosts.", DbaProviderErrorKind.Unknown, "Provider error code: 1042")]
+    [InlineData(MySqlErrorCode.QueryInterrupted, "Query execution was interrupted", DbaProviderErrorKind.Unknown, "Provider error code: 1317")]
+    public void MySqlError_ReportsSafeDiagnosis(MySqlErrorCode code, string message, DbaProviderErrorKind kind, string expected)
+    {
+        using var provider = new MySqlExceptionFactory();
+        var native = ProviderRetryTests.CreateMySqlException(code, message: message);
+        native.Data["payload"] = "private-provider-detail";
+
+        var exception = provider.Wrap(native);
+
+        Assert.Equal(kind, exception.ProviderErrorKind);
+        Assert.Equal((int)code, exception.ProviderErrorCode);
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(message, exception.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("private-provider-detail", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("SSL Authentication Error")]
+    [InlineData("Connect Timeout expired.")]
+    public void MySqlServerError_DoesNotUseConnectorOnlyMessages(string message)
+    {
+        using var provider = new MySqlExceptionFactory();
+        var native = ProviderRetryTests.CreateMySqlException(MySqlErrorCode.UnableToConnectToHost, message: message, sqlState: "45000");
+
+        var exception = provider.Wrap(native);
+
+        Assert.Equal(DbaProviderErrorKind.Unknown, exception.ProviderErrorKind);
+        Assert.Equal("45000", exception.ProviderSqlState);
+        Assert.Equal(1042, exception.ProviderErrorCode);
+        Assert.DoesNotContain(message, exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1017, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(28000, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(28001, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(29024, DbaProviderErrorKind.CertificateValidationFailed, "The TLS certificate could not be validated")]
+    [InlineData(28860, DbaProviderErrorKind.TlsHandshakeFailed, "The TLS handshake failed")]
+    [InlineData(12170, DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(12535, DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(50000, DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(50012, DbaProviderErrorKind.Timeout, "The database operation timed out")]
+    [InlineData(1013, DbaProviderErrorKind.Unknown, "Provider error code: 1013")]
+    public void OracleError_ReportsSafeDiagnosis(int number, DbaProviderErrorKind kind, string expected)
+    {
+        using var provider = new OracleExceptionFactory();
+        var native = ProviderRetryTests.CreateOracleException(number, "private-oracle-detail");
+
+        var exception = provider.Wrap(native);
+
+        Assert.Equal(kind, exception.ProviderErrorKind);
+        Assert.Equal(number, exception.ProviderErrorCode);
+        Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-oracle-detail", exception.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("issuing authority is not trusted", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void SqliteMissingTable_RetainsPortableClassificationEndToEnd()
     {
@@ -211,6 +347,18 @@ public sealed class DbaQueryExecutionExceptionTests
     {
         internal DbaQueryExecutionException Wrap(Exception exception)
             => CreateQueryExecutionException("Failed to execute stored procedure.", "secret_procedure", exception);
+    }
+
+    private sealed class MySqlExceptionFactory : MySql
+    {
+        internal DbaQueryExecutionException Wrap(Exception exception)
+            => CreateQueryExecutionException("Failed to execute query.", "SELECT 1", exception);
+    }
+
+    private sealed class OracleExceptionFactory : DBAClientX.Oracle
+    {
+        internal DbaQueryExecutionException Wrap(Exception exception)
+            => CreateQueryExecutionException("Failed to execute query.", "SELECT 1", exception);
     }
 
 }

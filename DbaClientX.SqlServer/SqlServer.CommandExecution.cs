@@ -188,7 +188,7 @@ public partial class SqlServer
         }
 
         // Managed SNI uses the same number for every TLS AuthenticationException.
-        const int untrustedRoot = unchecked((int)0x80090325);
+        const int untrustedRoot = DbaQueryExecutionException.UntrustedRootHResult;
         return sqlException.Number switch
         {
             untrustedRoot when sqlException.InnerException is System.ComponentModel.Win32Exception native &&
