@@ -316,10 +316,31 @@ public partial class MySql
 
     /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
-        => FindMySqlException(exception) is MySqlException mySqlException &&
-           MySqlTableCopyAdapter.IsMissingTableErrorCode(mySqlException.ErrorCode)
-            ? DbaProviderErrorKind.MissingTable
-            : base.GetProviderErrorKind(exception);
+    {
+        if (FindMySqlException(exception) is not MySqlException mySqlException)
+        {
+            return base.GetProviderErrorKind(exception);
+        }
+
+        return mySqlException.ErrorCode switch
+        {
+            MySqlErrorCode.AccessDenied => DbaProviderErrorKind.AuthenticationFailed,
+            MySqlErrorCode.CommandTimeoutExpired or MySqlErrorCode.QueryTimeout or MySqlErrorCode.LockWaitTimeout =>
+                DbaProviderErrorKind.Timeout,
+            // The connector shares this code across local connection errors. Server errors carry a SQLSTATE.
+            MySqlErrorCode.UnableToConnectToHost when mySqlException.SqlState is null => mySqlException.Message switch
+            {
+                "Connect Timeout expired." or "Connect Timeout expired. All pooled connections are in use." =>
+                    DbaProviderErrorKind.Timeout,
+                "SSL Authentication Error" or "Server does not support SSL" or "MySQL Server rejected client certificate" or
+                    "The server doesn't support the client's specified TLS versions." =>
+                    DbaProviderErrorKind.TlsHandshakeFailed,
+                _ => DbaProviderErrorKind.Unknown
+            },
+            MySqlErrorCode code when MySqlTableCopyAdapter.IsMissingTableErrorCode(code) => DbaProviderErrorKind.MissingTable,
+            _ => base.GetProviderErrorKind(exception)
+        };
+    }
 
     private static MySqlException? FindMySqlException(Exception exception)
     {

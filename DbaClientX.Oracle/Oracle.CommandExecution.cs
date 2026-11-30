@@ -316,10 +316,23 @@ public partial class Oracle
 
     /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
-        => FindOracleException(exception) is OracleException oracleException &&
-           OracleTableCopyAdapter.IsMissingTableErrorNumber(oracleException.Number)
-            ? DbaProviderErrorKind.MissingTable
-            : base.GetProviderErrorKind(exception);
+    {
+        if (FindOracleException(exception) is not OracleException oracleException)
+        {
+            return base.GetProviderErrorKind(exception);
+        }
+
+        return oracleException.Number switch
+        {
+            1017 or 28000 or 28001 => DbaProviderErrorKind.AuthenticationFailed,
+            28868 or 29024 => DbaProviderErrorKind.CertificateValidationFailed,
+            28858 or 28860 => DbaProviderErrorKind.TlsHandshakeFailed,
+            // ORA-01013 can also mean explicit cancellation. A timeout needs a distinct signal.
+            12170 or 12535 or 12607 or 12608 or 12609 or 50000 or 50012 => DbaProviderErrorKind.Timeout,
+            int number when OracleTableCopyAdapter.IsMissingTableErrorNumber(number) => DbaProviderErrorKind.MissingTable,
+            _ => base.GetProviderErrorKind(exception)
+        };
+    }
 
     private static OracleException? FindOracleException(Exception exception)
     {
