@@ -23,7 +23,7 @@ DbaClientX is a lightweight database client for .NET and PowerShell. It keeps th
 
 DbaClientX remains the database and data-movement product. Its .NET packages and `DbaClientX` PowerShell module keep their existing version family and `DbaX` commands.
 
-FabricClientX is an unreleased sibling product for Microsoft Fabric and Power BI automation. It has separate .NET packages, a `FabricClientX` PowerShell module, `FabricX` commands, version source, package-build configuration, and artifact folder. The two brands share this repository while their APIs and consumers settle, but they can be installed and released independently.
+FabricClientX is a sibling product for Microsoft Fabric and Power BI automation. Its `FabricClientX` PowerShell module and .NET packages share a version and release independently of DbaClientX.
 
 See [`Module-FabricClientX`](Module-FabricClientX) for the intended command surface and [`docs/architecture-decision.md`](docs/architecture-decision.md) for the ownership boundary.
 
@@ -940,7 +940,7 @@ Documentation mode regenerates command Markdown and external help without runnin
 
 Package publishing is intentionally manual in this repository because releases are signed locally with the USB key certificate.
 
-The DbaClientX PowerShell module and its eight NuGet packages use one coordinated version. FabricClientX remains a separate release train.
+The DbaClientX PowerShell module and its eight NuGet packages use one coordinated version. The FabricClientX PowerShell module and its three NuGet packages use a separate coordinated version.
 
 Generate a package plan without changing versions:
 

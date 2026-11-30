@@ -2,7 +2,7 @@
 
 FabricClientX provides PowerShell commands for Microsoft Fabric workspace discovery, Power BI semantic-model refreshes, and CSV ingestion into Fabric Warehouse.
 
-The module is still unreleased. After publication is authorized, the intended installation path is:
+Install the module from the PowerShell Gallery.
 
 ```powershell
 Install-Module FabricClientX -Scope CurrentUser
