@@ -152,6 +152,17 @@ public sealed class DbaQueryExecutionExceptionTests
     [Theory]
     [InlineData(PostgresErrorCodes.InvalidPassword, "invalid password for private-login", null, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
     [InlineData(PostgresErrorCodes.InvalidAuthorizationSpecification, "authentication rule rejected private-login", null, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(PostgresErrorCodes.SyntaxError, "private SQL text", null, DbaProviderErrorKind.SyntaxError, "The database rejected the SQL syntax.")]
+    [InlineData(PostgresErrorCodes.UndefinedColumn, "private column name", null, DbaProviderErrorKind.MissingColumn, "The requested column was not found.")]
+    [InlineData(PostgresErrorCodes.InsufficientPrivilege, "private role name", null, DbaProviderErrorKind.PermissionDenied, "The database denied permission")]
+    [InlineData(PostgresErrorCodes.UniqueViolation, "private key", null, DbaProviderErrorKind.UniqueViolation, "The operation would create a duplicate key.")]
+    [InlineData(PostgresErrorCodes.ForeignKeyViolation, "private key", null, DbaProviderErrorKind.ForeignKeyViolation, "The operation violated a foreign key constraint.")]
+    [InlineData(PostgresErrorCodes.NotNullViolation, "private column", null, DbaProviderErrorKind.NotNullViolation, "A required column received a NULL value.")]
+    [InlineData(PostgresErrorCodes.CheckViolation, "private constraint name", null, DbaProviderErrorKind.ConstraintViolation, "The operation violated a database constraint.")]
+    [InlineData(PostgresErrorCodes.DeadlockDetected, "private lock details", null, DbaProviderErrorKind.Deadlock, "The database detected a deadlock.")]
+    [InlineData(PostgresErrorCodes.SerializationFailure, "private lock details", null, DbaProviderErrorKind.ConcurrencyConflict, "Concurrent changes interrupted the database operation.")]
+    [InlineData(PostgresErrorCodes.SerializationFailure, "canceling statement due to conflict with recovery", "ProcessInterrupts", DbaProviderErrorKind.ConcurrencyConflict, "Concurrent changes interrupted the database operation.")]
+    [InlineData(PostgresErrorCodes.SerializationFailure, "terminating connection due to conflict with recovery", "ProcessRecoveryConflictInterrupt", DbaProviderErrorKind.ConcurrencyConflict, "Reconnect if the database closed the connection.")]
     [InlineData(PostgresErrorCodes.QueryCanceled, "canceling statement due to statement timeout", "ProcessInterrupts", DbaProviderErrorKind.Timeout, "The database operation timed out")]
     [InlineData(PostgresErrorCodes.LockNotAvailable, "canceling statement due to lock timeout", "ProcessInterrupts", DbaProviderErrorKind.Timeout, "The database operation timed out")]
     [InlineData(PostgresErrorCodes.QueryCanceled, "canceling statement due to statement timeout", "exec_stmt_raise", DbaProviderErrorKind.Unknown, "SQLSTATE: 57014")]
@@ -220,6 +231,14 @@ public sealed class DbaQueryExecutionExceptionTests
 
     [Theory]
     [InlineData(MySqlErrorCode.AccessDenied, "Login for private-user rejected.", DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(MySqlErrorCode.ParseError, "private SQL text", DbaProviderErrorKind.SyntaxError, "The database rejected the SQL syntax.")]
+    [InlineData(MySqlErrorCode.BadFieldError, "private column name", DbaProviderErrorKind.MissingColumn, "The requested column was not found.")]
+    [InlineData(MySqlErrorCode.TableAccessDenied, "private table name", DbaProviderErrorKind.PermissionDenied, "The database denied permission")]
+    [InlineData(MySqlErrorCode.DuplicateKeyEntry, "private key", DbaProviderErrorKind.UniqueViolation, "The operation would create a duplicate key.")]
+    [InlineData(MySqlErrorCode.NoReferencedRow2, "private key", DbaProviderErrorKind.ForeignKeyViolation, "The operation violated a foreign key constraint.")]
+    [InlineData(MySqlErrorCode.ColumnCannotBeNull, "private column", DbaProviderErrorKind.NotNullViolation, "A required column received a NULL value.")]
+    [InlineData((MySqlErrorCode)3819, "private constraint name", DbaProviderErrorKind.ConstraintViolation, "The operation violated a database constraint.")]
+    [InlineData(MySqlErrorCode.LockDeadlock, "private lock details", DbaProviderErrorKind.Deadlock, "The database detected a deadlock.")]
     [InlineData(MySqlErrorCode.CommandTimeoutExpired, "private command data", DbaProviderErrorKind.Timeout, "The database operation timed out")]
     [InlineData(MySqlErrorCode.QueryTimeout, "private server-side command data", DbaProviderErrorKind.Timeout, "The database operation timed out")]
     [InlineData(MySqlErrorCode.UnableToConnectToHost, "Connect Timeout expired.", DbaProviderErrorKind.Timeout, "The database operation timed out")]
@@ -261,6 +280,15 @@ public sealed class DbaQueryExecutionExceptionTests
 
     [Theory]
     [InlineData(1017, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(933, DbaProviderErrorKind.SyntaxError, "The database rejected the SQL syntax.")]
+    [InlineData(900, DbaProviderErrorKind.Unknown, "Provider error code: 900")]
+    [InlineData(1031, DbaProviderErrorKind.PermissionDenied, "The database denied permission")]
+    [InlineData(1, DbaProviderErrorKind.UniqueViolation, "The operation would create a duplicate key.")]
+    [InlineData(2291, DbaProviderErrorKind.ForeignKeyViolation, "The operation violated a foreign key constraint.")]
+    [InlineData(1400, DbaProviderErrorKind.NotNullViolation, "A required column received a NULL value.")]
+    [InlineData(2290, DbaProviderErrorKind.ConstraintViolation, "The operation violated a database constraint.")]
+    [InlineData(60, DbaProviderErrorKind.Deadlock, "The database detected a deadlock.")]
+    [InlineData(8177, DbaProviderErrorKind.ConcurrencyConflict, "Concurrent changes interrupted the database operation.")]
     [InlineData(28000, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
     [InlineData(28001, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
     [InlineData(29024, DbaProviderErrorKind.CertificateValidationFailed, "The TLS certificate could not be validated")]
@@ -336,6 +364,37 @@ public sealed class DbaQueryExecutionExceptionTests
             Assert.DoesNotContain("provider_sensitive_column", exception.ToString(), StringComparison.Ordinal);
             var adapter = new SQLiteTableCopyAdapter($"Data Source={path}");
             Assert.False(((IDbaTableCopyMissingTableClassifier)adapter).IsMissingTableException(exception));
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("INSERT INTO PrivateRows VALUES (1, 'another', NULL)", DbaProviderErrorKind.UniqueViolation, "duplicate key")]
+    [InlineData("INSERT INTO PrivateRows VALUES (2, NULL, NULL)", DbaProviderErrorKind.NotNullViolation, "required column received a NULL value")]
+    [InlineData("PRAGMA foreign_keys=ON; INSERT INTO PrivateRows VALUES (2, 'another', 1)", DbaProviderErrorKind.ForeignKeyViolation, "foreign key constraint")]
+    [InlineData("INSERT INTO PrivateRows VALUES (2, 'private-value', NULL)", DbaProviderErrorKind.ConstraintViolation, "violated a database constraint")]
+    public void SqliteConstraintFailures_UseExtendedCodeWithoutDisclosingData(string query, DbaProviderErrorKind kind, string diagnosis)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"dbaclientx-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var sqlite = new SQLite();
+            sqlite.ExecuteNonQuery(path, """
+                CREATE TABLE Parent (Id INTEGER PRIMARY KEY);
+                CREATE TABLE PrivateRows (Id INTEGER PRIMARY KEY, Value TEXT NOT NULL CHECK (Value != 'private-value'), ParentId INTEGER REFERENCES Parent(Id));
+                INSERT INTO PrivateRows VALUES (1, 'first', NULL);
+                """);
+
+            var failure = Assert.Throws<DbaQueryExecutionException>(() => sqlite.ExecuteNonQuery(path, query));
+
+            Assert.Equal(19, failure.ProviderErrorCode);
+            Assert.Equal(kind, failure.ProviderErrorKind);
+            Assert.Contains(diagnosis, failure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("PrivateRows", failure.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("private-value", failure.ToString(), StringComparison.Ordinal);
         }
         finally
         {

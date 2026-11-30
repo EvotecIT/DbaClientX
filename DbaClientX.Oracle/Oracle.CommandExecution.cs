@@ -325,6 +325,14 @@ public partial class Oracle
         return oracleException.Number switch
         {
             1017 or 28000 or 28001 => DbaProviderErrorKind.AuthenticationFailed,
+            1031 => DbaProviderErrorKind.PermissionDenied,
+            907 or 923 or 933 => DbaProviderErrorKind.SyntaxError,
+            1 => DbaProviderErrorKind.UniqueViolation,
+            2291 or 2292 => DbaProviderErrorKind.ForeignKeyViolation,
+            1400 or 1407 => DbaProviderErrorKind.NotNullViolation,
+            2290 => DbaProviderErrorKind.ConstraintViolation,
+            60 => DbaProviderErrorKind.Deadlock,
+            8177 => DbaProviderErrorKind.ConcurrencyConflict,
             28868 or 29024 => DbaProviderErrorKind.CertificateValidationFailed,
             28858 or 28860 => DbaProviderErrorKind.TlsHandshakeFailed,
             // ORA-01013 can also mean explicit cancellation. A timeout needs a distinct signal.

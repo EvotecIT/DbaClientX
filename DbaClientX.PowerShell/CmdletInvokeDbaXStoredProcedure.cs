@@ -49,7 +49,7 @@ public sealed class CmdletInvokeDbaXStoredProcedure : AsyncPSCmdlet
 
     /// <inheritdoc />
     protected override Task ProcessRecordAsync()
-        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(ExecuteAsync, Procedure);
+        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(this, ExecuteAsync, Procedure);
 
     private async Task ExecuteAsync()
     {

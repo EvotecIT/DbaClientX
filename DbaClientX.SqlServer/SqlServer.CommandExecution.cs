@@ -194,6 +194,16 @@ public partial class SqlServer
             untrustedRoot when sqlException.InnerException is System.ComponentModel.Win32Exception native &&
                 native.NativeErrorCode == untrustedRoot => DbaProviderErrorKind.CertificateValidationFailed,
             untrustedRoot => DbaProviderErrorKind.TlsHandshakeFailed,
+            // SSPI reports this for both TLS certificate names and Windows authentication SPNs.
+            unchecked((int)0x80090322) => DbaProviderErrorKind.TargetPrincipalMismatch,
+            102 or 156 => DbaProviderErrorKind.SyntaxError,
+            137 => DbaProviderErrorKind.UndeclaredVariable,
+            207 => DbaProviderErrorKind.MissingColumn,
+            515 => DbaProviderErrorKind.NotNullViolation,
+            // Error 547 covers both foreign key and check constraints.
+            547 => DbaProviderErrorKind.ConstraintViolation,
+            1205 => DbaProviderErrorKind.Deadlock,
+            2601 or 2627 => DbaProviderErrorKind.UniqueViolation,
             18456 => DbaProviderErrorKind.AuthenticationFailed,
             4060 => DbaProviderErrorKind.DatabaseUnavailable,
             229 or 297 or 300 or 15562 => DbaProviderErrorKind.PermissionDenied,

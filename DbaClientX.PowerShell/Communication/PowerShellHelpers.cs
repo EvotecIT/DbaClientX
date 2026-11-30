@@ -253,12 +253,8 @@ internal static class PowerShellHelpers
     {
         if (errorAction == ActionPreference.Stop)
         {
-            if (exception is DbException providerException)
-            {
-                throw CreateSafeProviderFailure(providerException, commandText);
-            }
-
-            ExceptionDispatchInfo.Capture(exception).Throw();
+            ThrowExecutionError(cmdlet, exception, commandText);
+            return;
         }
 
         var error = CreateSafeErrorRecord(exception, errorId, target, commandText);
@@ -272,16 +268,38 @@ internal static class PowerShellHelpers
         }
     }
 
+    private static void ThrowExecutionError(PSCmdlet cmdlet, Exception exception, string? commandText)
+    {
+        if (exception is DbException providerException)
+        {
+            exception = CreateSafeProviderFailure(providerException, commandText);
+        }
+
+        if (exception is not DbaQueryExecutionException failure)
+        {
+            ExceptionDispatchInfo.Capture(exception).Throw();
+            return;
+        }
+
+        // Match the error record PowerShell previously made from the thrown exception.
+        var error = new ErrorRecord(failure, failure.GetType().FullName, ErrorCategory.NotSpecified, null)
+        {
+            ErrorDetails = CreateProviderErrorDetails(failure)
+        };
+        if (cmdlet is AsyncPSCmdlet asyncCmdlet) asyncCmdlet.ThrowTerminatingError(error);
+        else cmdlet.ThrowTerminatingError(error);
+    }
+
     /// <summary>Sanitizes native failures in commands that already report execution failures as terminating errors.</summary>
-    internal static async Task ExecuteWithSafeProviderErrorsAsync(Func<Task> execute, string commandText)
+    internal static async Task ExecuteWithSafeProviderErrorsAsync(AsyncPSCmdlet cmdlet, Func<Task> execute, string commandText)
     {
         try
         {
             await execute().ConfigureAwait(false);
         }
-        catch (DbException exception)
+        catch (Exception exception) when (exception is DbException or DbaQueryExecutionException)
         {
-            throw CreateSafeProviderFailure(exception, commandText);
+            ThrowExecutionError(cmdlet, exception, commandText);
         }
     }
 
@@ -306,12 +324,32 @@ internal static class PowerShellHelpers
             InvalidOperationException or DbaClientXException => ErrorCategory.InvalidOperation,
             _ => ErrorCategory.NotSpecified
         };
-        var safeException = new DbaClientXException(GetSafeErrorMessage(exception, commandText));
-        return new ErrorRecord(
+        DbaClientXException safeException = exception switch
+        {
+            DbException providerException => CreateSafeProviderFailure(providerException, commandText),
+            DbaQueryExecutionException queryException => queryException.CopyForErrorRecord(),
+            _ => new DbaClientXException(GetSafeErrorMessage(exception, commandText))
+        };
+        var record = new ErrorRecord(
             safeException,
             errorId + "." + exception.GetType().Name,
             category,
             target);
+
+        if (safeException is DbaQueryExecutionException failure)
+        {
+            record.ErrorDetails = CreateProviderErrorDetails(failure);
+        }
+
+        return record;
+    }
+
+    private static ErrorDetails CreateProviderErrorDetails(DbaQueryExecutionException failure)
+    {
+        var (message, action) = failure.ProviderDiagnosis;
+        var details = new ErrorDetails(message ?? failure.AppendProviderDetails("The database operation failed.", includeCategory: false));
+        if (action != null) details.RecommendedAction = action;
+        return details;
     }
 
     internal static void RejectFullConnectionTransactionSwitch(SwitchParameter useTransaction, string cmdletName)

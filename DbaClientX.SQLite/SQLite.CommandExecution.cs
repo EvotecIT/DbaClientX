@@ -236,7 +236,23 @@ public partial class SQLite
     /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
     {
-        if (FindSqliteException(exception) is SqliteException sqliteException && sqliteException.SqliteErrorCode == 1)
+        if (FindSqliteException(exception) is not SqliteException sqliteException)
+        {
+            return base.GetProviderErrorKind(exception);
+        }
+
+        if (sqliteException.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        {
+            return sqliteException.SqliteExtendedErrorCode switch
+            {
+                1555 or 2067 or 2579 => DbaProviderErrorKind.UniqueViolation, // PRIMARYKEY, UNIQUE, ROWID
+                787 => DbaProviderErrorKind.ForeignKeyViolation, // FOREIGNKEY
+                1299 => DbaProviderErrorKind.NotNullViolation, // NOTNULL
+                _ => DbaProviderErrorKind.ConstraintViolation
+            };
+        }
+
+        if (sqliteException.SqliteErrorCode == 1)
         {
             if (SQLiteTableCopyAdapter.IsMissingTableError(sqliteException.SqliteErrorCode, sqliteException.Message))
                 return DbaProviderErrorKind.MissingTable;
