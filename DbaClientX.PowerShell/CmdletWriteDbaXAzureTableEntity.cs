@@ -56,7 +56,10 @@ public sealed class CmdletWriteDbaXAzureTableEntity : AsyncPSCmdlet
     }
 
     /// <inheritdoc />
-    protected override async Task EndProcessingAsync()
+    protected override Task EndProcessingAsync()
+        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(this, WriteEntitiesAsync);
+
+    private async Task WriteEntitiesAsync()
     {
         if (_input.Count == 0 || !ShouldProcess(TableName, $"Write {_input.Count} Azure Table input object(s)"))
         {
@@ -99,21 +102,21 @@ public sealed class CmdletWriteDbaXAzureTableEntity : AsyncPSCmdlet
         else
         {
             using var table = PowerShellDataTableConverter.ToDataTable(_input, TableName);
-        var destination = (IDbaTableCopyDestination)new DbaAzureTablesAdapter(
-            ConnectionString,
-            new DbaAzureTablesOptions
-            {
-                WriteMode = WriteMode,
-                CreateDestinationTable = !NoCreateTable.IsPresent,
-                BatchSize = BatchSize,
-                EnableRowCounts = false
-            });
-        await destination.WritePageAsync(
-                new DbaTableCopyDefinition(TableName, TableName),
-                table,
-                new DbaTableCopyOptions { BatchSize = BatchSize, VerifyRowCounts = false },
-                CancelToken)
-            .ConfigureAwait(false);
+            var destination = (IDbaTableCopyDestination)new DbaAzureTablesAdapter(
+                ConnectionString,
+                new DbaAzureTablesOptions
+                {
+                    WriteMode = WriteMode,
+                    CreateDestinationTable = !NoCreateTable.IsPresent,
+                    BatchSize = BatchSize,
+                    EnableRowCounts = false
+                });
+            await destination.WritePageAsync(
+                    new DbaTableCopyDefinition(TableName, TableName),
+                    table,
+                    new DbaTableCopyOptions { BatchSize = BatchSize, VerifyRowCounts = false },
+                    CancelToken)
+                .ConfigureAwait(false);
             rows = table.Rows.Count;
         }
 

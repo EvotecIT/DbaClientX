@@ -58,5 +58,35 @@ public enum DbaProviderErrorKind
     Deadlock = 17,
 
     /// <summary>Concurrent changes interrupted the database operation.</summary>
-    ConcurrencyConflict = 18
+    ConcurrencyConflict = 18,
+
+    /// <summary>A value exceeds the destination field's length limit.</summary>
+    ValueTooLong = 19,
+
+    /// <summary>Another connection holds a lock needed by a SQLite operation.</summary>
+    DatabaseBusy = 20,
+
+    /// <summary>A SQLite operation conflicts with activity on its connection or shared cache.</summary>
+    DatabaseLocked = 21,
+
+    /// <summary>The operation requires write access that the current database connection lacks.</summary>
+    ReadOnlyDatabase = 22,
+
+    /// <summary>The database or temporary storage has reached its capacity limit.</summary>
+    StorageFull = 23,
+
+    /// <summary>The database server has no available connections.</summary>
+    ConnectionLimitReached = 24,
+
+    /// <summary>Oracle Net could not resolve the connection identifier.</summary>
+    ConnectionIdentifierUnresolved = 25,
+
+    /// <summary>The listener does not know the requested database service.</summary>
+    ServiceNotRegistered = 26,
+
+    /// <summary>The driver could not find a listener at the configured address.</summary>
+    ListenerUnavailable = 27,
+
+    /// <summary>Another connection invalidated the SQLite snapshot before a write.</summary>
+    StaleSnapshot = 28
 }

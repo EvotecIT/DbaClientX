@@ -325,6 +325,9 @@ public partial class MySql
         return mySqlException.ErrorCode switch
         {
             MySqlErrorCode.AccessDenied => DbaProviderErrorKind.AuthenticationFailed,
+            MySqlErrorCode.ConnectionCountError => DbaProviderErrorKind.ConnectionLimitReached,
+            MySqlErrorCode.UnknownDatabase => DbaProviderErrorKind.DatabaseUnavailable,
+            MySqlErrorCode.DataTooLong => DbaProviderErrorKind.ValueTooLong,
             MySqlErrorCode.TableAccessDenied or MySqlErrorCode.ColumnAccessDenied => DbaProviderErrorKind.PermissionDenied,
             MySqlErrorCode.ParseError => DbaProviderErrorKind.SyntaxError,
             MySqlErrorCode.BadFieldError => DbaProviderErrorKind.MissingColumn,

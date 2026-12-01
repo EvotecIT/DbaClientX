@@ -1,5 +1,6 @@
 using DBAClientX;
 using DBAClientX.DataMovement;
+using Microsoft.Data.Sqlite;
 using MySqlConnector;
 using Npgsql;
 
@@ -153,6 +154,9 @@ public sealed class DbaQueryExecutionExceptionTests
     [InlineData(PostgresErrorCodes.InvalidPassword, "invalid password for private-login", null, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
     [InlineData(PostgresErrorCodes.InvalidAuthorizationSpecification, "authentication rule rejected private-login", null, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
     [InlineData(PostgresErrorCodes.SyntaxError, "private SQL text", null, DbaProviderErrorKind.SyntaxError, "The database rejected the SQL syntax.")]
+    [InlineData(PostgresErrorCodes.StringDataRightTruncation, "private value", null, DbaProviderErrorKind.ValueTooLong, "exceeds the destination field's length limit")]
+    [InlineData(PostgresErrorCodes.InvalidCatalogName, "private database name", null, DbaProviderErrorKind.DatabaseUnavailable, "The requested database could not be opened.")]
+    [InlineData(PostgresErrorCodes.TooManyConnections, "private connection context", null, DbaProviderErrorKind.ConnectionLimitReached, "The database server has no available connections.")]
     [InlineData(PostgresErrorCodes.UndefinedColumn, "private column name", null, DbaProviderErrorKind.MissingColumn, "The requested column was not found.")]
     [InlineData(PostgresErrorCodes.InsufficientPrivilege, "private role name", null, DbaProviderErrorKind.PermissionDenied, "The database denied permission")]
     [InlineData(PostgresErrorCodes.UniqueViolation, "private key", null, DbaProviderErrorKind.UniqueViolation, "The operation would create a duplicate key.")]
@@ -232,6 +236,9 @@ public sealed class DbaQueryExecutionExceptionTests
     [Theory]
     [InlineData(MySqlErrorCode.AccessDenied, "Login for private-user rejected.", DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
     [InlineData(MySqlErrorCode.ParseError, "private SQL text", DbaProviderErrorKind.SyntaxError, "The database rejected the SQL syntax.")]
+    [InlineData(MySqlErrorCode.DataTooLong, "private value", DbaProviderErrorKind.ValueTooLong, "exceeds the destination field's length limit")]
+    [InlineData(MySqlErrorCode.UnknownDatabase, "private database name", DbaProviderErrorKind.DatabaseUnavailable, "The requested database could not be opened.")]
+    [InlineData(MySqlErrorCode.ConnectionCountError, "private connection context", DbaProviderErrorKind.ConnectionLimitReached, "The database server has no available connections.")]
     [InlineData(MySqlErrorCode.BadFieldError, "private column name", DbaProviderErrorKind.MissingColumn, "The requested column was not found.")]
     [InlineData(MySqlErrorCode.TableAccessDenied, "private table name", DbaProviderErrorKind.PermissionDenied, "The database denied permission")]
     [InlineData(MySqlErrorCode.DuplicateKeyEntry, "private key", DbaProviderErrorKind.UniqueViolation, "The operation would create a duplicate key.")]
@@ -280,6 +287,10 @@ public sealed class DbaQueryExecutionExceptionTests
 
     [Theory]
     [InlineData(1017, DbaProviderErrorKind.AuthenticationFailed, "Database login failed")]
+    [InlineData(12154, DbaProviderErrorKind.ConnectionIdentifierUnresolved, "Oracle Net could not resolve the connection identifier.")]
+    [InlineData(12514, DbaProviderErrorKind.ServiceNotRegistered, "The Oracle listener does not know the requested service.")]
+    [InlineData(12541, DbaProviderErrorKind.ListenerUnavailable, "Oracle could not find a listener at the configured address.")]
+    [InlineData(12899, DbaProviderErrorKind.ValueTooLong, "exceeds the destination field's length limit")]
     [InlineData(933, DbaProviderErrorKind.SyntaxError, "The database rejected the SQL syntax.")]
     [InlineData(900, DbaProviderErrorKind.Unknown, "Provider error code: 900")]
     [InlineData(1031, DbaProviderErrorKind.PermissionDenied, "The database denied permission")]
@@ -400,6 +411,29 @@ public sealed class DbaQueryExecutionExceptionTests
         {
             if (File.Exists(path)) File.Delete(path);
         }
+    }
+
+    [Theory]
+    [InlineData(5, 5, DbaProviderErrorKind.DatabaseBusy, "Another connection is holding a lock")]
+    [InlineData(5, 517, DbaProviderErrorKind.StaleSnapshot, "start a fresh one")]
+    [InlineData(6, 262, DbaProviderErrorKind.DatabaseLocked, "lock conflict on the connection or shared cache")]
+    [InlineData(8, 8, DbaProviderErrorKind.ReadOnlyDatabase, "Check the connection's open mode")]
+    [InlineData(13, 13, DbaProviderErrorKind.StorageFull, "available space")]
+    public void SqliteOperationalErrors_UseSpecificSafeDiagnoses(int code, int extendedCode, DbaProviderErrorKind kind, string diagnosis)
+    {
+        using var provider = new SqliteExceptionFactory();
+        var exception = provider.Wrap(new SqliteException("private SQLite file path", code, extendedCode));
+
+        Assert.Equal(kind, exception.ProviderErrorKind);
+        Assert.Equal(code, exception.ProviderErrorCode);
+        Assert.Contains(diagnosis, exception.Message);
+        Assert.DoesNotContain("private SQLite file path", exception.ToString());
+    }
+
+    private sealed class SqliteExceptionFactory : SQLite
+    {
+        internal DbaQueryExecutionException Wrap(Exception exception)
+            => CreateQueryExecutionException("Failed to execute query.", "SELECT 1", exception);
     }
 
     private sealed class PostgreSqlExceptionFactory : PostgreSql

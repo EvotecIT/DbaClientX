@@ -204,6 +204,7 @@ public partial class SqlServer
             547 => DbaProviderErrorKind.ConstraintViolation,
             1205 => DbaProviderErrorKind.Deadlock,
             2601 or 2627 => DbaProviderErrorKind.UniqueViolation,
+            8152 or 2628 => DbaProviderErrorKind.ValueTooLong,
             18456 => DbaProviderErrorKind.AuthenticationFailed,
             4060 => DbaProviderErrorKind.DatabaseUnavailable,
             229 or 297 or 300 or 15562 => DbaProviderErrorKind.PermissionDenied,

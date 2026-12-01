@@ -399,6 +399,7 @@ public sealed class FabricHttpClient
         CancellationToken cancellationToken)
     {
         string? code = null;
+        string? requestId = GetRequestId(response);
         if (response.Content != null)
         {
             try
@@ -409,10 +410,20 @@ public sealed class FabricHttpClient
                 using var document = await JsonDocument.ParseAsync(
                     content,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
-                var error = document.RootElement.TryGetProperty("error", out var nested)
-                    ? nested
-                    : document.RootElement;
-                code = TryGetString(error, "errorCode") ?? TryGetString(error, "code");
+                var root = document.RootElement;
+                if (root.ValueKind == JsonValueKind.Object)
+                {
+                    var error = root.TryGetProperty("error", out var nested) && nested.ValueKind == JsonValueKind.Object
+                        ? nested
+                        : root;
+                    code = TryGetString(error, "errorCode") ?? TryGetString(error, "code");
+                    if (string.IsNullOrWhiteSpace(requestId) &&
+                        (Guid.TryParse(TryGetString(root, "requestId"), out var bodyRequestId) ||
+                         Guid.TryParse(TryGetString(error, "requestId"), out bodyRequestId)))
+                    {
+                        requestId = bodyRequestId.ToString("D");
+                    }
+                }
             }
             catch (JsonException)
             {
@@ -427,7 +438,8 @@ public sealed class FabricHttpClient
         return new FabricApiException(
             response.StatusCode,
             code,
-            GetRequestId(response));
+            requestId,
+            GetRetryAfter(response));
     }
 
     private static string? TryGetString(JsonElement element, string propertyName)

@@ -191,6 +191,44 @@ public class PowerShellHelpersTests
         Assert.Contains(nameof(Exception), record.FullyQualifiedErrorId, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(409, "EntityAlreadyExists", "An entity with the same partition and row keys already exists.", "upsert mode")]
+    [InlineData(400, "EntityTooLarge", "The Azure Table entity exceeds the size limit.", "Reduce the entity size")]
+    [InlineData(400, "PropertyValueTooLarge", "An Azure Table property value exceeds the size limit.", "Reduce the property value")]
+    public void CreateSafeErrorRecord_ProvidesAzureTableGuidanceWithoutResponseContent(int status, string code, string diagnosis, string action)
+    {
+        var native = new Azure.RequestFailedException(status, "private storage response data", code, null);
+        native.Data["body"] = "private entity properties";
+
+        var record = PowerShellHelpers.CreateSafeErrorRecord(native, "CopyDbaXTableData");
+
+        Assert.Equal(diagnosis, record.ErrorDetails.Message);
+        Assert.Contains(action, record.ErrorDetails.RecommendedAction);
+        var failure = Assert.IsType<Azure.RequestFailedException>(record.Exception);
+        Assert.Equal(status, failure.Status);
+        Assert.Equal(code, failure.ErrorCode);
+        Assert.Null(failure.InnerException);
+        Assert.Empty(failure.Data);
+        Assert.DoesNotContain("private storage response data", failure.ToString());
+    }
+
+    [Fact]
+    public void CreateSafeErrorRecord_PreservesAzureFailedBatchIndexWithoutOtherSdkData()
+    {
+        var service = new Azure.RequestFailedException(409, "private failed row data", "EntityAlreadyExists", null);
+        service.Data["FailedEntity"] = "3";
+        service.Data["body"] = "private entity details";
+        var transaction = new Azure.Data.Tables.TableTransactionFailedException(service);
+
+        var record = PowerShellHelpers.CreateSafeErrorRecord(transaction, "CopyDbaXAzureTableData");
+
+        var failure = Assert.IsType<Azure.Data.Tables.TableTransactionFailedException>(record.Exception);
+        Assert.Equal(3, failure.FailedTransactionActionIndex);
+        Assert.Equal("CopyDbaXAzureTableData.TableTransactionFailedException", record.FullyQualifiedErrorId);
+        Assert.Single(failure.Data);
+        Assert.DoesNotContain("private failed row data", failure.ToString());
+    }
+
     [Fact]
     public void CreateSafeErrorRecord_PreservesActionableCoreValidationMessage()
     {

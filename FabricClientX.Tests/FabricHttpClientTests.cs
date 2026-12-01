@@ -305,6 +305,46 @@ public sealed class FabricHttpClientTests
         Assert.DoesNotContain("leaked", exception.ToString());
     }
 
+    [Theory]
+    [InlineData(429, "RequestBlocked", "API rate limit", "Retry-After")]
+    [InlineData(429, "CapacityLimitExceeded", "capacity has reached its compute limit", "Check capacity usage")]
+    [InlineData(401, "InsufficientScopes", "token is missing a scope", "appropriate consent")]
+    [InlineData(403, "InsufficientPrivileges", "caller lacks permission", "workspace or item")]
+    public async Task TerminalServiceError_PreservesIdentityAndAction(int status, string code, string diagnosis, string action)
+    {
+        const string requestId = "75dc81d3-50b5-48a2-b948-98fd621e3ac3";
+        var handler = new QueueHttpMessageHandler();
+        handler.Enqueue(
+            (HttpStatusCode)status,
+            $$"""{"errorCode":"{{code}}","requestId":"{{requestId}}","message":"private raw service detail"}""",
+            response => response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(15)));
+        var client = TestClients.Create(handler, maxRetries: 0);
+
+        var failure = await Assert.ThrowsAsync<FabricApiException>(() => client.GetAsync<object>("workspaces"));
+
+        Assert.Equal((HttpStatusCode)status, failure.StatusCode);
+        Assert.Equal(code, failure.ErrorCode);
+        Assert.Equal(requestId, failure.RequestId);
+        Assert.Equal(TimeSpan.FromSeconds(15), failure.RetryAfter);
+        Assert.Contains(action, failure.RecommendedAction);
+        Assert.Contains(diagnosis, failure.Message);
+        Assert.DoesNotContain("private raw service detail", failure.ToString());
+    }
+
+    [Fact]
+    public async Task ErrorWithNonObjectJson_PreservesHttpStatusAndRequestHeader()
+    {
+        var handler = new QueueHttpMessageHandler();
+        handler.Enqueue(HttpStatusCode.BadGateway, "[]", response => response.Headers.Add("x-ms-request-id", "request-123"));
+        var client = TestClients.Create(handler, maxRetries: 0);
+
+        var failure = await Assert.ThrowsAsync<FabricApiException>(() => client.GetAsync<object>("workspaces"));
+
+        Assert.Equal(HttpStatusCode.BadGateway, failure.StatusCode);
+        Assert.Equal("request-123", failure.RequestId);
+        Assert.Null(failure.ErrorCode);
+    }
+
     [Fact]
     public async Task RequestCancellation_RemainsCancellation()
     {

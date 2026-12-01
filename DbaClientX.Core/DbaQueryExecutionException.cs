@@ -161,6 +161,26 @@ public class DbaQueryExecutionException : DbaClientXException
             ("The database detected a deadlock.", "Review the order in which transactions access the same data. Check the transaction state before attempting a safe retry."),
         DbaProviderErrorKind.ConcurrencyConflict =>
             ("Concurrent changes interrupted the database operation.", "Reconnect if the database closed the connection. Check the transaction state before attempting a safe retry."),
+        DbaProviderErrorKind.ValueTooLong =>
+            ("A value exceeds the destination field's length limit.", "Compare the value length with the destination schema, including whether the limit is measured in bytes or characters."),
+        DbaProviderErrorKind.DatabaseBusy =>
+            ("Another connection is holding a lock that SQLite needs.", "Check for other writers, long transactions, or ongoing recovery."),
+        DbaProviderErrorKind.DatabaseLocked =>
+            ("SQLite encountered a lock conflict on the connection or shared cache.", "Finish any active readers or statements that conflict with this operation."),
+        DbaProviderErrorKind.ReadOnlyDatabase =>
+            ("SQLite could not get the write access it needs for the operation.", "Check the connection's open mode and access to the database and its directory."),
+        DbaProviderErrorKind.StorageFull =>
+            ("SQLite could not allocate space for the operation.", "Check database size limits and available space for both the database and temporary files."),
+        DbaProviderErrorKind.ConnectionLimitReached =>
+            ("The database server has no available connections.", "Check server connection limits and whether applications are returning connections to their pools."),
+        DbaProviderErrorKind.ConnectionIdentifierUnresolved =>
+            ("Oracle Net could not resolve the connection identifier.", "Check the connect identifier and the client's Oracle Net naming configuration."),
+        DbaProviderErrorKind.ServiceNotRegistered =>
+            ("The Oracle listener does not know the requested service.", "Check the service name and whether the database service has registered with the listener."),
+        DbaProviderErrorKind.ListenerUnavailable =>
+            ("Oracle could not find a listener at the configured address.", "Check the connection address and whether the listener is running there."),
+        DbaProviderErrorKind.StaleSnapshot =>
+            ("SQLite could not write because another connection changed the database after this transaction started reading.", "End the transaction and start a fresh one if the work can be safely repeated."),
         _ => default
     };
 

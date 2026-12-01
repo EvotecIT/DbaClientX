@@ -325,6 +325,10 @@ public partial class Oracle
         return oracleException.Number switch
         {
             1017 or 28000 or 28001 => DbaProviderErrorKind.AuthenticationFailed,
+            12154 => DbaProviderErrorKind.ConnectionIdentifierUnresolved,
+            12514 => DbaProviderErrorKind.ServiceNotRegistered,
+            12541 => DbaProviderErrorKind.ListenerUnavailable,
+            12899 => DbaProviderErrorKind.ValueTooLong,
             1031 => DbaProviderErrorKind.PermissionDenied,
             907 or 923 or 933 => DbaProviderErrorKind.SyntaxError,
             1 => DbaProviderErrorKind.UniqueViolation,

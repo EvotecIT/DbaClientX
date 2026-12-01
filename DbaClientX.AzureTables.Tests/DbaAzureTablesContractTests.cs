@@ -1,4 +1,9 @@
 using System.Data;
+using System.Net;
+using System.Text;
+using Azure;
+using Azure.Core.Pipeline;
+using Azure.Data.Tables;
 using DBAClientX.DataMovement;
 
 namespace DBAClientX.AzureTables.Tests;
@@ -370,6 +375,91 @@ public class DbaAzureTablesContractTests
         Assert.Equal(0, store.CountCalls);
     }
 
+    [Theory]
+    [InlineData("TableNotFound", true)]
+    [InlineData("EntityNotFound", false)]
+    [InlineData("ResourceNotFound", false)]
+    [InlineData(null, false)]
+    public async Task AutoCreateOnlySuppressesAnExplicitMissingTableDuringInitialCount(string? errorCode, bool createsDestination)
+    {
+        var source = new DbaAzureTablesAdapter(new RecordingStore());
+        var native = new RequestFailedException(404, "Storage request failed.", errorCode, null);
+        var store = new RecordingStore { InitialCountFailure = native };
+        var destination = new DbaAzureTablesAdapter(store, new DbaAzureTablesOptions { CreateDestinationTable = true });
+        var engine = new DbaTableCopyEngine();
+        var definitions = new[] { new DbaTableCopyDefinition("Source", "Destination") };
+        var options = new DbaTableCopyOptions { VerifyRowCounts = true };
+
+        if (createsDestination)
+        {
+            await engine.CopyAsync(source, destination, definitions, options);
+            Assert.Equal("Destination", store.CreatedTable);
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<RequestFailedException>(() => engine.CopyAsync(source, destination, definitions, options));
+            Assert.Same(native, failure);
+            Assert.Null(store.CreatedTable);
+        }
+    }
+
+    [Theory]
+    [InlineData("missing", "TableNotFound")]
+    [InlineData("exists", "ResourceNotFound")]
+    [InlineData("invalid", "ResourceNotFound")]
+    [InlineData("forbidden", "ResourceNotFound")]
+    public async Task SdkDestinationCount_ConfirmsAmbiguousMissingResourceWithTableLookup(string lookup, string expectedCode)
+    {
+        using var handler = new AmbiguousCountResponseHandler(lookup);
+        using var http = new HttpClient(handler);
+        var service = new TableServiceClient(
+            new Uri("https://example.table.cosmosdb.azure.com"),
+            new TableSharedKeyCredential("example", Convert.ToBase64String(new byte[32])),
+            new TableClientOptions { Transport = new HttpClientTransport(http) });
+        var adapter = new DbaAzureTablesAdapter(new AzureSdkTableStore(service),
+            new DbaAzureTablesOptions { CreateDestinationTable = true });
+        IDbaTableCopyDestination destination = adapter;
+
+        var failure = await Assert.ThrowsAsync<RequestFailedException>(() => destination.CountRowsAsync(
+            new DbaTableCopyDefinition("Source", "Destination")));
+
+        Assert.Equal(expectedCode, failure.ErrorCode);
+        Assert.Equal(lookup == "missing", adapter.IsMissingTableException(failure));
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Contains("TableName eq 'Destination'", Uri.UnescapeDataString(handler.Requests[1].Query));
+    }
+
+    private sealed class AmbiguousCountResponseHandler(string lookup) : HttpMessageHandler
+    {
+        public List<Uri> Requests { get; } = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!);
+            Assert.Equal(HttpMethod.Get, request.Method);
+            if (Requests.Count == 1)
+            {
+                return Respond(HttpStatusCode.NotFound,
+                    """{"odata.error":{"code":"ResourceNotFound","message":{"lang":"en-us","value":"The specified resource does not exist."}}}""");
+            }
+
+            return lookup switch
+            {
+                "exists" => Respond(HttpStatusCode.OK, """{"value":[{"TableName":"Destination"}]}"""),
+                "missing" => Respond(HttpStatusCode.OK, """{"value":[]}"""),
+                "invalid" => Respond(HttpStatusCode.OK, "{"),
+                _ => Respond(HttpStatusCode.Forbidden,
+                    """{"odata.error":{"code":"AuthorizationPermissionMismatch","message":{"lang":"en-us","value":"List permission required."}}}""")
+            };
+        }
+
+        private static Task<HttpResponseMessage> Respond(HttpStatusCode status, string body)
+            => Task.FromResult(new HttpResponseMessage(status)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json")
+            });
+    }
+
     private sealed class RecordingStore : IDbaAzureTableStore
     {
         public DbaAzureTablePage QueryResult { get; init; } = new(Array.Empty<DbaAzureTableEntity>());
@@ -392,6 +482,8 @@ public class DbaAzureTablesContractTests
 
         public int CountCalls { get; private set; }
 
+        public RequestFailedException? InitialCountFailure { get; init; }
+
         public Task<DbaAzureTablePage> QueryPageAsync(
             string tableName,
             string? filter,
@@ -409,6 +501,8 @@ public class DbaAzureTablesContractTests
         public Task<long> CountAsync(string tableName, string? filter = null, CancellationToken cancellationToken = default)
         {
             CountCalls++;
+            if (CountCalls == 1 && InitialCountFailure != null)
+                return Task.FromException<long>(InitialCountFailure);
             return Task.FromResult(0L);
         }
 

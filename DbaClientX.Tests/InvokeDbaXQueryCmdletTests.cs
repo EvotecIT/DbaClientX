@@ -28,6 +28,8 @@ public class InvokeDbaXQueryCmdletTests
     [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 547, false, "The operation violated a database constraint.")]
     [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 1205, false, "The database detected a deadlock.")]
     [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 2627, false, "The operation would create a duplicate key.")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 8152, false, "A value exceeds the destination field's length limit.")]
+    [InlineData(true, ReturnType.PSObject, ActionPreference.Stop, 2628, false, "A value exceeds the destination field's length limit.", "Compare the value length with the destination schema, including whether the limit is measured in bytes or characters.")]
     [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 137, false, "The SQL Server statement references an undeclared scalar variable.", "Declare the variable in the statement or supply a matching query parameter.")]
     [InlineData(true, ReturnType.PSObject, ActionPreference.Stop, 137, false, "The SQL Server statement references an undeclared scalar variable.", "Declare the variable in the statement or supply a matching query parameter.")]
     [InlineData(false, ReturnType.PSObject, ActionPreference.Stop, -2146893022, true, "The SQL Server target principal name is incorrect.", "Verify that the server name matches the TLS certificate. If using Windows authentication, also verify the SQL Server service principal name (SPN).")]

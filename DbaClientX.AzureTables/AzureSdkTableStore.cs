@@ -1,5 +1,6 @@
 using Azure;
 using Azure.Data.Tables;
+using System.Text.Json;
 
 namespace DBAClientX.AzureTables;
 
@@ -67,6 +68,26 @@ public sealed class AzureSdkTableStore : IDbaAzureTableStore
     /// <inheritdoc />
     public async Task CreateTableIfNotExistsAsync(string tableName, CancellationToken cancellationToken = default)
         => await GetTableClient(tableName).CreateIfNotExistsAsync(cancellationToken).ConfigureAwait(false);
+
+    internal async Task<bool> ConfirmTableMissingAsync(string tableName, CancellationToken cancellationToken)
+    {
+        string filter = TableServiceClient.CreateQueryFilter($"TableName eq {tableName}");
+        try
+        {
+            await foreach (var table in _serviceClient.QueryAsync(filter, maxPerPage: 1, cancellationToken).ConfigureAwait(false))
+            {
+                if (string.Equals(table.Name, tableName, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (exception is RequestFailedException or JsonException)
+        {
+            // A failed lookup provides no evidence that the table is missing.
+            return false;
+        }
+    }
 
     /// <inheritdoc />
     public async Task WriteAsync(
