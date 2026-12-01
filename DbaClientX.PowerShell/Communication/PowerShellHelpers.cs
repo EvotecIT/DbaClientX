@@ -8,6 +8,8 @@ using System.Management.Automation;
 using System.Net;
 using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
+using Azure;
+using Azure.Data.Tables;
 using DBAClientX.Invoker;
 
 namespace DBAClientX.PowerShell;
@@ -275,29 +277,34 @@ internal static class PowerShellHelpers
             exception = CreateSafeProviderFailure(providerException, commandText);
         }
 
-        if (exception is not DbaQueryExecutionException failure)
+        // Match the error record PowerShell previously made from the thrown exception.
+        var error = exception switch
+        {
+            DbaQueryExecutionException failure => new ErrorRecord(failure, failure.GetType().FullName, ErrorCategory.NotSpecified, null)
+            {
+                ErrorDetails = CreateProviderErrorDetails(failure)
+            },
+            RequestFailedException failure => CreateAzureTableErrorRecord(failure, failure.GetType().FullName!, null),
+            _ => null
+        };
+        if (error == null)
         {
             ExceptionDispatchInfo.Capture(exception).Throw();
             return;
         }
 
-        // Match the error record PowerShell previously made from the thrown exception.
-        var error = new ErrorRecord(failure, failure.GetType().FullName, ErrorCategory.NotSpecified, null)
-        {
-            ErrorDetails = CreateProviderErrorDetails(failure)
-        };
         if (cmdlet is AsyncPSCmdlet asyncCmdlet) asyncCmdlet.ThrowTerminatingError(error);
         else cmdlet.ThrowTerminatingError(error);
     }
 
     /// <summary>Sanitizes native failures in commands that already report execution failures as terminating errors.</summary>
-    internal static async Task ExecuteWithSafeProviderErrorsAsync(AsyncPSCmdlet cmdlet, Func<Task> execute, string commandText)
+    internal static async Task ExecuteWithSafeProviderErrorsAsync(AsyncPSCmdlet cmdlet, Func<Task> execute, string? commandText = null)
     {
         try
         {
             await execute().ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is DbException or DbaQueryExecutionException)
+        catch (Exception exception) when (exception is DbException or DbaQueryExecutionException or RequestFailedException)
         {
             ThrowExecutionError(cmdlet, exception, commandText);
         }
@@ -316,6 +323,9 @@ internal static class PowerShellHelpers
     {
         if (exception == null) throw new ArgumentNullException(nameof(exception));
         if (string.IsNullOrWhiteSpace(errorId)) throw new ArgumentException("Error identifier cannot be empty.", nameof(errorId));
+
+        if (exception is RequestFailedException azureFailure)
+            return CreateAzureTableErrorRecord(azureFailure, errorId + "." + azureFailure.GetType().Name, target);
 
         var category = exception switch
         {
@@ -350,6 +360,42 @@ internal static class PowerShellHelpers
         var details = new ErrorDetails(message ?? failure.AppendProviderDetails("The database operation failed.", includeCategory: false));
         if (action != null) details.RecommendedAction = action;
         return details;
+    }
+
+    private static ErrorRecord CreateAzureTableErrorRecord(RequestFailedException failure, string errorId, object? target)
+    {
+        string? code = failure.ErrorCode is { Length: > 0 and <= 80 } candidate &&
+            candidate.All(static character => character is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '_')
+            ? candidate
+            : null;
+        var (diagnosis, action) = (failure.Status, code) switch
+        {
+            (404, "TableNotFound") => ("The Azure table was not found.", "Check the account and table name."),
+            (404, "EntityNotFound") => ("The Azure Table entity was not found.", "Check the partition and row keys."),
+            (409, "EntityAlreadyExists") => ("An entity with the same partition and row keys already exists.", "Check the keys and use an upsert mode if updating the existing entity is intended."),
+            (400, "EntityTooLarge") => ("The Azure Table entity exceeds the size limit.", "Reduce the entity size or move large values to separate storage."),
+            (400, "PropertyValueTooLarge") => ("An Azure Table property value exceeds the size limit.", "Reduce the property value or move it to separate storage."),
+            (413, "RequestBodyTooLarge") => ("The Azure Table request exceeds the size limit.", "Use a smaller batch and check the size of individual entities."),
+            _ => ((string?)null, (string?)null)
+        };
+        string context = failure.Status > 0
+            ? $"The Azure Tables service returned HTTP {failure.Status}{(code == null ? string.Empty : $" ({code})")}."
+            : "The Azure Tables request failed before a service status was available.";
+        string message = diagnosis == null ? context : $"{diagnosis} {context}";
+        RequestFailedException safeFailure = new(failure.Status, message, code, innerException: null);
+        if (failure is TableTransactionFailedException transactionFailure)
+        {
+            if (transactionFailure.FailedTransactionActionIndex is int index)
+            {
+                // The SDK constructor reads this string to restore FailedTransactionActionIndex.
+                safeFailure.Data["FailedEntity"] = index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            safeFailure = new TableTransactionFailedException(safeFailure);
+        }
+
+        var details = new ErrorDetails(diagnosis ?? context);
+        if (action != null) details.RecommendedAction = action;
+        return new ErrorRecord(safeFailure, errorId, ErrorCategory.NotSpecified, target) { ErrorDetails = details };
     }
 
     internal static void RejectFullConnectionTransactionSwitch(SwitchParameter useTransaction, string cmdletName)

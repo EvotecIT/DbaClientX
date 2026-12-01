@@ -51,7 +51,10 @@ public sealed class CmdletGetDbaXAzureTableEntity : AsyncPSCmdlet
     public SwitchParameter AsPage { get; set; }
 
     /// <inheritdoc />
-    protected override async Task ProcessRecordAsync()
+    protected override Task ProcessRecordAsync()
+        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(this, ReadPagesAsync);
+
+    private async Task ReadPagesAsync()
     {
         var client = new DbaAzureTablesClient(ConnectionString);
         var token = ContinuationToken;

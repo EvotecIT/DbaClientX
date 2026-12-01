@@ -241,15 +241,26 @@ public partial class SQLite
             return base.GetProviderErrorKind(exception);
         }
 
-        if (sqliteException.SqliteErrorCode == 19) // SQLITE_CONSTRAINT
+        switch (sqliteException.SqliteErrorCode)
         {
-            return sqliteException.SqliteExtendedErrorCode switch
-            {
-                1555 or 2067 or 2579 => DbaProviderErrorKind.UniqueViolation, // PRIMARYKEY, UNIQUE, ROWID
-                787 => DbaProviderErrorKind.ForeignKeyViolation, // FOREIGNKEY
-                1299 => DbaProviderErrorKind.NotNullViolation, // NOTNULL
-                _ => DbaProviderErrorKind.ConstraintViolation
-            };
+            case 5: // SQLITE_BUSY
+                return sqliteException.SqliteExtendedErrorCode == 517 // SQLITE_BUSY_SNAPSHOT
+                    ? DbaProviderErrorKind.StaleSnapshot
+                    : DbaProviderErrorKind.DatabaseBusy;
+            case 6: // SQLITE_LOCKED
+                return DbaProviderErrorKind.DatabaseLocked;
+            case 8: // SQLITE_READONLY
+                return DbaProviderErrorKind.ReadOnlyDatabase;
+            case 13: // SQLITE_FULL
+                return DbaProviderErrorKind.StorageFull;
+            case 19: // SQLITE_CONSTRAINT
+                return sqliteException.SqliteExtendedErrorCode switch
+                {
+                    1555 or 2067 or 2579 => DbaProviderErrorKind.UniqueViolation, // PRIMARYKEY, UNIQUE, ROWID
+                    787 => DbaProviderErrorKind.ForeignKeyViolation, // FOREIGNKEY
+                    1299 => DbaProviderErrorKind.NotNullViolation, // NOTNULL
+                    _ => DbaProviderErrorKind.ConstraintViolation
+                };
         }
 
         if (sqliteException.SqliteErrorCode == 1)

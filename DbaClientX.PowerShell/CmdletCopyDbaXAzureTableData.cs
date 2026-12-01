@@ -72,7 +72,10 @@ public sealed class CmdletCopyDbaXAzureTableData : AsyncPSCmdlet
     public SwitchParameter PassThru { get; set; }
 
     /// <inheritdoc />
-    protected override async Task ProcessRecordAsync()
+    protected override Task ProcessRecordAsync()
+        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(this, CopyAsync);
+
+    private async Task CopyAsync()
     {
         var source = new DbaAzureTablesAdapter(
             SourceConnectionString,

@@ -320,6 +320,9 @@ public partial class PostgreSql
                 (PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification, _, _) =>
                     DbaProviderErrorKind.AuthenticationFailed,
                 (PostgresErrorCodes.InsufficientPrivilege, _, _) => DbaProviderErrorKind.PermissionDenied,
+                (PostgresErrorCodes.InvalidCatalogName, _, _) => DbaProviderErrorKind.DatabaseUnavailable,
+                (PostgresErrorCodes.TooManyConnections, _, _) => DbaProviderErrorKind.ConnectionLimitReached,
+                (PostgresErrorCodes.StringDataRightTruncation, _, _) => DbaProviderErrorKind.ValueTooLong,
                 (PostgresErrorCodes.SyntaxError, _, _) => DbaProviderErrorKind.SyntaxError,
                 (PostgresErrorCodes.UndefinedColumn, _, _) => DbaProviderErrorKind.MissingColumn,
                 (PostgresErrorCodes.UniqueViolation, _, _) => DbaProviderErrorKind.UniqueViolation,

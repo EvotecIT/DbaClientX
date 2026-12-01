@@ -103,9 +103,24 @@ public sealed class DbaAzureTablesAdapter :
     }
 
     async Task<long?> IDbaTableCopyDestination.CountRowsAsync(DbaTableCopyDefinition definition, CancellationToken cancellationToken)
-        => _options.EnableRowCounts
-            ? await _store.CountAsync(definition.DestinationName, cancellationToken: cancellationToken).ConfigureAwait(false)
-            : null;
+    {
+        if (!_options.EnableRowCounts)
+            return null;
+
+        try
+        {
+            return await _store.CountAsync(definition.DestinationName, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (RequestFailedException failure) when (_options.CreateDestinationTable && _store is AzureSdkTableStore sdkStore &&
+            failure is { Status: 404, ErrorCode: "ResourceNotFound" })
+        {
+            // The same code can describe a missing entity. Confirm absence before the copy engine can ignore it.
+            if (await sdkStore.ConfirmTableMissingAsync(definition.DestinationName, cancellationToken).ConfigureAwait(false))
+                throw new RequestFailedException(404, "The Azure table was not found.", "TableNotFound", failure);
+
+            throw;
+        }
+    }
 
     /// <inheritdoc />
     public void ValidatePage(DbaTableCopyDefinition definition, DataTable page)
@@ -125,7 +140,7 @@ public sealed class DbaAzureTablesAdapter :
 
     /// <inheritdoc />
     public bool IsMissingTableException(Exception exception)
-        => exception is RequestFailedException { Status: 404 };
+        => exception is RequestFailedException { Status: 404, ErrorCode: "TableNotFound" };
 
     /// <inheritdoc />
     public void ValidateClearOperation(IDbaTableCopySource source, IReadOnlyList<DbaTableCopyDefinition> definitions)
