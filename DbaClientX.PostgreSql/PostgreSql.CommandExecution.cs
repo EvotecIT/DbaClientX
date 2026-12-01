@@ -319,6 +319,16 @@ public partial class PostgreSql
             {
                 (PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification, _, _) =>
                     DbaProviderErrorKind.AuthenticationFailed,
+                (PostgresErrorCodes.InsufficientPrivilege, _, _) => DbaProviderErrorKind.PermissionDenied,
+                (PostgresErrorCodes.SyntaxError, _, _) => DbaProviderErrorKind.SyntaxError,
+                (PostgresErrorCodes.UndefinedColumn, _, _) => DbaProviderErrorKind.MissingColumn,
+                (PostgresErrorCodes.UniqueViolation, _, _) => DbaProviderErrorKind.UniqueViolation,
+                (PostgresErrorCodes.ForeignKeyViolation, _, _) => DbaProviderErrorKind.ForeignKeyViolation,
+                (PostgresErrorCodes.NotNullViolation, _, _) => DbaProviderErrorKind.NotNullViolation,
+                (PostgresErrorCodes.CheckViolation, _, _) => DbaProviderErrorKind.ConstraintViolation,
+                (PostgresErrorCodes.DeadlockDetected, _, _) => DbaProviderErrorKind.Deadlock,
+                // This SQLSTATE also covers standby recovery conflicts that can close the connection.
+                (PostgresErrorCodes.SerializationFailure, _, _) => DbaProviderErrorKind.ConcurrencyConflict,
                 // These SQLSTATEs can also describe cancellation, an unavailable lock, or a user-defined error.
                 (PostgresErrorCodes.QueryCanceled, "ProcessInterrupts", "canceling statement due to statement timeout") or
                 (PostgresErrorCodes.LockNotAvailable, "ProcessInterrupts", "canceling statement due to lock timeout") =>

@@ -31,5 +31,32 @@ public enum DbaProviderErrorKind
     Timeout = 8,
 
     /// <summary>The provider could not negotiate a TLS connection.</summary>
-    TlsHandshakeFailed = 9
+    TlsHandshakeFailed = 9,
+
+    /// <summary>The statement references a scalar variable that was not declared or bound.</summary>
+    UndeclaredVariable = 10,
+
+    /// <summary>The server identity did not match the TLS or Windows authentication target name.</summary>
+    TargetPrincipalMismatch = 11,
+
+    /// <summary>The database rejected the statement's SQL syntax.</summary>
+    SyntaxError = 12,
+
+    /// <summary>The operation violated a unique or primary key constraint.</summary>
+    UniqueViolation = 13,
+
+    /// <summary>The operation violated a foreign key constraint.</summary>
+    ForeignKeyViolation = 14,
+
+    /// <summary>The operation attempted to store NULL in a column that requires a value.</summary>
+    NotNullViolation = 15,
+
+    /// <summary>The operation violated a database constraint.</summary>
+    ConstraintViolation = 16,
+
+    /// <summary>The database detected a deadlock.</summary>
+    Deadlock = 17,
+
+    /// <summary>Concurrent changes interrupted the database operation.</summary>
+    ConcurrencyConflict = 18
 }

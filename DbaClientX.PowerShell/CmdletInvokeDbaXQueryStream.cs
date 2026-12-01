@@ -45,7 +45,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
 
     /// <inheritdoc />
     protected override Task ProcessRecordAsync()
-        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(ExecuteAsync, Query);
+        => PowerShellHelpers.ExecuteWithSafeProviderErrorsAsync(this, ExecuteAsync, Query);
 
     private async Task ExecuteAsync()
     {

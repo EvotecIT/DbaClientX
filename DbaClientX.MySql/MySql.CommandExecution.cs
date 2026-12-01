@@ -325,6 +325,15 @@ public partial class MySql
         return mySqlException.ErrorCode switch
         {
             MySqlErrorCode.AccessDenied => DbaProviderErrorKind.AuthenticationFailed,
+            MySqlErrorCode.TableAccessDenied or MySqlErrorCode.ColumnAccessDenied => DbaProviderErrorKind.PermissionDenied,
+            MySqlErrorCode.ParseError => DbaProviderErrorKind.SyntaxError,
+            MySqlErrorCode.BadFieldError => DbaProviderErrorKind.MissingColumn,
+            MySqlErrorCode.DuplicateKeyEntry => DbaProviderErrorKind.UniqueViolation,
+            MySqlErrorCode.RowIsReferenced2 or MySqlErrorCode.NoReferencedRow2 => DbaProviderErrorKind.ForeignKeyViolation,
+            MySqlErrorCode.ColumnCannotBeNull => DbaProviderErrorKind.NotNullViolation,
+            // ER_CHECK_CONSTRAINT_VIOLATED is not defined in MySqlConnector's enum.
+            (MySqlErrorCode)3819 => DbaProviderErrorKind.ConstraintViolation,
+            MySqlErrorCode.LockDeadlock => DbaProviderErrorKind.Deadlock,
             MySqlErrorCode.CommandTimeoutExpired or MySqlErrorCode.QueryTimeout or MySqlErrorCode.LockWaitTimeout =>
                 DbaProviderErrorKind.Timeout,
             // The connector shares this code across local connection errors. Server errors carry a SQLSTATE.

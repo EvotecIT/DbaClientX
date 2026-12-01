@@ -21,18 +21,27 @@ public class InvokeDbaXQueryCmdletTests
     [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, -2146893019, false, "The TLS handshake failed")]
     [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 18456, false, "Database login failed")]
     [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, -2, false, "The database operation timed out")]
-    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 102, false, "Provider error code: 102")]
-    public void Query_ReportsSafeProviderDiagnostics(bool stream, ReturnType returnType, ActionPreference errorAction, int number, bool nativeTls, string expectedMessage)
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 50000, false, "Provider error code: 50000")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 102, false, "The database rejected the SQL syntax.")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 207, false, "The requested column was not found.")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 515, false, "A required column received a NULL value.")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 547, false, "The operation violated a database constraint.")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 1205, false, "The database detected a deadlock.")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 2627, false, "The operation would create a duplicate key.")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Continue, 137, false, "The SQL Server statement references an undeclared scalar variable.", "Declare the variable in the statement or supply a matching query parameter.")]
+    [InlineData(true, ReturnType.PSObject, ActionPreference.Stop, 137, false, "The SQL Server statement references an undeclared scalar variable.", "Declare the variable in the statement or supply a matching query parameter.")]
+    [InlineData(false, ReturnType.PSObject, ActionPreference.Stop, -2146893022, true, "The SQL Server target principal name is incorrect.", "Verify that the server name matches the TLS certificate. If using Windows authentication, also verify the SQL Server service principal name (SPN).")]
+    public void Query_ReportsSafeProviderDiagnostics(bool stream, ReturnType returnType, ActionPreference errorAction, int number, bool nativeSspi, string expectedMessage, string? expectedAction = null)
     {
         const string querySecret = "statement-secret-value";
         const string providerSecret = "provider-secret-value";
         string query = $"SELECT '{querySecret}'";
         string fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(query))).ToLowerInvariant();
-        Exception? inner = number == -2146893019
-            ? nativeTls
-                ? new System.ComponentModel.Win32Exception(number, providerSecret)
-                : new System.Security.Authentication.AuthenticationException(providerSecret)
-            : null;
+        Exception? inner = nativeSspi
+            ? new System.ComponentModel.Win32Exception(number, providerSecret)
+            : number == -2146893019
+                ? new System.Security.Authentication.AuthenticationException(providerSecret)
+                : null;
         var native = ProviderRetryTests.CreateSqlException(providerSecret, inner, (number, 16, 0));
         native.Data["parameter"] = providerSecret;
         CmdletIInvokeDbaXQuery.SqlServerFactory = () => new ProviderFailureSqlServer(native);
@@ -54,13 +63,9 @@ public class InvokeDbaXQueryCmdletTests
             if (errorAction == ActionPreference.Stop)
             {
                 record = Assert.ThrowsAny<RuntimeException>(() => powerShell.Invoke()).ErrorRecord;
-                Exception? current = record.Exception;
-                while (current != null && current is not DbaQueryExecutionException)
-                {
-                    current = current.InnerException;
-                }
-
-                Assert.Equal(number, Assert.IsType<DbaQueryExecutionException>(current).ProviderErrorCode);
+                Assert.Equal($"{typeof(DbaQueryExecutionException).FullName},{typeof(CmdletIInvokeDbaXQuery).FullName}", record.FullyQualifiedErrorId);
+                Assert.Equal(ErrorCategory.NotSpecified, record.CategoryInfo.Category);
+                Assert.Null(record.TargetObject);
             }
             else
             {
@@ -70,9 +75,22 @@ public class InvokeDbaXQueryCmdletTests
                 Assert.StartsWith($"InvokeDbaXQuery.{expectedType},", record.FullyQualifiedErrorId, StringComparison.Ordinal);
             }
 
-            Assert.Contains(expectedMessage, record.Exception.Message, StringComparison.Ordinal);
-            Assert.Contains($"Provider error code: {number}", record.Exception.Message, StringComparison.Ordinal);
-            Assert.Contains($"Statement fingerprint: {fingerprint}", record.Exception.Message, StringComparison.Ordinal);
+            if (expectedAction != null)
+            {
+                Assert.Equal(expectedMessage, record.ErrorDetails?.Message);
+                Assert.Equal(expectedAction, record.ErrorDetails?.RecommendedAction);
+            }
+
+            var displayed = Assert.IsType<ErrorDetails>(record.ErrorDetails);
+            Assert.Contains(expectedMessage, displayed.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("Statement fingerprint:", displayed.Message, StringComparison.Ordinal);
+            var failure = Assert.IsType<DbaQueryExecutionException>(record.Exception);
+            Assert.Equal(number, failure.ProviderErrorCode);
+            Assert.Equal(fingerprint, failure.QueryFingerprint);
+            Assert.Equal(typeof(SqlException).FullName, failure.ProviderExceptionType);
+            Assert.Contains(typeof(SqlException).FullName!, failure.InnerException?.Message, StringComparison.Ordinal);
+            Assert.Contains(expectedMessage, failure.Message, StringComparison.Ordinal);
+            Assert.Contains($"Statement fingerprint: {fingerprint}", failure.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(providerSecret, record.Exception.ToString(), StringComparison.Ordinal);
             Assert.DoesNotContain(querySecret, record.Exception.ToString(), StringComparison.Ordinal);
         }

@@ -102,6 +102,19 @@ public class DbaQueryExecutionException : DbaClientXException
             : providerErrorKind;
     }
 
+    private DbaQueryExecutionException(DbaQueryExecutionException source, string operationMessage)
+        : base(operationMessage, CreateSanitizedProviderException(source.InnerException, source.ProviderExceptionType))
+    {
+        QueryFingerprint = source.QueryFingerprint;
+        ProviderExceptionType = source.ProviderExceptionType;
+        ProviderErrorCode = source.ProviderErrorCode;
+        ProviderSqlState = source.ProviderSqlState;
+        ProviderErrorKind = source.ProviderErrorKind;
+    }
+
+    // Error records retain the diagnostic fields, without carrying arbitrary Exception.Data or subclasses.
+    internal DbaQueryExecutionException CopyForErrorRecord() => new(this, base.Message);
+
     /// <summary>Retains existing provider metadata without reporting the generic CLR failure code.</summary>
     internal static int? GetFallbackProviderErrorCode(Exception? exception)
     {
@@ -112,36 +125,65 @@ public class DbaQueryExecutionException : DbaClientXException
         return errorCode == genericFailure ? null : errorCode;
     }
 
+    internal (string? Message, string? RecommendedAction) ProviderDiagnosis => ProviderErrorKind switch
+    {
+        DbaProviderErrorKind.MissingTable => ("The requested table, view, or schema was not found.", null),
+        DbaProviderErrorKind.MissingColumn => ("The requested column was not found.", null),
+        DbaProviderErrorKind.DuplicateColumn => ("A column with the requested name already exists.", null),
+        DbaProviderErrorKind.CertificateValidationFailed when ProviderErrorCode == UntrustedRootHResult =>
+            ("The server's TLS certificate could not be validated because its issuing authority is not trusted.",
+            "Verify the certificate chain and trust the issuing CA on the client."),
+        DbaProviderErrorKind.CertificateValidationFailed =>
+            ("The TLS certificate could not be validated.", "Verify its validity, name, and trust chain."),
+        DbaProviderErrorKind.TlsHandshakeFailed =>
+            ("The TLS handshake failed.", "Check the server certificate name and trust chain, and verify that the client and server support compatible TLS settings."),
+        DbaProviderErrorKind.AuthenticationFailed =>
+            ("Database login failed.", "Verify the credentials, account status, and authentication settings."),
+        DbaProviderErrorKind.DatabaseUnavailable =>
+            ("The requested database could not be opened.", "Verify its name, availability, and access permissions."),
+        DbaProviderErrorKind.PermissionDenied => ("The database denied permission for the operation.", null),
+        DbaProviderErrorKind.Timeout => ("The database operation timed out.", null),
+        DbaProviderErrorKind.UndeclaredVariable =>
+            ("The SQL Server statement references an undeclared scalar variable.", "Declare the variable in the statement or supply a matching query parameter."),
+        DbaProviderErrorKind.TargetPrincipalMismatch =>
+            ("The SQL Server target principal name is incorrect.", "Verify that the server name matches the TLS certificate. If using Windows authentication, also verify the SQL Server service principal name (SPN)."),
+        DbaProviderErrorKind.SyntaxError =>
+            ("The database rejected the SQL syntax.", "Check the statement against the SQL syntax supported by the target database and version."),
+        DbaProviderErrorKind.UniqueViolation =>
+            ("The operation would create a duplicate key.", "Check for an existing row with the same primary key or unique values."),
+        DbaProviderErrorKind.ForeignKeyViolation =>
+            ("The operation violated a foreign key constraint.", "Check that the referenced row exists and that no dependent rows block the change."),
+        DbaProviderErrorKind.NotNullViolation =>
+            ("A required column received a NULL value.", "Supply a value for the required column."),
+        DbaProviderErrorKind.ConstraintViolation =>
+            ("The operation violated a database constraint.", "Check the table constraints and the values involved in the operation."),
+        DbaProviderErrorKind.Deadlock =>
+            ("The database detected a deadlock.", "Review the order in which transactions access the same data. Check the transaction state before attempting a safe retry."),
+        DbaProviderErrorKind.ConcurrencyConflict =>
+            ("Concurrent changes interrupted the database operation.", "Reconnect if the database closed the connection. Check the transaction state before attempting a safe retry."),
+        _ => default
+    };
+
     /// <summary>Gets the operation message with safe provider diagnostics, when available.</summary>
     public override string Message
     {
         get
         {
             string message = base.Message;
-            string? cause = ProviderErrorKind switch
-            {
-                DbaProviderErrorKind.MissingTable => "The requested table, view, or schema was not found.",
-                DbaProviderErrorKind.MissingColumn => "The requested column was not found.",
-                DbaProviderErrorKind.DuplicateColumn => "A column with the requested name already exists.",
-                DbaProviderErrorKind.CertificateValidationFailed when ProviderErrorCode == UntrustedRootHResult =>
-                    "The server's TLS certificate could not be validated because its issuing authority is not trusted. Verify the certificate chain and trust the issuing CA on the client.",
-                DbaProviderErrorKind.CertificateValidationFailed =>
-                    "The TLS certificate could not be validated. Verify its validity, name, and trust chain.",
-                DbaProviderErrorKind.TlsHandshakeFailed => "The TLS handshake failed. Check the server certificate name and trust chain, and verify that the client and server support compatible TLS settings.",
-                DbaProviderErrorKind.AuthenticationFailed => "Database login failed. Verify the credentials, account status, and authentication settings.",
-                DbaProviderErrorKind.DatabaseUnavailable => "The requested database could not be opened. Verify its name, availability, and access permissions.",
-                DbaProviderErrorKind.PermissionDenied => "The database denied permission for the operation.",
-                DbaProviderErrorKind.Timeout => "The database operation timed out.",
-                _ => null
-            };
+            var (cause, action) = ProviderDiagnosis;
             if (cause != null) message += " " + cause;
-
-            var details = new List<string>(3);
-            if (ProviderErrorCode is int code) details.Add($"Provider error code: {code.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
-            if (ProviderSqlState != null) details.Add($"SQLSTATE: {ProviderSqlState}");
-            if (cause != null) details.Add($"category: {ProviderErrorKind}");
-            return details.Count == 0 ? message : $"{message} ({string.Join(", ", details)})";
+            if (action != null) message += " " + action;
+            return AppendProviderDetails(message, includeCategory: cause != null);
         }
+    }
+
+    internal string AppendProviderDetails(string message, bool includeCategory)
+    {
+        var details = new List<string>(3);
+        if (ProviderErrorCode is int code) details.Add($"Provider error code: {code.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        if (ProviderSqlState != null) details.Add($"SQLSTATE: {ProviderSqlState}");
+        if (includeCategory) details.Add($"category: {ProviderErrorKind}");
+        return details.Count == 0 ? message : $"{message} ({string.Join(", ", details)})";
     }
 
     private static string? NormalizeSqlState(string? sqlState)
@@ -155,7 +197,7 @@ public class DbaQueryExecutionException : DbaClientXException
         return sqlState.ToUpperInvariant();
     }
 
-    internal static Exception? CreateSanitizedProviderException(Exception? exception)
+    internal static Exception? CreateSanitizedProviderException(Exception? exception, string? providerExceptionType = null)
     {
         return exception switch
         {
@@ -169,7 +211,7 @@ public class DbaQueryExecutionException : DbaClientXException
             ArgumentException => new ArgumentException("The provider rejected an argument."),
             IOException => new IOException("The provider reported an I/O failure."),
             _ => new DbaClientXException(
-                $"The provider operation failed with exception type '{exception.GetType().FullName ?? exception.GetType().Name}'.")
+                $"The provider operation failed with exception type '{providerExceptionType ?? exception.GetType().FullName ?? exception.GetType().Name}'.")
         };
     }
 
