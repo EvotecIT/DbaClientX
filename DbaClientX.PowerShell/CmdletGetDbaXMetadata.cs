@@ -1,3 +1,5 @@
+using DBAClientX.Metadata;
+
 namespace DBAClientX.PowerShell;
 
 /// <summary>Gets database metadata without requiring SQL Server Management Objects.</summary>
@@ -13,6 +15,19 @@ namespace DBAClientX.PowerShell;
 /// <prefix>PS&gt; </prefix>
 /// <code>Get-DbaXMetadata -Provider SQLite -Type Column -ConnectionString '.\app.db' -Table Users</code>
 /// <para>Returns column metadata for the Users table in the SQLite database file.</para>
+/// </example>
+/// <example>
+/// <summary>Find the procedures that use a table.</summary>
+/// <prefix>PS&gt; </prefix>
+/// <code>Get-DbaXMetadata -Type Routine -Server sql01, sql02 -Database AppDb -Pattern 'dbo.Orders' |
+///     Select-Object SqlInstance, Schema, Name, Kind</code>
+/// <para>Searches routine names and definitions on both servers. The same search works for every provider.</para>
+/// </example>
+/// <example>
+/// <summary>Find columns by name in PostgreSQL.</summary>
+/// <prefix>PS&gt; </prefix>
+/// <code>Get-DbaXMetadata -Provider PostgreSql -Type Column -ConnectionString $cs -Pattern 'email'</code>
+/// <para>Returns every column with email in its name, in any table.</para>
 /// </example>
 [Cmdlet(VerbsCommon.Get, "DbaXMetadata", DefaultParameterSetName = "ConnectionString")]
 [CmdletBinding()]
@@ -57,15 +72,28 @@ public sealed class CmdletGetDbaXMetadata : DbaXSqlServerConnectionCmdlet
     [Parameter(Mandatory = false)]
     public SwitchParameter ExcludeViews { get; set; }
 
+    /// <summary>
+    /// Finds routines whose name or definition, or columns whose name, matches this regular expression, ignoring case.
+    /// Plain text matches anywhere. Only for -Type Routine and -Type Column.
+    /// </summary>
+    [Parameter(Mandatory = false)]
+    [ValidateNotNullOrEmpty]
+    public string? Pattern { get; set; }
+
     /// <summary>Processes the metadata request.</summary>
     protected override async Task ProcessRecordAsync()
     {
         await Task.Yield();
+        if (Pattern is not null && Type is not (DbaXMetadataType.Routine or DbaXMetadataType.Column))
+        {
+            throw new PSArgumentException("-Pattern applies to -Type Routine and -Type Column only.", nameof(Pattern));
+        }
+
         if (ParameterSetName == "Server")
         {
             await ForEachServerAsync(Server, Database, "GetDbaXMetadata", (client, connection, connectionString) =>
             {
-                WriteLabeled(connection, GetSqlServerMetadata(client, connectionString));
+                WriteLabeled(connection, Search(GetSqlServerMetadata(client, connectionString)));
                 return Task.CompletedTask;
             }).ConfigureAwait(false);
             return;
@@ -86,8 +114,15 @@ public sealed class CmdletGetDbaXMetadata : DbaXSqlServerConnectionCmdlet
             _ => throw new NotSupportedException($"Provider '{Provider}' is not supported.")
         };
 
-        WriteObject(result, enumerateCollection: true);
+        WriteObject(Search(result), enumerateCollection: true);
     }
+
+    private object Search(object result) => Pattern is null ? result : result switch
+    {
+        IEnumerable<DbaRoutineInfo> routines => DbaMetadataSearch.FindRoutines(routines, Pattern),
+        IEnumerable<DbaColumnInfo> columns => DbaMetadataSearch.FindColumns(columns, Pattern),
+        _ => result
+    };
 
     private object GetSqlServerMetadata()
     {
