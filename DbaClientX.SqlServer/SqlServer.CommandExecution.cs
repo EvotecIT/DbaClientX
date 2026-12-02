@@ -180,6 +180,46 @@ public partial class SqlServer
         => FindSqlException(exception)?.Number ?? base.GetProviderErrorCode(exception);
 
     /// <inheritdoc />
+    protected override IReadOnlyList<DbaProviderMessage> GetProviderMessages(Exception exception)
+    {
+        if (FindSqlException(exception) is not SqlException sqlException) return base.GetProviderMessages(exception);
+        if (sqlException.Errors.Count == 0) return new[] { new DbaProviderMessage(sqlException.Message, sqlException.Number) };
+
+        var messages = new List<DbaProviderMessage>(sqlException.Errors.Count);
+        foreach (SqlError error in sqlException.Errors) messages.Add(CreateProviderMessage(error));
+        return messages;
+    }
+
+    /// <summary>Converts a SQL Server error or informational message into the shape SSMS and sqlcmd print.</summary>
+    internal static DbaProviderMessage CreateProviderMessage(SqlError error)
+    {
+        // Like SSMS, informational messages (severity 10 and below, such as PRINT) show only their text.
+        string? header = null;
+        if (error.Class > 10)
+        {
+            string procedure = string.IsNullOrEmpty(error.Procedure) ? string.Empty : $", Procedure {error.Procedure}";
+            header = string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "Msg {0}, Level {1}, State {2}{3}, Line {4}",
+                error.Number, error.Class, error.State, procedure, error.LineNumber);
+        }
+
+        return new DbaProviderMessage(
+            error.Message,
+            number: error.Number,
+            level: error.Class,
+            state: error.State,
+            lineNumber: error.LineNumber,
+            procedure: error.Procedure,
+            header: header);
+    }
+
+    private void OnSqlInfoMessage(object sender, SqlInfoMessageEventArgs e)
+    {
+        foreach (SqlError error in e.Errors) OnProviderMessageReceived(CreateProviderMessage(error));
+    }
+
+    /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
     {
         if (FindSqlException(exception) is not SqlException sqlException)

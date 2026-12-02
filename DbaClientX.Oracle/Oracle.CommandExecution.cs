@@ -315,6 +315,21 @@ public partial class Oracle
         => FindOracleException(exception)?.Number ?? base.GetProviderErrorCode(exception);
 
     /// <inheritdoc />
+    protected override IReadOnlyList<DbaProviderMessage> GetProviderMessages(Exception exception)
+    {
+        if (FindOracleException(exception) is not OracleException oracleException) return base.GetProviderMessages(exception);
+
+        // Oracle messages already start with their ORA-nnnnn code, so no separate heading is added.
+        var messages = new List<DbaProviderMessage>();
+        foreach (OracleError error in oracleException.Errors)
+        {
+            if (!string.IsNullOrWhiteSpace(error.Message)) messages.Add(new DbaProviderMessage(error.Message.Trim(), number: error.Number));
+        }
+        if (messages.Count == 0) messages.Add(new DbaProviderMessage(oracleException.Message.Trim(), number: oracleException.Number));
+        return messages;
+    }
+
+    /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
     {
         if (FindOracleException(exception) is not OracleException oracleException)

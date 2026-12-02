@@ -361,7 +361,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         var sqlServer = SqlServerFactory();
         sqlServer.ReturnType = ReturnType;
         PowerShellHelpers.ApplyQueryTimeout(sqlServer, QueryTimeout, MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
-        return sqlServer;
+        return PowerShellHelpers.WriteProviderMessagesToVerbose(sqlServer, WriteVerbose);
     }
 
     private async Task WriteDataReaderAsync(string connectionString, IDictionary<string, object?>? parameters)

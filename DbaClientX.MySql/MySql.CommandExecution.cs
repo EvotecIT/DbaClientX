@@ -315,6 +315,20 @@ public partial class MySql
         => FindMySqlException(exception)?.SqlState ?? base.GetProviderSqlState(exception);
 
     /// <inheritdoc />
+    protected override IReadOnlyList<DbaProviderMessage> GetProviderMessages(Exception exception)
+    {
+        if (FindMySqlException(exception) is not MySqlException mySqlException) return base.GetProviderMessages(exception);
+
+        int code = (int)mySqlException.ErrorCode;
+        string? sqlState = mySqlException.SqlState;
+        // The same heading the mysql client prints: ERROR 1054 (42S22).
+        string header = string.IsNullOrEmpty(sqlState)
+            ? $"ERROR {code.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+            : $"ERROR {code.ToString(System.Globalization.CultureInfo.InvariantCulture)} ({sqlState})";
+        return new[] { new DbaProviderMessage(mySqlException.Message, number: code, sqlState: sqlState, header: header) };
+    }
+
+    /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
     {
         if (FindMySqlException(exception) is not MySqlException mySqlException)

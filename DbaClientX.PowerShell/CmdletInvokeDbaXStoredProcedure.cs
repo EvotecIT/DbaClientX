@@ -141,6 +141,6 @@ public sealed class CmdletInvokeDbaXStoredProcedure : AsyncPSCmdlet
     private T ConfigureClient<T>(T client) where T : DatabaseClientBase
     {
         PowerShellHelpers.ApplyQueryTimeout(client, QueryTimeout, MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
-        return client;
+        return PowerShellHelpers.WriteProviderMessagesToVerbose(client, WriteVerbose);
     }
 }

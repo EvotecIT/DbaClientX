@@ -105,7 +105,7 @@ public sealed partial class CmdletWriteDbaXTableData
         _input.Clear();
         _inputBatchSchema?.Dispose();
         _inputBatchSchema = null;
-        var error = PowerShellHelpers.CreateSafeErrorRecord(exception, "WriteDbaXTableData", DestinationTable);
+        var error = PowerShellHelpers.CreateSafeErrorRecord(exception, "WriteDbaXTableData", DestinationTable, redactProviderMessages: PowerShellHelpers.ShouldRedactProviderMessages(this));
         if (_errorAction == ActionPreference.Stop) ThrowTerminatingError(error);
         else WriteError(error);
     }

@@ -221,12 +221,12 @@ internal static class PowerShellHelpers
         }
     }
 
-    internal static string GetSafeErrorMessage(Exception exception, string? commandText = null)
+    internal static string GetSafeErrorMessage(Exception exception, string? commandText = null, bool redactProviderMessages = false)
     {
         if (exception == null) throw new ArgumentNullException(nameof(exception));
         if (exception is DbException providerException)
         {
-            return CreateSafeProviderFailure(providerException, commandText).Message;
+            return CreateSafeProviderFailure(providerException, commandText).CopyForErrorRecord(redactProviderMessages).Message;
         }
 
         return IsTrustedLibraryException(exception)
@@ -250,7 +250,24 @@ internal static class PowerShellHelpers
             ?? new DbaQueryExecutionException("The database operation failed.", commandText, exception);
     }
 
-    /// <summary>Honors ErrorAction while keeping native provider details out of cmdlet errors.</summary>
+    /// <summary>Writes informational server messages, such as SQL Server PRINT output, to the verbose stream.</summary>
+    internal static T WriteProviderMessagesToVerbose<T>(T client, Action<string> writeVerbose) where T : DatabaseClientBase
+    {
+        client.ProviderMessageReceived += (_, e) => writeVerbose(e.Message.ToString());
+        return client;
+    }
+
+    /// <summary>Name of the preference variable that keeps database server messages out of cmdlet errors.</summary>
+    internal const string RedactProviderMessagesVariable = "DbaXRedactProviderMessages";
+
+    /// <summary>
+    /// Returns whether <c>$DbaXRedactProviderMessages</c> asks cmdlet errors to leave out the database server's own messages.
+    /// Server messages are shown by default, the way SQL Server Management Studio, psql and the mysql client show them.
+    /// </summary>
+    internal static bool ShouldRedactProviderMessages(PSCmdlet? cmdlet)
+        => cmdlet != null && LanguagePrimitives.IsTrue(cmdlet.SessionState.PSVariable.GetValue(RedactProviderMessagesVariable));
+
+    /// <summary>Honors ErrorAction while keeping native exception objects, query text and parameters out of cmdlet errors.</summary>
     internal static void ReportExecutionError(PSCmdlet cmdlet, Exception exception, ActionPreference errorAction, string errorId, object? target, string? commandText = null)
     {
         if (errorAction == ActionPreference.Stop)
@@ -259,7 +276,7 @@ internal static class PowerShellHelpers
             return;
         }
 
-        var error = CreateSafeErrorRecord(exception, errorId, target, commandText);
+        var error = CreateSafeErrorRecord(exception, errorId, target, commandText, ShouldRedactProviderMessages(cmdlet));
         if (cmdlet is AsyncPSCmdlet asyncCmdlet)
         {
             asyncCmdlet.WriteError(error);
@@ -275,6 +292,11 @@ internal static class PowerShellHelpers
         if (exception is DbException providerException)
         {
             exception = CreateSafeProviderFailure(providerException, commandText);
+        }
+
+        if (exception is DbaQueryExecutionException queryFailure && ShouldRedactProviderMessages(cmdlet))
+        {
+            exception = queryFailure.CopyForErrorRecord(redactProviderMessages: true);
         }
 
         // Match the error record PowerShell previously made from the thrown exception.
@@ -319,7 +341,12 @@ internal static class PowerShellHelpers
         => string.Equals(assemblyName, "DbaClientX.Core", StringComparison.OrdinalIgnoreCase) ||
            assemblyName?.StartsWith("DbaClientX.", StringComparison.OrdinalIgnoreCase) == true;
 
-    internal static ErrorRecord CreateSafeErrorRecord(Exception exception, string errorId, object? target = null, string? commandText = null)
+    internal static ErrorRecord CreateSafeErrorRecord(
+        Exception exception,
+        string errorId,
+        object? target = null,
+        string? commandText = null,
+        bool redactProviderMessages = false)
     {
         if (exception == null) throw new ArgumentNullException(nameof(exception));
         if (string.IsNullOrWhiteSpace(errorId)) throw new ArgumentException("Error identifier cannot be empty.", nameof(errorId));
@@ -336,8 +363,8 @@ internal static class PowerShellHelpers
         };
         DbaClientXException safeException = exception switch
         {
-            DbException providerException => CreateSafeProviderFailure(providerException, commandText),
-            DbaQueryExecutionException queryException => queryException.CopyForErrorRecord(),
+            DbException providerException => CreateSafeProviderFailure(providerException, commandText).CopyForErrorRecord(redactProviderMessages),
+            DbaQueryExecutionException queryException => queryException.CopyForErrorRecord(redactProviderMessages),
             _ => new DbaClientXException(GetSafeErrorMessage(exception, commandText))
         };
         var record = new ErrorRecord(
@@ -357,6 +384,8 @@ internal static class PowerShellHelpers
     private static ErrorDetails CreateProviderErrorDetails(DbaQueryExecutionException failure)
     {
         var (message, action) = failure.ProviderDiagnosis;
+        // Show what the server said, as SSMS, psql and the mysql client do; fall back to the portable diagnosis.
+        if (failure.ProviderMessages.Count > 0) message = DbaProviderMessage.Format(failure.ProviderMessages);
         var details = new ErrorDetails(message ?? failure.AppendProviderDetails("The database operation failed.", includeCategory: false));
         if (action != null) details.RecommendedAction = action;
         return details;

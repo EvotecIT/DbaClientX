@@ -348,7 +348,8 @@ public sealed class CmdletCopyDbaXTableData : AsyncPSCmdlet
             ErrorRecord safeError = PowerShellHelpers.CreateSafeErrorRecord(
                 ex,
                 "CopyDbaXTableData",
-                destinationTarget);
+                destinationTarget,
+                redactProviderMessages: PowerShellHelpers.ShouldRedactProviderMessages(this));
             if (_errorAction == ActionPreference.Stop)
             {
                 ThrowTerminatingError(safeError);
