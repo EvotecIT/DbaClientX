@@ -304,7 +304,8 @@ $settings = {
 
             Import-Module $modulePath -Global -Force -ErrorAction Stop
             if ($case.Engine -eq 'DbaClientX') {
-                Import-Module $psWriteOfficeModulePath -Global -Force -ErrorAction Stop
+                # Windows PowerShell cannot unload the PSWriteOffice assembly, and a forced re-import there exports no commands.
+                Import-Module $psWriteOfficeModulePath -Global -ErrorAction Stop
             }
 
             Invoke-DbaXNonQuery -Server $run.Server -Database $run.Database -TrustServerCertificate -Query (& $getCreateTableQuery -TableName $run.TableName -Shape $case.Shape -WideGroups $wideGroups) -ErrorAction Stop | Out-Null

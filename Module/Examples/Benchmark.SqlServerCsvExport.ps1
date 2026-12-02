@@ -367,7 +367,8 @@ ORDER BY Id;
             New-Item -ItemType Directory -Force -Path $outputRootBase | Out-Null
             Import-Module $modulePath -Global -Force -ErrorAction Stop
             if ($case.Engine -in @('DbaClientXDataTable', 'DbaClientXPowerShellStream', 'DbaClientXReader', 'DbaClientXPartitionedReader')) {
-                Import-Module $psWriteOfficeModulePath -Global -Force -ErrorAction Stop
+                # Windows PowerShell cannot unload the PSWriteOffice assembly, and a forced re-import there exports no commands.
+                Import-Module $psWriteOfficeModulePath -Global -ErrorAction Stop
             }
 
             Invoke-DbaXNonQuery -Server $run.Server -Database $run.Database -TrustServerCertificate -Query (& $getCreateTableQuery -TableName $run.SourceTable) -ErrorAction Stop | Out-Null
@@ -496,7 +497,8 @@ ORDER BY Id;
 
                             $ErrorActionPreference = [System.Management.Automation.ActionPreference]::Stop
                             Import-Module $ModulePath -Global -Force -ErrorAction Stop
-                            Import-Module $PSWriteOfficeModulePath -Global -Force -ErrorAction Stop
+                            # Windows PowerShell cannot unload the PSWriteOffice assembly, and a forced re-import there exports no commands.
+                            Import-Module $PSWriteOfficeModulePath -Global -ErrorAction Stop
                             $client = [DBAClientX.SqlServer]::new()
                             $reader = $null
                             try {
