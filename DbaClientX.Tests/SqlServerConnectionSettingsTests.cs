@@ -157,6 +157,44 @@ public class SqlServerConnectionSettingsTests
     public void TokenWithoutExpiry_IsAccepted()
         => Assert.Null(SqlServerConnectionSettings.ReadTokenExpiry("opaque-token"));
 
+    [Fact]
+    public void ConnectionStringPassword_IsHiddenButStillUsed()
+    {
+        var settings = new SqlServerConnectionSettings("Server=sql01;User ID=reader;Password=secret");
+
+        Assert.DoesNotContain("secret", settings.ConnectionString, StringComparison.Ordinal);
+        Assert.True(settings.HasPassword);
+        Assert.Equal("secret", Build(settings).Password);
+        Assert.Equal("secret", Build(settings.Clone()).Password);
+    }
+
+    [Fact]
+    public void PasswordAlone_CompletesTheConnectionStringLogin()
+    {
+        var settings = new SqlServerConnectionSettings("Server=sql01;User ID=reader");
+        settings.SetPassword("new");
+
+        var builder = Build(settings);
+
+        Assert.Equal("reader", builder.UserID);
+        Assert.Equal("new", builder.Password);
+    }
+
+    [Fact]
+    public void SqlLogin_ClearsAnEntraModeFromTheConnectionString()
+    {
+        var settings = new SqlServerConnectionSettings("Server=sql01;Authentication=Active Directory Password;User ID=a@contoso.com")
+        {
+            UserName = "reader"
+        };
+        settings.SetPassword("pw");
+
+        var builder = Build(settings);
+
+        Assert.Equal(SqlAuthenticationMethod.NotSpecified, builder.Authentication);
+        Assert.Equal("reader", builder.UserID);
+    }
+
     private static SqlConnectionStringBuilder Build(SqlServerConnectionSettings settings)
         => new(settings.BuildConnectionString());
 

@@ -117,9 +117,21 @@ public abstract partial class DbaXSqlServerConnectionCmdlet : AsyncPSCmdlet
         }
         else if (!string.IsNullOrEmpty(Username) || !string.IsNullOrEmpty(Password))
         {
-            settings.AccessTokenCallback = null;
-            settings.UserName = Username;
-            settings.SetPassword(Password);
+            // Each part replaces only its own value, so -Password alone keeps the connection's login.
+            if (!string.IsNullOrEmpty(Username))
+            {
+                settings.UserName = Username;
+            }
+
+            if (!string.IsNullOrEmpty(Password))
+            {
+                settings.SetPassword(Password);
+            }
+
+            if (!string.IsNullOrEmpty(settings.UserName))
+            {
+                settings.AccessTokenCallback = null;
+            }
         }
 
         if (bound.ContainsKey(nameof(TrustServerCertificate)))

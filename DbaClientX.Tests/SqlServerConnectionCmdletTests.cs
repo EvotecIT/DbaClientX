@@ -66,6 +66,57 @@ public class SqlServerConnectionCmdletTests
         Assert.DoesNotContain("secret", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void PasswordOverride_KeepsTheConnectionsLogin()
+    {
+        var capture = RunQuery(
+            "$c = New-DbaXConnection -Server sql01 -Username reader -Password old; " +
+            "Invoke-DbaXQuery -Server $c -Password new -Query 'SELECT 1' -ReturnType DataTable");
+
+        var builder = new SqlConnectionStringBuilder(capture.ConnectionString);
+        Assert.Equal("reader", builder.UserID);
+        Assert.Equal("new", builder.Password);
+        Assert.False(builder.IntegratedSecurity);
+    }
+
+    [Fact]
+    public void UsernameOverride_KeepsTheConnectionsPassword()
+    {
+        var capture = RunQuery(
+            "$c = New-DbaXConnection -Server sql01 -Username reader -Password secret; " +
+            "Invoke-DbaXQuery -Server $c -Username writer -Query 'SELECT 1' -ReturnType DataTable");
+
+        var builder = new SqlConnectionStringBuilder(capture.ConnectionString);
+        Assert.Equal("writer", builder.UserID);
+        Assert.Equal("secret", builder.Password);
+    }
+
+    [Fact]
+    public void ConnectionStringOutput_HidesThePassword()
+    {
+        using var powerShell = PowerShell.Create(CreateState());
+        powerShell.AddScript("New-DbaXConnection -Server 'Server=sql01;User ID=reader;Password=secret' | Format-List * | Out-String");
+
+        var text = string.Concat(powerShell.Invoke().Select(item => item.ToString()));
+
+        Assert.False(powerShell.HadErrors);
+        Assert.Contains("sql01", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NewConnection_ReportsABlankServerAndContinues()
+    {
+        using var powerShell = PowerShell.Create(CreateState());
+        powerShell.AddScript("New-DbaXConnection -Server ' ', sql02 -ErrorAction SilentlyContinue -ErrorVariable failed; $global:failedCount = $failed.Count");
+
+        var results = powerShell.Invoke();
+
+        Assert.Single(results);
+        Assert.Equal("sql02", results[0].ToString());
+        Assert.Equal(1, powerShell.Runspace.SessionStateProxy.GetVariable("failedCount"));
+    }
+
     private static Capture RunQuery(string script)
     {
         var capture = new Capture();

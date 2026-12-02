@@ -31,6 +31,8 @@ public enum SqlServerAuthenticationKind
 public sealed class SqlServerConnectionSettings
 {
     private string? _password;
+    private string? _connectionString;
+    private string? _connectionStringPassword;
 
     /// <summary>Creates settings for a server, or from a SQL Server connection string.</summary>
     /// <param name="server">
@@ -74,8 +76,11 @@ public sealed class SqlServerConnectionSettings
     /// <summary>SQL login name. Setting it, with <see cref="SetPassword"/>, signs in with SQL authentication.</summary>
     public string? UserName { get; set; }
 
-    /// <summary>Whether a password has been set. The password itself is never returned.</summary>
-    public bool HasPassword => _password is not null;
+    /// <summary>
+    /// Whether a password has been set, or came with <see cref="ConnectionString"/>. The password itself is never
+    /// returned.
+    /// </summary>
+    public bool HasPassword => _password is not null || _connectionStringPassword is not null;
 
     /// <summary>
     /// Supplies Microsoft Entra ID access tokens. Reuse the same delegate across connections to keep SqlClient
@@ -102,7 +107,32 @@ public sealed class SqlServerConnectionSettings
     /// Base connection string. The other settings are applied on top of it, so a value set here is kept unless the
     /// matching setting is also set.
     /// </summary>
-    public string? ConnectionString { get; set; }
+    /// <remarks>
+    /// A password in the assigned string is kept apart and used by <see cref="BuildConnectionString"/>, so this
+    /// property never returns it. <see cref="HasPassword"/> reports whether one was given.
+    /// </remarks>
+    public string? ConnectionString
+    {
+        get => _connectionString;
+        set
+        {
+            _connectionStringPassword = null;
+            if (value is null)
+            {
+                _connectionString = null;
+                return;
+            }
+
+            var builder = new SqlConnectionStringBuilder(value);
+            if (builder.ContainsKey("Password"))
+            {
+                _connectionStringPassword = builder.Password;
+                builder.Remove("Password");
+            }
+
+            _connectionString = builder.ConnectionString;
+        }
+    }
 
     /// <summary>How these settings sign in.</summary>
     public SqlServerAuthenticationKind Authentication
@@ -124,9 +154,13 @@ public sealed class SqlServerConnectionSettings
     /// <summary>Builds the SQL Server connection string these settings describe.</summary>
     public string BuildConnectionString()
     {
-        var builder = ConnectionString is null
+        var builder = _connectionString is null
             ? new SqlConnectionStringBuilder { Encrypt = true, Pooling = true }
-            : new SqlConnectionStringBuilder(ConnectionString);
+            : new SqlConnectionStringBuilder(_connectionString);
+        if (_connectionStringPassword is not null)
+        {
+            builder.Password = _connectionStringPassword;
+        }
 
         if (!string.IsNullOrWhiteSpace(Server))
         {
@@ -161,9 +195,15 @@ public sealed class SqlServerConnectionSettings
                 builder.Remove("Password");
                 break;
             case SqlServerAuthenticationKind.SqlLogin:
+                // A SQL login replaces any Entra ID mode the base connection string selects.
                 builder.IntegratedSecurity = false;
+                builder.Authentication = SqlAuthenticationMethod.NotSpecified;
                 builder.UserID = UserName;
-                builder.Password = _password ?? string.Empty;
+                builder.Password = _password ?? _connectionStringPassword ?? string.Empty;
+                break;
+            case SqlServerAuthenticationKind.ConnectionString when _password is not null:
+                // A password set on its own completes the login the connection string names.
+                builder.Password = _password;
                 break;
             case SqlServerAuthenticationKind.Windows:
                 builder.IntegratedSecurity = true;

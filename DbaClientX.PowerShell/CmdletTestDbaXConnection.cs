@@ -56,10 +56,24 @@ public sealed class CmdletTestDbaXConnection : DbaXSqlServerConnectionCmdlet
     {
         if (ParameterSetName == "Server")
         {
+            var errorAction = this.ResolveErrorAction();
             foreach (var server in Server)
             {
-                var connection = ResolveConnection(server, Database);
-                Test(DbaXProvider.SqlServer, connection.BuildConnectionString(), connection);
+                SqlServerConnectionSettings connection;
+                string connectionString;
+                try
+                {
+                    connection = ResolveConnection(server, Database);
+                    connectionString = connection.BuildConnectionString();
+                }
+                catch (Exception ex) when (ex is not PipelineStoppedException)
+                {
+                    // Settings that cannot form a connection string are reported for that server; the rest are tested.
+                    PowerShellHelpers.ReportExecutionError(this, ex, errorAction, "TestDbaXConnection", server?.ToString());
+                    continue;
+                }
+
+                Test(DbaXProvider.SqlServer, connectionString, connection);
             }
 
             return Task.CompletedTask;

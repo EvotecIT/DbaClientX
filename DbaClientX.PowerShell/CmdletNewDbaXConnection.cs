@@ -42,7 +42,7 @@ public sealed class CmdletNewDbaXConnection : DbaXSqlServerConnectionCmdlet
     [ValidateNotNullOrEmpty]
     public SqlServerConnectionSettings[] Server { get; set; } = Array.Empty<SqlServerConnectionSettings>();
 
-    /// <summary>Database to connect to. When omitted, master is used.</summary>
+    /// <summary>Database to connect to. When omitted, the database named by a connection string is used, or master.</summary>
     [Parameter]
     [ValidateNotNullOrEmpty]
     public string? Database { get; set; }
@@ -50,11 +50,22 @@ public sealed class CmdletNewDbaXConnection : DbaXSqlServerConnectionCmdlet
     /// <inheritdoc />
     protected override Task ProcessRecordAsync()
     {
+        var errorAction = this.ResolveErrorAction();
         foreach (var server in Server)
         {
-            var connection = ResolveConnection(server, Database);
-            // Settings that cannot form a connection string fail here rather than at first use.
-            connection.BuildConnectionString();
+            SqlServerConnectionSettings connection;
+            try
+            {
+                connection = ResolveConnection(server, Database);
+                // Settings that cannot form a connection string fail here rather than at first use.
+                connection.BuildConnectionString();
+            }
+            catch (Exception ex) when (ex is not PipelineStoppedException)
+            {
+                PowerShellHelpers.ReportExecutionError(this, ex, errorAction, "NewDbaXConnection", server?.ToString());
+                continue;
+            }
+
             WriteObject(connection);
         }
 
