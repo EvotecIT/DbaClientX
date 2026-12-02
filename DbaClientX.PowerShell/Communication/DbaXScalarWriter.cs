@@ -17,6 +17,13 @@ internal static class DbaXScalarWriter
                 set.Tables.Add(CreateTable(result));
                 writeObject(set);
                 break;
+            case ReturnType.SingleValue:
+                // The bare value, or nothing when it is NULL, like Invoke-DbaXQuery -As SingleValue.
+                if (result is not null and not DBNull)
+                {
+                    writeObject(result);
+                }
+                break;
             case ReturnType.PSObject:
                 var value = new PSObject();
                 value.Members.Add(new PSNoteProperty("Value", result));
