@@ -44,6 +44,18 @@ internal static class DbaXResultWriter
 
                 WriteCollected(collector.Table, returnType, writeObject);
                 break;
+            case ReturnType.SingleValue:
+                foreach (var row in rows)
+                {
+                    if (FirstValue(row) is { } value)
+                    {
+                        writeObject(value, false);
+                    }
+
+                    break;
+                }
+
+                break;
             case ReturnType.PSObject:
                 foreach (var row in rows)
                 {
@@ -76,6 +88,18 @@ internal static class DbaXResultWriter
 
                 WriteCollected(collector.Table, returnType, writeObject);
                 break;
+            case ReturnType.SingleValue:
+                await foreach (var row in rows.ConfigureAwait(false))
+                {
+                    if (FirstValue(row) is { } value)
+                    {
+                        writeObject(value, false);
+                    }
+
+                    break;
+                }
+
+                break;
             case ReturnType.PSObject:
                 await foreach (var row in rows.ConfigureAwait(false))
                 {
@@ -93,6 +117,10 @@ internal static class DbaXResultWriter
         }
     }
 #endif
+
+    /// <summary>First column of a row, with a database null written as <see langword="null"/>.</summary>
+    private static object? FirstValue(DataRow row)
+        => row.Table.Columns.Count == 0 || row.IsNull(0) ? null : row[0];
 
     /// <summary>
     /// Writes a table collected from streamed rows. An empty stream has no schema, so it writes nothing for

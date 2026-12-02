@@ -46,6 +46,12 @@ namespace DBAClientX.PowerShell;
 /// }</code>
 /// <para>Returns one live <see cref="DbDataReader"/>. The caller must dispose it after the consuming API finishes reading.</para>
 /// </example>
+/// <example>
+/// <summary>Return a single value.</summary>
+/// <prefix>PS&gt; </prefix>
+/// <code>$count = Invoke-DbaXQuery -Server 'sql01' -Database 'app' -Query 'SELECT COUNT(*) FROM dbo.Users' -As SingleValue</code>
+/// <para>Returns the count itself rather than a row, like dbatools' -As SingleValue. An empty result or NULL returns nothing.</para>
+/// </example>
 /// <seealso href="https://learn.microsoft.com/dotnet/framework/data/adonet/using-sqlclient">Using SqlClient</seealso>
 /// <seealso href="https://github.com/EvotecIT/DbaClientX">Project documentation</seealso>
 [Cmdlet(VerbsLifecycle.Invoke, "DbaXQuery", DefaultParameterSetName = "Query", SupportsShouldProcess = true)]
@@ -107,7 +113,10 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     public SwitchParameter Stream { get; set; }
 
-    /// <summary>Selects the type of returned objects. Defaults to PSObject so an ordinary PowerShell query emits every row.</summary>
+    /// <summary>
+    /// Selects the type of returned objects. Defaults to PSObject so an ordinary PowerShell query emits every row.
+    /// SingleValue returns only the first column of the first row, such as a count, for each batch.
+    /// </summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
     [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
@@ -179,7 +188,7 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
                 "AppendServerInstance labels rows, so it cannot be combined with AsDataReader.",
                 nameof(AppendServerInstance));
         }
-        if (AppendServerInstance.IsPresent && (ReturnType == ReturnType.DataTable || ReturnType == ReturnType.DataSet)) {
+        if (AppendServerInstance.IsPresent && (ReturnType == ReturnType.DataTable || ReturnType == ReturnType.DataSet || ReturnType == ReturnType.SingleValue)) {
             throw new ArgumentException(
                 "AppendServerInstance labels rows, so it needs -ReturnType PSObject or DataRow.",
                 nameof(AppendServerInstance));

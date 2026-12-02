@@ -47,6 +47,16 @@ internal static class DbaXReaderStream
             return;
         }
 
+        if (returnType == ReturnType.SingleValue)
+        {
+            if (reader.Read() && reader.FieldCount > 0 && !reader.IsDBNull(0))
+            {
+                writeObject(reader.GetValue(0), false);
+            }
+
+            return;
+        }
+
         if (returnType == ReturnType.DataTable)
         {
             // Aggregate shapes are buffered on every edition; reading them here keeps the schema of an empty result.
