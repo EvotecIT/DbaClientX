@@ -60,7 +60,7 @@ public sealed class CmdletBackupDbaXDatabase : DbaXSqlServerOperationCmdlet
                 continue;
             }
 
-            using var client = SqlServerFactory();
+            using var client = CreateClient(server);
             foreach (var database in Database)
             {
                 string action = $"{(CopyOnly.IsPresent ? "Copy-only " : string.Empty)}{Type} backup to {Path}";

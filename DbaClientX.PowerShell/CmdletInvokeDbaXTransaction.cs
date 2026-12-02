@@ -8,16 +8,18 @@ namespace DBAClientX.PowerShell;
 /// </example>
 [Cmdlet(VerbsLifecycle.Invoke, "DbaXTransaction", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium)]
 [CmdletBinding()]
-public sealed class CmdletInvokeDbaXTransaction : PSCmdlet
+public sealed class CmdletInvokeDbaXTransaction : DbaXSqlServerConnectionCmdlet
 {
-    /// <summary>Specifies the SQL Server instance.</summary>
+    /// <summary>SQL Server instance: a name, a connection string, or a connection from New-DbaXConnection.</summary>
     [Parameter(Mandatory = true)]
     [Alias("DBServer", "SqlInstance", "Instance")]
     [ValidateNotNullOrEmpty]
-    public string Server { get; set; } = string.Empty;
+    public SqlServerConnectionSettings Server { get; set; } = null!;
 
-    /// <summary>Defines the database name.</summary>
-    [Parameter(Mandatory = true)]
+    /// <summary>
+    /// Database to run in. When omitted, the connection's database is used, or master.
+    /// </summary>
+    [Parameter]
     [ValidateNotNullOrEmpty]
     public string Database { get; set; } = string.Empty;
 
@@ -25,20 +27,6 @@ public sealed class CmdletInvokeDbaXTransaction : PSCmdlet
     [Parameter(Mandatory = true)]
     [ValidateNotNull]
     public ScriptBlock ScriptBlock { get; set; } = null!;
-
-    /// <summary>Optional SQL authentication user name.</summary>
-    [Parameter]
-    public string Username { get; set; } = string.Empty;
-
-    /// <summary>Optional SQL authentication password.</summary>
-    [Parameter]
-    public string Password { get; set; } = string.Empty;
-
-    /// <summary>Optional SQL authentication credential.</summary>
-    [Parameter]
-    [Alias("SqlCredential")]
-    [Credential]
-    public PSCredential? Credential { get; set; }
 
     /// <summary>Command timeout to assign to the transaction client. Specify 0 for no timeout.</summary>
     [Parameter]
@@ -54,25 +42,22 @@ public sealed class CmdletInvokeDbaXTransaction : PSCmdlet
     public object[]? ArgumentList { get; set; }
 
     /// <inheritdoc />
-    protected override void ProcessRecord()
+    /// <remarks>The script block runs on the pipeline thread, so this hook completes without awaiting.</remarks>
+    protected override Task ProcessRecordAsync()
     {
-        if (!ShouldProcess($"{Server}/{Database}", "Execute SQL Server transaction"))
+        var connection = ResolveConnection(Server, Database);
+        var target = string.IsNullOrEmpty(connection.Database) ? connection.ToString() : $"{connection}/{connection.Database}";
+        if (!ShouldProcess(target, "Execute SQL Server transaction"))
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var credentials = PowerShellHelpers.ResolveSqlServerCredential(Username, Password, Credential);
+        var connectionString = connection.BuildConnectionString();
         if (!DbaXTransactionFactoryOverrides.HasOverride(this, "SqlServer"))
         {
-            var connectionString = DBAClientX.SqlServer.BuildConnectionString(
-                Server,
-                Database,
-                credentials.IntegratedSecurity,
-                credentials.Username,
-                credentials.Password);
             if (!PowerShellHelpers.TryValidateConnection(this, "sqlserver", connectionString, this.ResolveErrorAction()))
             {
-                return;
+                return Task.CompletedTask;
             }
         }
 
@@ -80,31 +65,28 @@ public sealed class CmdletInvokeDbaXTransaction : PSCmdlet
             this,
             "SQL Server",
             () => DbaXTransactionFactoryOverrides.CreateClient(this, "SqlServer", static () => new DBAClientX.SqlServer()),
-            client => BeginTransaction(client, credentials),
+            client => BeginTransaction(client, connection, connectionString),
             ScriptBlock,
             ArgumentList,
             QueryTimeout,
             MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
+        return Task.CompletedTask;
     }
 
-    private void BeginTransaction(object client, (string Username, string Password, bool IntegratedSecurity) credentials)
+    private void BeginTransaction(object client, SqlServerConnectionSettings connection, string connectionString)
     {
         if (client is DBAClientX.SqlServer sqlServer)
         {
-            sqlServer.BeginTransaction(
-                Server,
-                Database,
-                credentials.IntegratedSecurity,
-                IsolationLevel,
-                credentials.Username,
-                credentials.Password);
+            connection.ApplyTo(sqlServer).BeginTransaction(connectionString, IsolationLevel);
             return;
         }
 
+        // Script-defined test clients take the discrete connection values.
+        var credentials = PowerShellHelpers.ResolveSqlServerCredential(Username, Password, Credential);
         DbaXTransactionRunner.InvokeBeginTransaction(
             client,
-            Server,
-            Database,
+            connection.ToString(),
+            connection.Database ?? string.Empty,
             credentials.IntegratedSecurity,
             IsolationLevel,
             credentials.Username,

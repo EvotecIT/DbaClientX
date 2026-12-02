@@ -42,11 +42,20 @@ public partial class SqlServer
         IsolationLevel isolationLevel,
         string? username = null,
         string? password = null)
+        => BeginTransaction(BuildConnectionString(serverOrInstance, database, integratedSecurity, username, password), isolationLevel);
+
+    /// <summary>
+    /// Begins a transaction using an existing SQL Server connection string.
+    /// </summary>
+    /// <param name="connectionString">Complete SQL Server connection string.</param>
+    /// <param name="isolationLevel">Isolation level to apply to the transaction.</param>
+    /// <exception cref="DbaTransactionException">Thrown when a transaction is already active.</exception>
+    public virtual void BeginTransaction(string connectionString, IsolationLevel isolationLevel)
     {
+        ValidateConnectionString(connectionString);
         lock (_syncRoot)
         {
             EnsureTransactionStartAllowed(_transaction, _transactionInitializing);
-            var connectionString = BuildConnectionString(serverOrInstance, database, integratedSecurity, username, password);
             var normalizedConnectionString = NormalizeConnectionString(connectionString);
             SqlConnection? connection = null;
             SqlTransaction? transaction = null;

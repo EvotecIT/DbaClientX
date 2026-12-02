@@ -11,9 +11,9 @@ public sealed class PowerShellSurfaceIdentityTests
         Assert.Equal("FabricClientX.PowerShell.AsyncPSCmdlet", typeof(FabricAsyncPSCmdlet).FullName);
         Assert.NotEqual(typeof(DbaAsyncPSCmdlet), typeof(FabricAsyncPSCmdlet));
 
-        Assert.Equal(
-            typeof(DbaAsyncPSCmdlet),
-            typeof(DBAClientX.PowerShell.CmdletGetDbaXMetadata).BaseType);
+        Assert.True(typeof(DbaAsyncPSCmdlet).IsAssignableFrom(typeof(DBAClientX.PowerShell.CmdletGetDbaXMetadata)));
+        Assert.False(typeof(FabricAsyncPSCmdlet).IsAssignableFrom(typeof(DBAClientX.PowerShell.CmdletGetDbaXMetadata)));
+        Assert.Equal("DBAClientX.PowerShell.DbaXSqlServerConnectionCmdlet", typeof(DBAClientX.PowerShell.CmdletGetDbaXMetadata).BaseType!.FullName);
         Assert.Equal(
             typeof(FabricAsyncPSCmdlet),
             typeof(FabricClientX.PowerShell.CmdletGetFabricXWorkspace).BaseType);

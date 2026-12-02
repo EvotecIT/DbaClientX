@@ -403,6 +403,11 @@ public partial class SqlServer
 
     private static string BuildMonitoringConnectionString(SqlServerMonitoringTarget target)
     {
+        if (target.Connection is not null)
+        {
+            return target.Connection.BuildConnectionString();
+        }
+
         return BuildConnectionString(
             target.ServerOrInstance,
             target.Database,
@@ -424,6 +429,11 @@ public partial class SqlServer
         }
 
         ValidateRequiredConnectionValue(target.ServerOrInstance, nameof(target.ServerOrInstance), "Server");
+        if (target.Connection is not null)
+        {
+            return;
+        }
+
         ValidateRequiredConnectionValue(target.Database, nameof(target.Database), "Database");
         if (!target.IntegratedSecurity)
         {

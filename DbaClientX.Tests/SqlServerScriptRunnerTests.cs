@@ -6,6 +6,9 @@ public class SqlServerScriptRunnerTests
 {
     private static readonly string[] Script = { "USE Reporting", "UPDATE dbo.Totals SET Done = 1" };
 
+    private static SqlServerConnectionSettings[] Servers(params string[] names)
+        => names.Select(name => new SqlServerConnectionSettings(name)).ToArray();
+
     [Fact]
     public async Task Script_IsConfirmedOncePerServerAndSharesOneSession()
     {
@@ -14,7 +17,7 @@ public class SqlServerScriptRunnerTests
         var runner = log.CreateRunner();
         runner.ConfirmScript = (server, count) => { confirmed.Add($"{server}:{count}"); return true; };
 
-        await runner.RunAsync(new[] { "sql01", "sql02" }, Script, log.RunAsync);
+        await runner.RunAsync(Servers("sql01", "sql02"), Script, log.RunAsync);
 
         Assert.Equal(new[] { "sql01:2", "sql02:2" }, confirmed);
         Assert.Equal(new[] { "sql01", "sql02" }, log.Sessions);
@@ -32,7 +35,7 @@ public class SqlServerScriptRunnerTests
         var runner = log.CreateRunner();
         runner.ConfirmScript = (server, _) => server != "sql01";
 
-        await runner.RunAsync(new[] { "sql01", "sql02" }, Script, log.RunAsync);
+        await runner.RunAsync(Servers("sql01", "sql02"), Script, log.RunAsync);
 
         Assert.Equal(new[] { "sql02" }, log.Sessions);
         Assert.DoesNotContain(log.Batches, b => b.StartsWith("sql01", StringComparison.Ordinal));
@@ -44,7 +47,7 @@ public class SqlServerScriptRunnerTests
         var log = new RunLog { FailOn = "sql01 1" };
         var runner = log.CreateRunner();
 
-        await runner.RunAsync(new[] { "sql01", "sql02" }, Script, log.RunAsync);
+        await runner.RunAsync(Servers("sql01", "sql02"), Script, log.RunAsync);
 
         Assert.Equal(new[] { "sql01 1 USE Reporting", "sql02 1 USE Reporting", "sql02 2 UPDATE dbo.Totals SET Done = 1" }, log.Batches);
         Assert.All(log.Clients, c => Assert.True(c.Disposed));
@@ -58,7 +61,7 @@ public class SqlServerScriptRunnerTests
         var runner = log.CreateRunner();
         runner.ServerFailed = (server, ex) => failures.Add($"{server}: {ex.Message}");
 
-        await runner.RunAsync(new[] { "bad", "good" }, Script, log.RunAsync);
+        await runner.RunAsync(Servers("bad", "good"), Script, log.RunAsync);
 
         Assert.Equal(new[] { "bad: login failed" }, failures);
         Assert.Equal(2, log.Batches.Count(b => b.StartsWith("good", StringComparison.Ordinal)));
@@ -71,7 +74,7 @@ public class SqlServerScriptRunnerTests
         var log = new RunLog { FailSessionFor = "bad" };
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            log.CreateRunner().RunAsync(new[] { "bad", "good" }, Script, log.RunAsync));
+            log.CreateRunner().RunAsync(Servers("bad", "good"), Script, log.RunAsync));
         Assert.Empty(log.Batches);
     }
 
@@ -85,7 +88,7 @@ public class SqlServerScriptRunnerTests
         runner.ServerFailed = (server, ex) => failures.Add(server);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            runner.RunAsync(new[] { "sql01", "sql02" }, Script, batch =>
+            runner.RunAsync(Servers("sql01", "sql02"), Script, batch =>
             {
                 cancellation.Cancel();
                 cancellation.Token.ThrowIfCancellationRequested();
@@ -104,7 +107,7 @@ public class SqlServerScriptRunnerTests
         var runner = log.CreateRunner();
         runner.ConfirmScript = (_, _) => throw new InvalidOperationException("A single batch is not a script.");
 
-        await runner.RunAsync(new[] { "sql01" }, new[] { "SELECT 1" }, log.RunAsync);
+        await runner.RunAsync(Servers("sql01"), new[] { "SELECT 1" }, log.RunAsync);
 
         Assert.Empty(log.Sessions);
         Assert.Equal(new[] { "sql01 1 SELECT 1" }, log.Batches);
@@ -119,7 +122,7 @@ public class SqlServerScriptRunnerTests
         var runner = log.CreateRunner();
         runner.ShareSession = false;
 
-        runner.Run(new[] { "sql01" }, Script, batch => log.RunAsync(batch).GetAwaiter().GetResult());
+        runner.Run(Servers("sql01"), Script, batch => log.RunAsync(batch).GetAwaiter().GetResult());
 
         Assert.Empty(log.Sessions);
         Assert.Equal(2, log.Clients.Count);
@@ -131,7 +134,7 @@ public class SqlServerScriptRunnerTests
     {
         var log = new RunLog { FailOn = "sql01 1" };
 
-        log.CreateRunner().Run(new[] { "sql01", "sql02" }, Script, batch => log.RunAsync(batch).GetAwaiter().GetResult());
+        log.CreateRunner().Run(Servers("sql01", "sql02"), Script, batch => log.RunAsync(batch).GetAwaiter().GetResult());
 
         Assert.Equal(new[] { "sql01", "sql02" }, log.Sessions);
         Assert.Equal(3, log.Batches.Count);
@@ -175,7 +178,7 @@ public class SqlServerScriptRunnerTests
                 var client = new RecordingSqlServer(this, Clients.Count);
                 Clients.Add(client);
                 return client;
-            }, server => server);
+            });
 
         internal Task<bool> RunAsync(SqlServerScriptBatch batch)
         {
@@ -187,6 +190,7 @@ public class SqlServerScriptRunnerTests
 
         internal void SessionStarted(string connectionString)
         {
+            connectionString = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString).DataSource;
             if (connectionString == FailSessionFor)
             {
                 throw new InvalidOperationException("login failed");
