@@ -401,10 +401,12 @@ public partial class SqlServer
         errors.Add($"{section}: {ClassifySqlMonitoringError(ex)}: {ex.Message}");
     }
 
-    private static string BuildMonitoringConnectionString(SqlServerMonitoringTarget target)
+    private string BuildMonitoringConnectionString(SqlServerMonitoringTarget target)
     {
         if (target.Connection is not null)
         {
+            // A token sign-in carries no credentials in the connection string; the callback opens the connection.
+            target.Connection.ApplyTo(this);
             return target.Connection.BuildConnectionString();
         }
 

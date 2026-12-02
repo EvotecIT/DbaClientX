@@ -10,8 +10,11 @@ namespace DBAClientX.PowerShell;
 [CmdletBinding()]
 public sealed class CmdletInvokeDbaXTransaction : DbaXSqlServerConnectionCmdlet
 {
-    /// <summary>SQL Server instance: a name, a connection string, or a connection from New-DbaXConnection.</summary>
-    [Parameter(Mandatory = true)]
+    /// <summary>
+    /// SQL Server instance: a name, a connection string, or a connection from New-DbaXConnection, from a parameter or
+    /// the pipeline. Each piped server runs the script block in its own transaction.
+    /// </summary>
+    [Parameter(Mandatory = true, ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
     [Alias("DBServer", "SqlInstance", "Instance")]
     [ValidateNotNullOrEmpty]
     public SqlServerConnectionSettings Server { get; set; } = null!;

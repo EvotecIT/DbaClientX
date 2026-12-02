@@ -71,19 +71,23 @@ public abstract class DbaXSqlServerOperationCmdlet : DbaXSqlServerConnectionCmdl
             await operation().ConfigureAwait(false);
             return true;
         }
-        catch (Exception ex) when (ex is not PipelineStoppedException)
+        catch (Exception ex) when (ex is not PipelineStoppedException
+            && !(ex is OperationCanceledException && CancelToken.IsCancellationRequested))
         {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, ErrorIdPrefix, target);
             return false;
         }
     }
 
-    /// <summary>Writes a result with a SqlInstance property naming the server it came from.</summary>
+    /// <summary>
+    /// Writes a result with a SqlInstance property naming the server it came from, with any -Port applied, so piping
+    /// the result on reaches the same instance.
+    /// </summary>
     private protected void WriteResult(SqlServerConnectionSettings server, object result)
     {
         var output = PSObject.AsPSObject(result);
         output.Properties.Remove("SqlInstance");
-        output.Properties.Add(new PSNoteProperty("SqlInstance", server.ToString()));
+        output.Properties.Add(new PSNoteProperty("SqlInstance", ResolveConnection(server, "master").ToString()));
         WriteObject(output);
     }
 }

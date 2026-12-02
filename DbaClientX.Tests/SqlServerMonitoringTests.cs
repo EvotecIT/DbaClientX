@@ -157,6 +157,35 @@ public class SqlServerMonitoringTests
         Assert.Equal(default, providerException.CancellationToken);
     }
 
+    [Fact]
+    public async Task GetConnectionDiagnosticsAsync_WithTokenConnection_OpensWithTheTokenCallback()
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var sqlServer = new CallbackCapturingSqlServer(cancellation);
+        var connection = new SqlServerConnectionSettings("sql01")
+        {
+            AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("token", DateTimeOffset.UtcNow.AddHours(1))
+        };
+        var target = new SqlServerMonitoringTarget { ServerOrInstance = "sql01", Connection = connection };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            sqlServer.GetConnectionDiagnosticsAsync(target, cancellation.Token));
+
+        Assert.Same(connection.AccessTokenCallback, sqlServer.Callback);
+    }
+
+    private sealed class CallbackCapturingSqlServer(CancellationTokenSource cancellationSource) : SqlServer
+    {
+        internal object? Callback { get; private set; }
+
+        protected override Task OpenConnectionAsync(SqlConnection connection, CancellationToken cancellationToken)
+        {
+            Callback = connection.AccessTokenCallback;
+            cancellationSource.Cancel();
+            return Task.FromException(new OperationCanceledException());
+        }
+    }
+
     [Theory]
     [InlineData(18456, "authentication")]
     [InlineData(4060, "database-unavailable")]

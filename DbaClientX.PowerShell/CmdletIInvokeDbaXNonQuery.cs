@@ -136,7 +136,8 @@ public sealed class CmdletIInvokeDbaXNonQuery : DbaXSqlServerConnectionCmdlet {
             var affected = await batch.Client.ExecuteNonQueryAsync(connectionString, batch.Text, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             WriteObject(affected);
             return true;
-        } catch (Exception ex) when (ex is not PipelineStoppedException) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException
+            && !(ex is OperationCanceledException && CancelToken.IsCancellationRequested)) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, ErrorIdPrefix, Database, batch.Text);
             return false;
         }

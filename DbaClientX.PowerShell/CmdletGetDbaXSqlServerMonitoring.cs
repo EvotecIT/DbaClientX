@@ -1,4 +1,5 @@
 using DBAClientX.SqlServerMonitoring;
+using Microsoft.Data.SqlClient;
 
 namespace DBAClientX.PowerShell;
 
@@ -19,7 +20,9 @@ public sealed class CmdletGetDbaXSqlServerMonitoring : DbaXSqlServerConnectionCm
     [ValidateNotNull]
     public SqlServerConnectionSettings Server { get; set; } = null!;
 
-    /// <summary>Database used for connection-level checks. Defaults to master.</summary>
+    /// <summary>
+    /// Database used for connection-level checks. When omitted, the database named by the connection is used, or master.
+    /// </summary>
     [Parameter(Mandatory = false)]
     public string Database { get; set; } = "master";
 
@@ -65,13 +68,13 @@ public sealed class CmdletGetDbaXSqlServerMonitoring : DbaXSqlServerConnectionCm
     /// <inheritdoc />
     protected override async Task ProcessRecordAsync()
     {
-        // -Database defaults to master, but a connection that names its own database keeps it unless -Database is passed.
+        // -Database wins when passed. Otherwise the database named by the connection or its connection string is
+        // kept, and master is used only when neither names one.
         var connection = ResolveConnection(Server, MyInvocation.BoundParameters.ContainsKey(nameof(Database)) ? Database : null);
-        connection.Database ??= Database;
         var target = new SqlServerMonitoringTarget
         {
             ServerOrInstance = connection.ToString(),
-            Database = connection.Database,
+            Database = new SqlConnectionStringBuilder(connection.BuildConnectionString()).InitialCatalog,
             Connection = connection
         };
 

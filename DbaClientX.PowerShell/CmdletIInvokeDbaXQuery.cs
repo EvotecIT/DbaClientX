@@ -425,7 +425,8 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) when (ex is not PipelineStoppedException) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException
+            && !(ex is OperationCanceledException && CancelToken.IsCancellationRequested)) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXQuery", Database, query);
             return false;
         }
