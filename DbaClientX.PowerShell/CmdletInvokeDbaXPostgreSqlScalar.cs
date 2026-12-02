@@ -14,6 +14,7 @@ namespace DBAClientX.PowerShell;
 /// <para>Returns an object whose Value property holds the number of active users.</para>
 /// </example>
 [Cmdlet(VerbsLifecycle.Invoke, "DbaXPostgreSqlScalar", SupportsShouldProcess = true)]
+[OutputType(typeof(System.Data.DataRow), typeof(System.Data.DataTable), typeof(System.Data.DataSet), typeof(PSObject))]
 [CmdletBinding()]
 public sealed class CmdletInvokeDbaXPostgreSqlScalar : AsyncPSCmdlet {
     internal static Func<DBAClientX.PostgreSql> PostgreSqlFactory { get; set; } = () => new DBAClientX.PostgreSql();
@@ -40,7 +41,7 @@ public sealed class CmdletInvokeDbaXPostgreSqlScalar : AsyncPSCmdlet {
     [ValidateRange(0, int.MaxValue)]
     public int QueryTimeout { get; set; }
 
-    /// <summary>Selects the format of the returned value.</summary>
+    /// <summary>Selects the format of the returned value. Defaults to DataRow.</summary>
     [Parameter]
     [Alias("As")]
     public ReturnType ReturnType { get; set; } = ReturnType.DataRow;

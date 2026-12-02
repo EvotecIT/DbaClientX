@@ -13,7 +13,7 @@ namespace DBAClientX.PowerShell;
 /// <summary>Back up the same database on several servers and verify the files again.</summary>
 /// <prefix>PS&gt; </prefix>
 /// <code>'sql01', 'sql02' | Backup-DbaXDatabase -Database AppDb -Path 'D:\Backups' -CopyOnly | Test-DbaXBackup</code>
-/// <para>Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup or Restore-DbaXDatabase.</para>
+/// <para>Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup, and a Full result to Restore-DbaXDatabase.</para>
 /// </example>
 [Cmdlet(VerbsData.Backup, "DbaXDatabase", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium)]
 [OutputType(typeof(SqlServerDiskBackupResult))]

@@ -9,6 +9,7 @@ public partial class SqlServer
 {
     private SqlConnection? _sessionConnection;
     private string? _sessionConnectionString;
+    private bool _sessionStarting;
 
     /// <summary>Gets a value indicating whether calls on this client share one open session connection.</summary>
     public bool IsSessionActive
@@ -35,8 +36,18 @@ public partial class SqlServer
     public virtual void BeginSession(string connectionString)
     {
         ValidateConnectionString(connectionString);
-        EnsureNoSession();
-        var (connection, _, _) = ResolveConnection(connectionString, useTransaction: false);
+        ReserveSession();
+        SqlConnection connection;
+        try
+        {
+            (connection, _, _) = ResolveConnection(connectionString, useTransaction: false);
+        }
+        catch
+        {
+            ReleaseReservation();
+            throw;
+        }
+
         SetSession(connection, connectionString);
     }
 
@@ -46,8 +57,18 @@ public partial class SqlServer
     public virtual async Task BeginSessionAsync(string connectionString, CancellationToken cancellationToken = default)
     {
         ValidateConnectionString(connectionString);
-        EnsureNoSession();
-        var (connection, _, _) = await ResolveConnectionAsync(connectionString, useTransaction: false, cancellationToken).ConfigureAwait(false);
+        ReserveSession();
+        SqlConnection connection;
+        try
+        {
+            (connection, _, _) = await ResolveConnectionAsync(connectionString, useTransaction: false, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            ReleaseReservation();
+            throw;
+        }
+
         SetSession(connection, connectionString);
     }
 
@@ -87,11 +108,28 @@ public partial class SqlServer
         return false;
     }
 
-    private void EnsureNoSession()
+    /// <summary>
+    /// Claims the session slot before the connection opens, so two overlapping starts cannot both open one and the
+    /// second never borrows a connection it does not own.
+    /// </summary>
+    private void ReserveSession()
     {
-        if (IsSessionActive)
+        lock (_syncRoot)
         {
-            throw new InvalidOperationException("A session is already open on this client. End it before starting another.");
+            if (_sessionConnection != null || _sessionStarting)
+            {
+                throw new InvalidOperationException("A session is already open on this client. End it before starting another.");
+            }
+
+            _sessionStarting = true;
+        }
+    }
+
+    private void ReleaseReservation()
+    {
+        lock (_syncRoot)
+        {
+            _sessionStarting = false;
         }
     }
 
@@ -99,16 +137,10 @@ public partial class SqlServer
     {
         lock (_syncRoot)
         {
-            if (_sessionConnection == null)
-            {
-                _sessionConnection = connection;
-                _sessionConnectionString = NormalizeConnectionString(connectionString);
-                return;
-            }
+            _sessionConnection = connection;
+            _sessionConnectionString = NormalizeConnectionString(connectionString);
+            _sessionStarting = false;
         }
-
-        DisposeConnection(connection);
-        throw new InvalidOperationException("A session is already open on this client. End it before starting another.");
     }
 
     private SqlConnection? TakeSession()

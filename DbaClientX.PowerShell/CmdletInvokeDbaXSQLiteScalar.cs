@@ -9,6 +9,7 @@ namespace DBAClientX.PowerShell;
 /// <para>Returns the number of rows in the users table.</para>
 /// </example>
 [Cmdlet(VerbsLifecycle.Invoke, "DbaXSQLiteScalar", SupportsShouldProcess = true)]
+[OutputType(typeof(System.Data.DataRow), typeof(System.Data.DataTable), typeof(System.Data.DataSet), typeof(PSObject))]
 [CmdletBinding()]
 public sealed class CmdletInvokeDbaXSQLiteScalar : AsyncPSCmdlet {
     internal static Func<DBAClientX.SQLite> SQLiteFactory { get; set; } = () => new DBAClientX.SQLite();
@@ -28,7 +29,7 @@ public sealed class CmdletInvokeDbaXSQLiteScalar : AsyncPSCmdlet {
     [ValidateRange(0, int.MaxValue)]
     public int QueryTimeout { get; set; }
 
-    /// <summary>Selects the format of the returned value.</summary>
+    /// <summary>Selects the format of the returned value. Defaults to DataRow.</summary>
     [Parameter]
     [Alias("As")]
     public ReturnType ReturnType { get; set; } = ReturnType.DataRow;

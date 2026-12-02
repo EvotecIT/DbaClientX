@@ -490,6 +490,50 @@ public class InvokeDbaXQueryCmdletTests
         return table;
     }
 
+    [Fact]
+    public void WhatIf_ScriptWithSeveralBatchesDoesNotConnect()
+    {
+        var sqlServer = new SessionCountingSqlServer();
+        CmdletIInvokeDbaXQuery.SqlServerFactory = () => sqlServer;
+
+        try
+        {
+            var state = InitialSessionState.CreateDefault();
+            state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQuery", typeof(CmdletIInvokeDbaXQuery), helpFileName: null));
+            using var powerShell = PowerShell.Create(state);
+            powerShell.AddCommand("Invoke-DbaXQuery").AddParameter("Server", "localhost").AddParameter("Database", "tempdb")
+                .AddParameter("Query", "SELECT 1\nGO\nSELECT 2").AddParameter("WhatIf");
+
+            Assert.Empty(powerShell.Invoke());
+            Assert.Empty(powerShell.Streams.Error);
+            Assert.Equal(0, sqlServer.SessionsStarted);
+        }
+        finally
+        {
+            CmdletIInvokeDbaXQuery.SqlServerFactory = () => new SqlServer();
+        }
+    }
+
+    [Fact]
+    public void AppendServerInstance_IsRejectedWithAsDataReader()
+    {
+        var state = InitialSessionState.CreateDefault();
+        state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQuery", typeof(CmdletIInvokeDbaXQuery), helpFileName: null));
+        using var powerShell = PowerShell.Create(state);
+        powerShell.AddCommand("Invoke-DbaXQuery").AddParameter("Server", "localhost").AddParameter("Database", "tempdb")
+            .AddParameter("Query", "SELECT 1").AddParameter("AsDataReader").AddParameter("AppendServerInstance");
+
+        var error = Assert.ThrowsAny<RuntimeException>(() => powerShell.Invoke());
+        Assert.Contains("AsDataReader", error.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class SessionCountingSqlServer : SqlServer
+    {
+        internal int SessionsStarted { get; private set; }
+
+        public override void BeginSession(string connectionString) => SessionsStarted++;
+    }
+
     private static Collection<PSObject> InvokeQuery(ReturnType returnType, int? queryTimeout = null)
     {
         var state = InitialSessionState.CreateDefault();

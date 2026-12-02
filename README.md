@@ -138,7 +138,7 @@ SQL Server `PRINT` output and low-severity `RAISERROR` messages are written to t
 
 ### Run scripts across servers
 
-`Invoke-DbaXQuery` and `Invoke-DbaXNonQuery` split scripts on `GO` the way SQL Server Management Studio does, keep temp tables and session settings across batches, and accept several servers from the parameter or the pipeline. Results from Windows PowerShell 5.1 and PowerShell 7 stream row by row.
+`Invoke-DbaXQuery` and `Invoke-DbaXNonQuery` split scripts on `GO` the way SQL Server Management Studio does, keep temp tables and session settings across batches, and accept several servers from the parameter or the pipeline. Add `-Stream` to write rows as they are read, on Windows PowerShell 5.1 and PowerShell 7.
 
 ```powershell
 'sql01', 'sql02' | Invoke-DbaXQuery -Database 'App' -InputFile '.\Reports\Sessions.sql' -AppendServerInstance

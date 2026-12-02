@@ -83,6 +83,25 @@ public class SqlServerOperationCmdletTests
     }
 
     [Fact]
+    public void Restore_GivesLogicalFilesThatShareASafeNameTheirOwnFile()
+    {
+        var fake = new FakeRecoverySqlServer
+        {
+            BackupFiles = new SqlServerBackupFileInfo[]
+            {
+                new("App Data", @"C:\SQL\a.ndf", "D", 1),
+                new("App@Data", @"C:\SQL\b.ndf", "D", 1)
+            }
+        };
+        Run(fake, ps => ps.AddCommand("Restore-DbaXDatabase").AddParameter("SqlInstance", "sql01")
+            .AddParameter("Path", FakeRecoverySqlServer.BackupPath).AddParameter("DatabaseName", "Copy")
+            .AddParameter("DestinationDirectory", @"E:\Data"));
+
+        Assert.Equal(@"E:\Data\Copy_App_Data.ndf", fake.Restored!.FileDestinations["App Data"]);
+        Assert.Equal(@"E:\Data\Copy_App_Data_2.ndf", fake.Restored.FileDestinations["App@Data"]);
+    }
+
+    [Fact]
     public void Backup_DifferentialCannotBeCopyOnly()
     {
         var fake = new FakeRecoverySqlServer();
@@ -136,6 +155,7 @@ public class SqlServerOperationCmdletTests
         internal const string BackupPath = @"D:\Backups\DbaClientX-1.bak";
 
         internal string? FailingServer { get; init; }
+        internal SqlServerBackupFileInfo[] BackupFiles { get; init; } = Files;
         internal List<string> ConnectionStrings { get; } = new();
         internal (string, string, SqlServerDiskBackupKind, bool)? Backup { get; private set; }
         internal List<string> Verified { get; } = new();
@@ -174,7 +194,7 @@ public class SqlServerOperationCmdletTests
 
         public override Task<IReadOnlyList<SqlServerBackupFileInfo>> ReadDiskBackupFileListAsync(string connectionString,
             string serverBackupPath, int commandTimeoutSeconds = 3600, CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<SqlServerBackupFileInfo>>(Files);
+            => Task.FromResult<IReadOnlyList<SqlServerBackupFileInfo>>(BackupFiles);
 
         public override Task<SqlServerRestorePlan> PrepareRestoreAsNewAsync(string connectionString, string serverBackupPath,
             string targetDatabaseName, SqlServerBackupIdentity expectedBackup, IReadOnlyDictionary<string, string> fileDestinations,
@@ -183,7 +203,7 @@ public class SqlServerOperationCmdletTests
             ConnectionStrings.Add(connectionString);
             Prepared = fileDestinations;
             return Task.FromResult(new SqlServerRestorePlan(serverBackupPath, targetDatabaseName,
-                Header(expectedBackup.SourceDatabaseName, SqlServerDiskBackupKind.Full, true), Files, fileDestinations));
+                Header(expectedBackup.SourceDatabaseName, SqlServerDiskBackupKind.Full, true), BackupFiles, fileDestinations));
         }
 
         public override Task RestoreDatabaseAsNewAsync(string connectionString, SqlServerRestorePlan plan,

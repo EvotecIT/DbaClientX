@@ -17,8 +17,9 @@ availability groups and migrations remain dbatools territory, and both modules c
 | `-File` | `-InputFile`, with `-File` and `-FilePath` as aliases |
 | `-AppendServerInstance` | `-AppendServerInstance` |
 
-Commands that take a server also take it from the pipeline, either as a plain name or as an object with a
-`SqlInstance` property, so dbatools output can be piped straight in.
+The SQL Server query, script, backup, restore and integrity commands also take the server from the pipeline, either
+as a plain name or as an object with a `SqlInstance` property, so dbatools output can be piped straight in. Other
+commands, including the PostgreSQL, MySQL and Oracle ones, take `-Server` as a parameter only.
 
 ## Commands
 

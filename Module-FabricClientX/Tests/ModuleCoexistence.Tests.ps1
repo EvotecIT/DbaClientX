@@ -29,8 +29,10 @@ Describe 'Packaged DbaClientX and FabricClientX coexistence' -Tag 'PackagedCoexi
 
         $dbaCommands = @(Get-Command -Module DbaClientX)
         $fabricCommands = @(Get-Command -Module FabricClientX)
-        $dbaCommands.Count | Should -Be 37
-        $fabricCommands.Count | Should -Be 8
+        $dbaCommands.Count | Should -Be @((Import-PowerShellDataFile -LiteralPath $dbaManifest).CmdletsToExport).Count
+        $fabricCommands.Count | Should -Be @((Import-PowerShellDataFile -LiteralPath $fabricManifest).CmdletsToExport).Count
+        $dbaCommands.Count | Should -BeGreaterThan 0
+        $fabricCommands.Count | Should -BeGreaterThan 0
         @($dbaCommands.Name | Where-Object { $_ -match 'Fabric|PowerBI' }) | Should -BeNullOrEmpty
         @($fabricCommands.Name | Where-Object { $_ -match 'DbaX' }) | Should -BeNullOrEmpty
 

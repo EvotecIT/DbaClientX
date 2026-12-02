@@ -3,13 +3,7 @@ namespace DBAClientX.PowerShell;
 
 /// <summary>Invokes a query against a SQLite database.</summary>
 /// <para>Executes SQL statements on a specified SQLite database and returns data in the format you choose.</para>
-/// <para>Supports streaming results for large data sets when the platform allows asynchronous enumeration.</para>
-/// <list type="alertSet">
-/// <item>
-/// <term>Note</term>
-/// <description>When <c>-Stream</c> is used on platforms without streaming support, a <see cref="NotSupportedException"/> is thrown.</description>
-/// </item>
-/// </list>
+/// <para>Use -Stream for large results: rows are written as they are read, on Windows PowerShell 5.1 and PowerShell 7.</para>
 /// <example>
 /// <summary>Run a query and return rows.</summary>
 /// <prefix>PS&gt; </prefix>

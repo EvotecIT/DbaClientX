@@ -101,10 +101,19 @@ public sealed class CmdletRestoreDbaXDatabase : DbaXSqlServerOperationCmdlet
         string separator = DestinationDirectory.Contains('\\') ? "\\" : "/";
         string directory = DestinationDirectory.TrimEnd('\\', '/');
         var destinations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files)
         {
-            destinations[file.LogicalName] = directory + separator + SafeName(DatabaseName) + "_" + SafeName(file.LogicalName)
-                + Extension(file);
+            // Logical names that differ only in characters SafeName replaces would share a file; number the later ones.
+            string stem = directory + separator + SafeName(DatabaseName) + "_" + SafeName(file.LogicalName);
+            string extension = Extension(file);
+            string path = stem + extension;
+            for (int n = 2; !used.Add(path); n++)
+            {
+                path = stem + "_" + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + extension;
+            }
+
+            destinations[file.LogicalName] = path;
         }
 
         return destinations;

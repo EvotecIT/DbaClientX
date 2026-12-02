@@ -99,7 +99,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     [ValidateRange(0, int.MaxValue)]
     public int QueryTimeout { get; set; }
 
-    /// <summary>Streams results instead of buffering them.</summary>
+    /// <summary>Streams results instead of buffering them. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
     [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
@@ -177,6 +177,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     private ActionPreference ErrorAction;
     private string _currentServer = string.Empty;
     private DBAClientX.SqlServer? _session;
+    private bool _wantSession;
     private const string ErrorIdPrefix = "InvokeDbaXQuery";
 
     /// <summary>
@@ -203,6 +204,11 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 "AsDataReader cannot be combined with Stream or ReturnType when enabled.",
                 nameof(AsDataReader));
         }
+        if (returnDataReader && AppendServerInstance.IsPresent) {
+            throw new ArgumentException(
+                "AppendServerInstance labels rows, so it cannot be combined with AsDataReader.",
+                nameof(AppendServerInstance));
+        }
         if (AppendServerInstance.IsPresent && (ReturnType == ReturnType.DataTable || ReturnType == ReturnType.DataSet)) {
             throw new ArgumentException(
                 "AppendServerInstance labels rows, so it needs -ReturnType PSObject or DataRow.",
@@ -224,10 +230,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         }
 
         foreach (var server in Server) {
-            if (!TryBeginSession(server, batches.Count)) {
-                continue;
-            }
-
+            _wantSession = batches.Count > 1 && !HasOverride();
             try {
                 foreach (var batch in batches) {
                     if (!await ExecuteAsync(server, batch).ConfigureAwait(false)) {
@@ -235,6 +238,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                     }
                 }
             } finally {
+                _wantSession = false;
                 EndSession();
             }
         }
@@ -247,6 +251,9 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         var action = !string.IsNullOrEmpty(StoredProcedure) ? "Execute SQL Server stored procedure" : "Execute SQL Server query";
         if (!ShouldProcess($"{server}/{Database}", action)) {
             return true;
+        }
+        if (!TryBeginSession(server)) {
+            return false;
         }
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
@@ -465,10 +472,11 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
     /// <summary>
     /// Opens one connection per server for a script with several batches, so temporary tables, SET options and USE
-    /// carry from one batch to the next as they do in SQL Server Management Studio. Returns false when it failed.
+    /// carry from one batch to the next as they do in SQL Server Management Studio. The connection opens with the
+    /// first approved batch, so -WhatIf never connects. Returns false when it failed.
     /// </summary>
-    private bool TryBeginSession(string server, int batchCount) {
-        if (batchCount < 2 || HasOverride()) {
+    private bool TryBeginSession(string server) {
+        if (!_wantSession || _session is not null) {
             return true;
         }
 
