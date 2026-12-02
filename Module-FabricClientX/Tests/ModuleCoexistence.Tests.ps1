@@ -36,8 +36,10 @@ Describe 'Packaged DbaClientX and FabricClientX coexistence' -Tag 'PackagedCoexi
         @($dbaCommands.Name | Where-Object { $_ -match 'Fabric|PowerBI' }) | Should -BeNullOrEmpty
         @($fabricCommands.Name | Where-Object { $_ -match 'DbaX' }) | Should -BeNullOrEmpty
 
-        (Get-Command Get-DbaXMetadata).ImplementingType.BaseType.FullName |
-            Should -Be 'DBAClientX.PowerShell.AsyncPSCmdlet'
+        # SQL Server cmdlets add a shared connection base between the cmdlet and the brand's async base.
+        $dbaBaseTypes = for ($type = (Get-Command Get-DbaXMetadata).ImplementingType.BaseType; $type; $type = $type.BaseType) { $type.FullName }
+        $dbaBaseTypes | Should -Contain 'DBAClientX.PowerShell.AsyncPSCmdlet'
+        $dbaBaseTypes | Should -Not -Contain 'FabricClientX.PowerShell.AsyncPSCmdlet'
         (Get-Command Get-FabricXWorkspace).ImplementingType.BaseType.FullName |
             Should -Be 'FabricClientX.PowerShell.AsyncPSCmdlet'
 
