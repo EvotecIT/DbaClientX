@@ -52,6 +52,35 @@ public class SqlServerOperationCmdletTests
     }
 
     [Fact]
+    public void TestBackup_FailsWhenTheFileChangesDuringVerification()
+    {
+        var fake = new FakeRecoverySqlServer { ReplaceFileDuringVerify = true };
+        using var ps = CreatePowerShell(fake);
+        ps.AddCommand("Test-DbaXBackup").AddParameter("SqlInstance", "sql01").AddParameter("Path", FakeRecoverySqlServer.BackupPath);
+
+        var output = ps.Invoke();
+
+        Assert.Empty(output);
+        var error = Assert.Single(ps.Streams.Error);
+        // Error records name the provider exception type without its message.
+        Assert.Contains("InvalidDataException", error.Exception.Message, StringComparison.Ordinal);
+        Assert.Equal(new[] { FakeRecoverySqlServer.BackupPath }, fake.Verified);
+    }
+
+    [Fact]
+    public void TestBackup_ReturnsTheSetThatWasVerified()
+    {
+        var fake = new FakeRecoverySqlServer();
+        var output = Run(fake, ps => ps.AddCommand("Test-DbaXBackup").AddParameter("SqlInstance", "sql01")
+            .AddParameter("Path", FakeRecoverySqlServer.BackupPath));
+
+        var result = Assert.Single(output);
+        Assert.Equal(2, fake.HeaderReads);
+        Assert.Equal("AppDb", ((SqlServerDiskBackupHeader)result.BaseObject).DatabaseName);
+        Assert.Equal(true, result.Properties["Verified"].Value);
+    }
+
+    [Fact]
     public void Restore_WhatIfPlansWithoutRestoring()
     {
         var fake = new FakeRecoverySqlServer();
@@ -209,6 +238,8 @@ public class SqlServerOperationCmdletTests
 
         internal string? FailingServer { get; init; }
         internal SqlServerBackupFileInfo[] BackupFiles { get; init; } = Files;
+        internal bool ReplaceFileDuringVerify { get; init; }
+        private SqlServerDiskBackupHeader _fileHeader = Header("AppDb", SqlServerDiskBackupKind.Full, true);
         internal List<string> ConnectionStrings { get; } = new();
         internal (string, string, SqlServerDiskBackupKind, bool)? Backup { get; private set; }
         internal List<string> Verified { get; } = new();
@@ -242,6 +273,11 @@ public class SqlServerOperationCmdletTests
             int commandTimeoutSeconds = 3600, CancellationToken cancellationToken = default)
         {
             Verified.Add(serverBackupPath);
+            if (ReplaceFileDuringVerify)
+            {
+                _fileHeader = Header("Other", SqlServerDiskBackupKind.Full, true);
+            }
+
             return Task.CompletedTask;
         }
 
@@ -249,7 +285,7 @@ public class SqlServerOperationCmdletTests
             int commandTimeoutSeconds = 3600, CancellationToken cancellationToken = default)
         {
             HeaderReads++;
-            return Task.FromResult(Header("AppDb", SqlServerDiskBackupKind.Full, true));
+            return Task.FromResult(_fileHeader);
         }
 
         public override Task<IReadOnlyList<SqlServerBackupFileInfo>> ReadDiskBackupFileListAsync(string connectionString,

@@ -36,8 +36,8 @@ public sealed class CmdletTestDbaXBackup : DbaXSqlServerOperationCmdlet
             {
                 await RunAsync($"{server}: {path}", async () =>
                 {
-                    await client.VerifyDiskBackupAsync(connectionString, path, CommandTimeout, CancelToken).ConfigureAwait(false);
-                    var header = await client.ReadDiskBackupHeaderAsync(connectionString, path, CommandTimeout, CancelToken).ConfigureAwait(false);
+                    // Fails if the file holds another backup set after verification, so Verified always names the set checked.
+                    var header = await client.VerifyDiskBackupSetAsync(connectionString, path, CommandTimeout, CancelToken).ConfigureAwait(false);
                     var output = PSObject.AsPSObject(header);
                     output.Properties.Add(new PSNoteProperty("ServerBackupPath", path));
                     output.Properties.Add(new PSNoteProperty("Verified", true));

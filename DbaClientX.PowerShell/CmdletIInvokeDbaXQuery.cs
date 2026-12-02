@@ -176,8 +176,6 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
     private ActionPreference ErrorAction;
     private string _currentServer = string.Empty;
-    private DBAClientX.SqlServer? _session;
-    private bool _wantSession;
     private const string ErrorIdPrefix = "InvokeDbaXQuery";
 
     /// <summary>
@@ -215,52 +213,48 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 nameof(AppendServerInstance));
         }
 
+        // A stored procedure runs as a single batch; a query or script file is split on GO lines.
+        IReadOnlyList<string> batches;
         if (!string.IsNullOrEmpty(StoredProcedure)) {
-            foreach (var server in Server) {
-                await ExecuteAsync(server, StoredProcedure).ConfigureAwait(false);
-            }
-            return;
+            batches = new[] { StoredProcedure };
+        } else if (ParameterSetName == "File") {
+            batches = SqlServerScriptRunner.ReadScriptFiles(InputFile.Select(file => SessionState.Path.GetUnresolvedProviderPathFromPSPath(file)));
+        } else {
+            batches = DBAClientX.SqlServer.SplitBatches(Query);
         }
 
-        var batches = ResolveBatches();
         if (returnDataReader && (Server.Length != 1 || batches.Count != 1)) {
             throw new ArgumentException(
                 "AsDataReader returns one reader, so it needs one server and a query without GO separators.",
                 nameof(AsDataReader));
         }
 
-        foreach (var server in Server) {
-            // A script is confirmed as a whole: declining one batch, such as a USE, must not let later batches run
-            // somewhere else. -WhatIf and a declined prompt therefore skip the server without connecting.
-            var script = batches.Count > 1;
-            if (script && !ShouldProcess($"{server}/{Database}", $"Execute SQL Server script ({batches.Count} batches)")) {
-                continue;
-            }
-
-            _wantSession = script && !HasOverride();
-            try {
-                foreach (var batch in batches) {
-                    if (!await ExecuteAsync(server, batch, confirmed: script).ConfigureAwait(false)) {
-                        break;
-                    }
-                }
-            } finally {
-                _wantSession = false;
-                EndSession();
-            }
-        }
+        var runner = new SqlServerScriptRunner(CreateSqlServer, BuildConnectionString) {
+            ShareSession = !HasOverride(),
+            ConfirmScript = (server, count) => ShouldProcess($"{server}/{Database}", $"Execute SQL Server script ({count} batches)"),
+            ServerFailed = ReportServerFailure
+        };
+        await runner.RunAsync(Server, batches, ExecuteAsync, CancelToken).ConfigureAwait(false);
     }
 
-    /// <summary>Runs one query batch, or the stored procedure, against one server. Returns false when it failed.</summary>
-    private async Task<bool> ExecuteAsync(string server, string query, bool confirmed = false) {
+    /// <summary>Reports a server whose script could not start, such as a session that would not open.</summary>
+    private void ReportServerFailure(string server, Exception exception) {
+        if (exception is PipelineStoppedException) {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();
+        }
+
+        PowerShellHelpers.ReportExecutionError(this, exception, ErrorAction, ErrorIdPrefix, server);
+    }
+
+    /// <summary>Runs one query batch, or the stored procedure, and writes its results. Returns false when it failed.</summary>
+    private async Task<bool> ExecuteAsync(SqlServerScriptBatch batch) {
+        var server = batch.Server;
+        var query = batch.Text;
         _currentServer = server;
         var returnDataReader = AsDataReader.IsPresent;
         var action = !string.IsNullOrEmpty(StoredProcedure) ? "Execute SQL Server stored procedure" : "Execute SQL Server query";
-        if (!confirmed && !ShouldProcess($"{server}/{Database}", action)) {
+        if (!batch.ScriptConfirmed && !ShouldProcess($"{server}/{Database}", action)) {
             return true;
-        }
-        if (!TryBeginSession(server)) {
-            return false;
         }
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
@@ -330,13 +324,13 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
             var connectionString = BuildConnectionString(server);
             if (returnDataReader)
             {
-                await WriteDataReaderAsync(connectionString, query, parameters).ConfigureAwait(false);
+                await WriteDataReaderAsync(batch.Client, connectionString, query, parameters).ConfigureAwait(false);
                 return true;
             }
 
             if (!PowerShellHelpers.TryValidateConnection(this, "sqlserver", connectionString, ErrorAction))
             {
-                return true;
+                return false;
             }
 
 #if !(NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER)
@@ -344,8 +338,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
             {
                 if (string.IsNullOrEmpty(StoredProcedure))
                 {
-                    using var readerSqlServerLease = LeaseSqlServer();
-                    var readerSqlServer = readerSqlServerLease.Client;
+                    var readerSqlServer = batch.Client;
                     await DbaXReaderStream.WriteAsync(
                         () => readerSqlServer.QueryReaderAsync(connectionString, query, parameters, cancellationToken: CancelToken),
                         ReturnType,
@@ -360,8 +353,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
             if (ReturnType == ReturnType.PSObject && string.IsNullOrEmpty(StoredProcedure))
             {
-                using var psObjectSqlServerLease = LeaseSqlServer();
-                var psObjectSqlServer = psObjectSqlServerLease.Client;
+                var psObjectSqlServer = batch.Client;
                 string[] columnNames = Array.Empty<string>();
                 object[] values = Array.Empty<object>();
                 void Initialize(IDataRecord record)
@@ -420,14 +412,12 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 if (!string.IsNullOrEmpty(StoredProcedure))
                 {
                     var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => (DbParameter)new SqlParameter(name, value ?? DBNull.Value));
-                    using var sqlServerLease = LeaseSqlServer();
-                    var sqlServer = sqlServerLease.Client;
+                    var sqlServer = batch.Client;
                     await WriteRowsAsync(sqlServer.ExecuteStoredProcedureStreamAsync(connectionString, StoredProcedure, dbParameters, cancellationToken: CancelToken)).ConfigureAwait(false);
                     return true;
                 }
 
-                using var streamSqlServerLease = LeaseSqlServer();
-                var streamSqlServer = streamSqlServerLease.Client;
+                var streamSqlServer = batch.Client;
                 await WriteRowsAsync(streamSqlServer.QueryStreamAsync(connectionString, query, parameters, cancellationToken: CancelToken)).ConfigureAwait(false);
                 return true;
             }
@@ -435,12 +425,10 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
             if (!string.IsNullOrEmpty(StoredProcedure)) {
                 var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => (DbParameter)new SqlParameter(name, value ?? DBNull.Value));
-                using var sqlServerLease = LeaseSqlServer();
-                var sqlServer = sqlServerLease.Client;
+                var sqlServer = batch.Client;
                 result = sqlServer.ExecuteStoredProcedure(connectionString, StoredProcedure, dbParameters);
             } else {
-                using var sqlServerLease = LeaseSqlServer();
-                var sqlServer = sqlServerLease.Client;
+                var sqlServer = batch.Client;
                 result = sqlServer.Query(connectionString, query, parameters);
             }
             if (result != null) {
@@ -463,48 +451,6 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         return true;
     }
 
-    private IReadOnlyList<string> ResolveBatches() {
-        if (ParameterSetName != "File") {
-            return DBAClientX.SqlServer.SplitBatches(Query);
-        }
-
-        var batches = new List<string>();
-        foreach (var file in InputFile) {
-            var path = SessionState.Path.GetUnresolvedProviderPathFromPSPath(file);
-            batches.AddRange(DBAClientX.SqlServer.SplitBatches(File.ReadAllText(path)));
-        }
-
-        return batches;
-    }
-
-    /// <summary>
-    /// Opens one connection per server for a script with several batches, so temporary tables, SET options and USE
-    /// carry from one batch to the next as they do in SQL Server Management Studio. The connection opens with the
-    /// first approved batch, so -WhatIf never connects. Returns false when it failed.
-    /// </summary>
-    private bool TryBeginSession(string server) {
-        if (!_wantSession || _session is not null) {
-            return true;
-        }
-
-        var session = CreateSqlServer();
-        try {
-            session.BeginSession(BuildConnectionString(server));
-            _session = session;
-            return true;
-        } catch (Exception ex) {
-            session.Dispose();
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, ErrorIdPrefix, server);
-            return false;
-        }
-    }
-
-    private void EndSession() {
-        var session = _session;
-        _session = null;
-        session?.Dispose();
-    }
-
     private string BuildConnectionString(string server) {
         var (resolvedUsername, resolvedPassword, integratedSecurity) = PowerShellHelpers.ResolveSqlServerCredential(Username, Password, Credential);
         return DBAClientX.SqlServer.BuildConnectionString(
@@ -514,27 +460,6 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
             resolvedUsername,
             resolvedPassword,
             trustServerCertificate: TrustServerCertificate.IsPresent);
-    }
-
-    /// <summary>Uses the open session client, or a new client that the caller disposes.</summary>
-    private SqlServerLease LeaseSqlServer()
-        => _session is null ? new SqlServerLease(CreateSqlServer(), owned: true) : new SqlServerLease(_session, owned: false);
-
-    private readonly struct SqlServerLease : IDisposable {
-        private readonly bool _owned;
-
-        internal SqlServerLease(DBAClientX.SqlServer client, bool owned) {
-            Client = client;
-            _owned = owned;
-        }
-
-        internal DBAClientX.SqlServer Client { get; }
-
-        public void Dispose() {
-            if (_owned) {
-                Client.Dispose();
-            }
-        }
     }
 
     private static bool HasOverride()
@@ -548,10 +473,8 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         return PowerShellHelpers.WriteProviderMessagesToVerbose(sqlServer, WriteVerbose);
     }
 
-    private async Task WriteDataReaderAsync(string connectionString, string query, IDictionary<string, object?>? parameters)
+    private async Task WriteDataReaderAsync(DBAClientX.SqlServer sqlServer, string connectionString, string query, IDictionary<string, object?>? parameters)
     {
-        using var sqlServerLease = LeaseSqlServer();
-        var sqlServer = sqlServerLease.Client;
         DbaDataReader? reader = null;
         try
         {

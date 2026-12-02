@@ -567,6 +567,12 @@ public class InvokeDbaXQueryCmdletTests
 
         public override void BeginSession(string connectionString) => SessionsStarted++;
 
+        public override Task BeginSessionAsync(string connectionString, CancellationToken cancellationToken = default)
+        {
+            SessionsStarted++;
+            return Task.CompletedTask;
+        }
+
         public override object? Query(
             string connectionString,
             string query,

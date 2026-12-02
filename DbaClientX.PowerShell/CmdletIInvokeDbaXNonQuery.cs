@@ -101,8 +101,6 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
     public SwitchParameter TrustServerCertificate { get; set; }
 
     private ActionPreference ErrorAction;
-    private DBAClientX.SqlServer? _session;
-    private bool _wantSession;
     private const string ErrorIdPrefix = "InvokeDbaXNonQuery";
 
     /// <summary>
@@ -116,36 +114,21 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
     /// Processes input and performs the cmdlet's primary work.
     /// </summary>
     protected override void ProcessRecord() {
-        var batches = ResolveBatches();
-        foreach (var server in Server) {
-            // A script is confirmed as a whole: declining one batch, such as a USE, must not let later batches run
-            // somewhere else. -WhatIf and a declined prompt therefore skip the server without connecting.
-            var script = batches.Count > 1;
-            if (script && !ShouldProcess($"{server}/{Database}", $"Execute SQL Server script ({batches.Count} batches)")) {
-                continue;
-            }
-
-            _wantSession = script && !HasOverride();
-            try {
-                foreach (var batch in batches) {
-                    if (!Execute(server, batch, confirmed: script)) {
-                        break;
-                    }
-                }
-            } finally {
-                _wantSession = false;
-                EndSession();
-            }
-        }
+        var batches = ParameterSetName == "File"
+            ? SqlServerScriptRunner.ReadScriptFiles(InputFile.Select(file => SessionState.Path.GetUnresolvedProviderPathFromPSPath(file)))
+            : DBAClientX.SqlServer.SplitBatches(Query);
+        var runner = new SqlServerScriptRunner(CreateSqlServer, BuildConnectionString) {
+            ShareSession = !HasOverride(),
+            ConfirmScript = (server, count) => ShouldProcess($"{server}/{Database}", $"Execute SQL Server script ({count} batches)"),
+            ServerFailed = ReportServerFailure
+        };
+        runner.Run(Server, batches, Execute);
     }
 
-    /// <summary>Runs one batch against one server and writes the affected row count. Returns false when it failed.</summary>
-    private bool Execute(string server, string query, bool confirmed) {
-        if (!confirmed && !ShouldProcess($"{server}/{Database}", "Execute SQL Server non-query")) {
+    /// <summary>Runs one batch and writes the affected row count. Returns false when it failed.</summary>
+    private bool Execute(SqlServerScriptBatch batch) {
+        if (!batch.ScriptConfirmed && !ShouldProcess($"{batch.Server}/{Database}", "Execute SQL Server non-query")) {
             return true;
-        }
-        if (!TryBeginSession(server)) {
-            return false;
         }
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
@@ -162,63 +145,28 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
                 return true;
             }
 
-            var connectionString = BuildConnectionString(server);
+            var connectionString = BuildConnectionString(batch.Server);
             if (!PowerShellHelpers.TryValidateConnection(this, "sqlserver", connectionString, ErrorAction))
             {
                 return false;
             }
 
-            using var sqlServerLease = LeaseSqlServer();
-            var sqlServer = sqlServerLease.Client;
-            var affected = sqlServer.ExecuteNonQuery(connectionString, query, parameters);
+            var affected = batch.Client.ExecuteNonQuery(connectionString, batch.Text, parameters);
             WriteObject(affected);
             return true;
-        } catch (Exception ex) {
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXNonQuery", Database, query);
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, ErrorIdPrefix, Database, batch.Text);
             return false;
         }
     }
 
-    private IReadOnlyList<string> ResolveBatches() {
-        if (ParameterSetName != "File") {
-            return DBAClientX.SqlServer.SplitBatches(Query);
+    /// <summary>Reports a server whose script could not start, such as a session that would not open.</summary>
+    private void ReportServerFailure(string server, Exception exception) {
+        if (exception is PipelineStoppedException) {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();
         }
 
-        var batches = new List<string>();
-        foreach (var file in InputFile) {
-            var path = SessionState.Path.GetUnresolvedProviderPathFromPSPath(file);
-            batches.AddRange(DBAClientX.SqlServer.SplitBatches(File.ReadAllText(path)));
-        }
-
-        return batches;
-    }
-
-    /// <summary>
-    /// Opens one connection per server for a script with several batches, so temporary tables, SET options and USE
-    /// carry from one batch to the next as they do in SQL Server Management Studio. The connection opens with the
-    /// first approved batch, so -WhatIf never connects. Returns false when it failed.
-    /// </summary>
-    private bool TryBeginSession(string server) {
-        if (!_wantSession || _session is not null) {
-            return true;
-        }
-
-        var session = CreateSqlServer();
-        try {
-            session.BeginSession(BuildConnectionString(server));
-            _session = session;
-            return true;
-        } catch (Exception ex) {
-            session.Dispose();
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, ErrorIdPrefix, server);
-            return false;
-        }
-    }
-
-    private void EndSession() {
-        var session = _session;
-        _session = null;
-        session?.Dispose();
+        PowerShellHelpers.ReportExecutionError(this, exception, ErrorAction, ErrorIdPrefix, server);
     }
 
     private string BuildConnectionString(string server) {
@@ -230,27 +178,6 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
             resolvedUsername,
             resolvedPassword,
             trustServerCertificate: TrustServerCertificate.IsPresent);
-    }
-
-    /// <summary>Uses the open session client, or a new client that the caller disposes.</summary>
-    private SqlServerLease LeaseSqlServer()
-        => _session is null ? new SqlServerLease(CreateSqlServer(), owned: true) : new SqlServerLease(_session, owned: false);
-
-    private readonly struct SqlServerLease : IDisposable {
-        private readonly bool _owned;
-
-        internal SqlServerLease(DBAClientX.SqlServer client, bool owned) {
-            Client = client;
-            _owned = owned;
-        }
-
-        internal DBAClientX.SqlServer Client { get; }
-
-        public void Dispose() {
-            if (_owned) {
-                Client.Dispose();
-            }
-        }
     }
 
     private static bool HasOverride() => NonQueryOverride is not null;
