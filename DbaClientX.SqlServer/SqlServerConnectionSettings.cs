@@ -38,12 +38,18 @@ public sealed class SqlServerConnectionSettings
     /// <c>Server=sql01;Database=app;Integrated Security=true</c>.
     /// </param>
     /// <remarks>
-    /// A blank value is accepted here and fails when the connection string is built, so in a list of servers only
-    /// that entry fails.
+    /// An empty value is refused. A value of only spaces is accepted here and fails when the connection string is
+    /// built, so in a list of servers only that entry fails.
     /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="server"/> is null or empty.</exception>
     public SqlServerConnectionSettings(string server)
     {
-        server ??= string.Empty;
+        if (string.IsNullOrEmpty(server))
+        {
+            // An empty name is a usage error; a blank one is reported against that server when it runs.
+            throw new ArgumentException("A server name is required.", nameof(server));
+        }
+
         if (LooksLikeConnectionString(server))
         {
             var builder = new SqlConnectionStringBuilder(server);

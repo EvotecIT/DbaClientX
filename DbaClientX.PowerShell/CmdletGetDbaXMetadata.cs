@@ -19,7 +19,7 @@ namespace DBAClientX.PowerShell;
 /// <example>
 /// <summary>Find the procedures that use a table.</summary>
 /// <prefix>PS&gt; </prefix>
-/// <code>Get-DbaXMetadata -Type Routine -Server sql01, sql02 -Database AppDb -Pattern 'dbo.Orders' |
+/// <code>Get-DbaXMetadata -Type Routine -Server sql01, sql02 -Database AppDb -Pattern 'Orders' |
 ///     Select-Object SqlInstance, Schema, Name, Kind</code>
 /// <para>Searches routine names and definitions on both servers. The same search works for every provider.</para>
 /// </example>
