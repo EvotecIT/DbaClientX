@@ -11,7 +11,7 @@ Verifies SQL Server backup files and returns their headers.
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Test-DbaXBackup [-Server] <string[]> [-Path] <string[]> [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-CommandTimeout <int>] [<CommonParameters>]
+Test-DbaXBackup [-Server] <SqlServerConnectionSettings[]> [-Path] <string[]> [-CommandTimeout <int>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-AccessToken <Object>] [-TrustServerCertificate] [-ApplicationIntent <ApplicationIntent>] [-MultiSubnetFailover] [-Port <int>] [-ConnectTimeout <int>] [-ApplicationName <string>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -30,6 +30,56 @@ Returns the database name, backup type, copy-only flag and backup set identity o
 
 ## PARAMETERS
 
+### -AccessToken
+Microsoft Entra ID access token for Azure SQL, Managed Instance or Fabric. Takes a string, a SecureString,
+or the output of Get-AzAccessToken. The token must be for the https://database.windows.net/ resource.
+
+```yaml
+Type: Object
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ApplicationIntent
+Declares the workload. ReadOnly lets an availability group listener route the connection to a readable
+secondary replica.
+
+```yaml
+Type: ApplicationIntent
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values: ReadWrite, ReadOnly
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ApplicationName
+Application name reported to SQL Server, shown in sessions and traces.
+
+```yaml
+Type: String
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -CommandTimeout
 Timeout in seconds for each command. Defaults to one hour.
 
@@ -46,6 +96,22 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -ConnectTimeout
+Seconds to wait for a connection to open.
+
+```yaml
+Type: Int32
+Parameter Sets: __AllParameterSets
+Aliases: ConnectTimeoutSeconds
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -Credential
 Optional SQL authentication credential.
 
@@ -53,6 +119,22 @@ Optional SQL authentication credential.
 Type: PSCredential
 Parameter Sets: __AllParameterSets
 Aliases: SqlCredential
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -MultiSubnetFailover
+Connects to every IP address of an availability group listener in parallel, for faster failover.
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: __AllParameterSets
+Aliases: None
 Possible values:
 
 Required: False
@@ -94,12 +176,28 @@ Accept pipeline input: True (ByPropertyName)
 Accept wildcard characters: False
 ```
 
-### -Server
-SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of
-these cmdlets or dbatools, can come from the pipeline.
+### -Port
+Optional TCP port, for servers that do not listen on the default port.
 
 ```yaml
-Type: String[]
+Type: Int32
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Server
+SQL Server instance: a name, a connection string, or a connection from New-DbaXConnection. Instance names, and
+objects with a SqlInstance property such as the output of these cmdlets or dbatools, can come from the pipeline.
+
+```yaml
+Type: SqlServerConnectionSettings[]
 Parameter Sets: __AllParameterSets
 Aliases: SqlInstance, Instance, DBServer
 Possible values:

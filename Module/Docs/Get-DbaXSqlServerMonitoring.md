@@ -11,7 +11,7 @@ Collects a SQL Server monitoring snapshot through the DbaClientX SQL Server prov
 ## SYNTAX
 ### __AllParameterSets
 ```powershell
-Get-DbaXSqlServerMonitoring -Server <string> [-Database <string>] [-Scope <SqlServerMonitoringScope>] [-Port <Int32>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-IncludeSystemDatabases] [-IncludeDisabledAgentJobs] [-MaxFullBackupAgeHours <Double>] [-MaxDifferentialBackupAgeHours <Double>] [-MaxLogBackupAgeMinutes <Double>] [-MaxCheckDbAgeDays <Double>] [-WaitStatisticThresholdPercent <decimal>] [-MaximumIndexUsageRows <int>] [-ConnectTimeoutSeconds <Int32>] [-ApplicationName <string>] [<CommonParameters>]
+Get-DbaXSqlServerMonitoring -Server <SqlServerConnectionSettings> [-Database <string>] [-Scope <SqlServerMonitoringScope>] [-IncludeSystemDatabases] [-IncludeDisabledAgentJobs] [-MaxFullBackupAgeHours <Double>] [-MaxDifferentialBackupAgeHours <Double>] [-MaxLogBackupAgeMinutes <Double>] [-MaxCheckDbAgeDays <Double>] [-WaitStatisticThresholdPercent <decimal>] [-MaximumIndexUsageRows <int>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-AccessToken <Object>] [-TrustServerCertificate] [-ApplicationIntent <ApplicationIntent>] [-MultiSubnetFailover] [-Port <int>] [-ConnectTimeout <int>] [-ApplicationName <string>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -28,8 +28,42 @@ Returns a typed monitoring snapshot for the local SQL Server instance.
 
 ## PARAMETERS
 
+### -AccessToken
+Microsoft Entra ID access token for Azure SQL, Managed Instance or Fabric. Takes a string, a SecureString,
+or the output of Get-AzAccessToken. The token must be for the https://database.windows.net/ resource.
+
+```yaml
+Type: Object
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ApplicationIntent
+Declares the workload. ReadOnly lets an availability group listener route the connection to a readable
+secondary replica.
+
+```yaml
+Type: ApplicationIntent
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values: ReadWrite, ReadOnly
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -ApplicationName
-Optional SQL Server application name.
+Application name reported to SQL Server, shown in sessions and traces.
 
 ```yaml
 Type: String
@@ -44,13 +78,13 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
-### -ConnectTimeoutSeconds
-Optional connection timeout in seconds.
+### -ConnectTimeout
+Seconds to wait for a connection to open.
 
 ```yaml
 Type: Int32
 Parameter Sets: __AllParameterSets
-Aliases: None
+Aliases: ConnectTimeoutSeconds
 Possible values:
 
 Required: False
@@ -61,7 +95,7 @@ Accept wildcard characters: False
 ```
 
 ### -Credential
-Optional SQL credential.
+Optional SQL authentication credential.
 
 ```yaml
 Type: PSCredential
@@ -77,7 +111,7 @@ Accept wildcard characters: False
 ```
 
 ### -Database
-Database used for connection-level checks.
+Database used for connection-level checks. Defaults to master.
 
 ```yaml
 Type: String
@@ -204,8 +238,24 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -MultiSubnetFailover
+Connects to every IP address of an availability group listener in parallel, for faster failover.
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: __AllParameterSets
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -Password
-Optional SQL login password.
+Optional password for SQL authentication.
 
 ```yaml
 Type: String
@@ -221,7 +271,7 @@ Accept wildcard characters: False
 ```
 
 ### -Port
-Optional TCP port.
+Optional TCP port, for servers that do not listen on the default port.
 
 ```yaml
 Type: Int32
@@ -253,10 +303,10 @@ Accept wildcard characters: False
 ```
 
 ### -Server
-SQL Server instance name or address.
+SQL Server instance: a name, a connection string, or a connection from New-DbaXConnection.
 
 ```yaml
-Type: String
+Type: SqlServerConnectionSettings
 Parameter Sets: __AllParameterSets
 Aliases: SqlInstance, Instance
 Possible values:
@@ -264,12 +314,12 @@ Possible values:
 Required: True
 Position: named
 Default value: None
-Accept pipeline input: False
+Accept pipeline input: True (ByValue, ByPropertyName)
 Accept wildcard characters: False
 ```
 
 ### -TrustServerCertificate
-Trusts the SQL Server certificate while keeping encryption enabled.
+Trusts the SQL Server TLS certificate without validating the certificate chain.
 
 ```yaml
 Type: SwitchParameter
@@ -285,7 +335,7 @@ Accept wildcard characters: False
 ```
 
 ### -Username
-Optional SQL login name.
+Optional user name for SQL authentication. Windows authentication is used when no credential is given.
 
 ```yaml
 Type: String

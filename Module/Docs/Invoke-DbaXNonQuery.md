@@ -11,12 +11,12 @@ Executes a non-query SQL command against SQL Server.
 ## SYNTAX
 ### DefaultCredentials (Default)
 ```powershell
-Invoke-DbaXNonQuery -Server <string[]> -Database <string> -Query <string> [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXNonQuery -Server <SqlServerConnectionSettings[]> -Query <string> [-Database <string>] [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-AccessToken <Object>] [-TrustServerCertificate] [-ApplicationIntent <ApplicationIntent>] [-MultiSubnetFailover] [-Port <int>] [-ConnectTimeout <int>] [-ApplicationName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### File
 ```powershell
-Invoke-DbaXNonQuery -Server <string[]> -Database <string> -InputFile <string[]> [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXNonQuery -Server <SqlServerConnectionSettings[]> -InputFile <string[]> [-Database <string>] [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-AccessToken <Object>] [-TrustServerCertificate] [-ApplicationIntent <ApplicationIntent>] [-MultiSubnetFailover] [-Port <int>] [-ConnectTimeout <int>] [-ApplicationName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -54,6 +54,72 @@ Executes the statement using the supplied credentials.
 
 ## PARAMETERS
 
+### -AccessToken
+Microsoft Entra ID access token for Azure SQL, Managed Instance or Fabric. Takes a string, a SecureString,
+or the output of Get-AzAccessToken. The token must be for the https://database.windows.net/ resource.
+
+```yaml
+Type: Object
+Parameter Sets: DefaultCredentials, File
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ApplicationIntent
+Declares the workload. ReadOnly lets an availability group listener route the connection to a readable
+secondary replica.
+
+```yaml
+Type: ApplicationIntent
+Parameter Sets: DefaultCredentials, File
+Aliases: None
+Possible values: ReadWrite, ReadOnly
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ApplicationName
+Application name reported to SQL Server, shown in sessions and traces.
+
+```yaml
+Type: String
+Parameter Sets: DefaultCredentials, File
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ConnectTimeout
+Seconds to wait for a connection to open.
+
+```yaml
+Type: Int32
+Parameter Sets: DefaultCredentials, File
+Aliases: ConnectTimeoutSeconds
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -Credential
 Optional SQL authentication credential.
 
@@ -71,7 +137,7 @@ Accept wildcard characters: False
 ```
 
 ### -Database
-Defines the target database.
+Database to run in. When omitted, the connection's database is used, or master.
 
 ```yaml
 Type: String
@@ -79,7 +145,7 @@ Parameter Sets: DefaultCredentials, File
 Aliases: None
 Possible values:
 
-Required: True
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -97,6 +163,22 @@ Aliases: File, FilePath
 Possible values:
 
 Required: True
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -MultiSubnetFailover
+Connects to every IP address of an availability group listener in parallel, for faster failover.
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: DefaultCredentials, File
+Aliases: None
+Possible values:
+
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -124,6 +206,22 @@ Optional password for SQL authentication.
 
 ```yaml
 Type: String
+Parameter Sets: DefaultCredentials, File
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Port
+Optional TCP port, for servers that do not listen on the default port.
+
+```yaml
+Type: Int32
 Parameter Sets: DefaultCredentials, File
 Aliases: None
 Possible values:
@@ -168,10 +266,10 @@ Accept wildcard characters: False
 ```
 
 ### -Server
-Specifies the SQL Server instance.
+Specifies one or more SQL Server instances: names, connection strings, or connections from New-DbaXConnection.
 
 ```yaml
-Type: String[]
+Type: SqlServerConnectionSettings[]
 Parameter Sets: DefaultCredentials, File
 Aliases: DBServer, SqlInstance, Instance
 Possible values:
@@ -200,7 +298,7 @@ Accept wildcard characters: False
 ```
 
 ### -Username
-Optional user name for SQL authentication.
+Optional user name for SQL authentication. Windows authentication is used when no credential is given.
 
 ```yaml
 Type: String

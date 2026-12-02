@@ -11,22 +11,22 @@ Invokes a SQL Server query or stored procedure.
 ## SYNTAX
 ### Query (Default)
 ```powershell
-Invoke-DbaXQuery -Server <string[]> -Database <string> -Query <string> [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-AsDataReader] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXQuery -Server <SqlServerConnectionSettings[]> -Query <string> [-Database <string>] [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-AsDataReader] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-AccessToken <Object>] [-TrustServerCertificate] [-ApplicationIntent <ApplicationIntent>] [-MultiSubnetFailover] [-Port <int>] [-ConnectTimeout <int>] [-ApplicationName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### File
 ```powershell
-Invoke-DbaXQuery -Server <string[]> -Database <string> -InputFile <string[]> [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXQuery -Server <SqlServerConnectionSettings[]> -InputFile <string[]> [-Database <string>] [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-AccessToken <Object>] [-TrustServerCertificate] [-ApplicationIntent <ApplicationIntent>] [-MultiSubnetFailover] [-Port <int>] [-ConnectTimeout <int>] [-ApplicationName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### QueryReader
 ```powershell
-Invoke-DbaXQuery -Server <string[]> -Database <string> -Query <string> -AsDataReader [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXQuery -Server <SqlServerConnectionSettings[]> -Query <string> -AsDataReader [-Database <string>] [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-AccessToken <Object>] [-TrustServerCertificate] [-ApplicationIntent <ApplicationIntent>] [-MultiSubnetFailover] [-Port <int>] [-ConnectTimeout <int>] [-ApplicationName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### StoredProcedure
 ```powershell
-Invoke-DbaXQuery -Server <string[]> -Database <string> -StoredProcedure <string> [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXQuery -Server <SqlServerConnectionSettings[]> -StoredProcedure <string> [-Database <string>] [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-AccessToken <Object>] [-TrustServerCertificate] [-ApplicationIntent <ApplicationIntent>] [-MultiSubnetFailover] [-Port <int>] [-ConnectTimeout <int>] [-ApplicationName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -73,7 +73,31 @@ try {
 
 Returns one live DbDataReader. The caller must dispose it after the consuming API finishes reading.
 
+### EXAMPLE 4
+```powershell
+PS> $count = Invoke-DbaXQuery -Server 'sql01' -Database 'app' -Query 'SELECT COUNT(*) FROM dbo.Users' -As SingleValue
+```
+
+Returns the count itself rather than a row, like dbatools' -As SingleValue. An empty result or NULL returns nothing.
+
 ## PARAMETERS
+
+### -AccessToken
+Microsoft Entra ID access token for Azure SQL, Managed Instance or Fabric. Takes a string, a SecureString,
+or the output of Get-AzAccessToken. The token must be for the https://database.windows.net/ resource.
+
+```yaml
+Type: Object
+Parameter Sets: Query, File, QueryReader, StoredProcedure
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
 
 ### -AppendServerInstance
 Adds a SqlInstance property naming the server to every row, so results from several servers can be told apart.
@@ -81,6 +105,39 @@ Adds a SqlInstance property naming the server to every row, so results from seve
 ```yaml
 Type: SwitchParameter
 Parameter Sets: Query, File, StoredProcedure
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ApplicationIntent
+Declares the workload. ReadOnly lets an availability group listener route the connection to a readable
+secondary replica.
+
+```yaml
+Type: ApplicationIntent
+Parameter Sets: Query, File, QueryReader, StoredProcedure
+Aliases: None
+Possible values: ReadWrite, ReadOnly
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ApplicationName
+Application name reported to SQL Server, shown in sessions and traces.
+
+```yaml
+Type: String
+Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
 Possible values:
 
@@ -108,6 +165,22 @@ Accept pipeline input: False
 Accept wildcard characters: False
 ```
 
+### -ConnectTimeout
+Seconds to wait for a connection to open.
+
+```yaml
+Type: Int32
+Parameter Sets: Query, File, QueryReader, StoredProcedure
+Aliases: ConnectTimeoutSeconds
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -Credential
 Optional SQL authentication credential.
 
@@ -125,7 +198,7 @@ Accept wildcard characters: False
 ```
 
 ### -Database
-Defines the database name.
+Database to run in. When omitted, the connection's database is used, or master.
 
 ```yaml
 Type: String
@@ -133,7 +206,7 @@ Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
 Possible values:
 
-Required: True
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -151,6 +224,22 @@ Aliases: File, FilePath
 Possible values:
 
 Required: True
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -MultiSubnetFailover
+Connects to every IP address of an availability group listener in parallel, for faster failover.
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: Query, File, QueryReader, StoredProcedure
+Aliases: None
+Possible values:
+
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False
@@ -178,6 +267,22 @@ Optional password for SQL authentication.
 
 ```yaml
 Type: String
+Parameter Sets: Query, File, QueryReader, StoredProcedure
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -Port
+Optional TCP port, for servers that do not listen on the default port.
+
+```yaml
+Type: Int32
 Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
 Possible values:
@@ -224,12 +329,13 @@ Accept wildcard characters: False
 
 ### -ReturnType
 Selects the type of returned objects. Defaults to PSObject so an ordinary PowerShell query emits every row.
+SingleValue returns only the first column of the first row, such as a count, for each batch.
 
 ```yaml
 Type: ReturnType
 Parameter Sets: Query, File, StoredProcedure
 Aliases: As
-Possible values: DataSet, DataTable, DataRow, PSObject
+Possible values: DataSet, DataTable, DataRow, PSObject, SingleValue
 
 Required: False
 Position: named
@@ -239,11 +345,11 @@ Accept wildcard characters: False
 ```
 
 ### -Server
-Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as
-dbatools output, can also come from the pipeline.
+Specifies one or more SQL Server instances: names, connection strings, or connections from New-DbaXConnection.
+Instance names, and objects with a SqlInstance property such as dbatools output, can also come from the pipeline.
 
 ```yaml
-Type: String[]
+Type: SqlServerConnectionSettings[]
 Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: DBServer, SqlInstance, Instance
 Possible values:
@@ -304,7 +410,7 @@ Accept wildcard characters: False
 ```
 
 ### -Username
-Optional user name for SQL authentication.
+Optional user name for SQL authentication. Windows authentication is used when no credential is given.
 
 ```yaml
 Type: String

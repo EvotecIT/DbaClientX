@@ -152,7 +152,7 @@ Selects the format of returned data. Defaults to PSObject so an ordinary PowerSh
 Type: ReturnType
 Parameter Sets: Query, StoredProcedure
 Aliases: As
-Possible values: DataSet, DataTable, DataRow, PSObject
+Possible values: DataSet, DataTable, DataRow, PSObject, SingleValue
 
 Required: False
 Position: named

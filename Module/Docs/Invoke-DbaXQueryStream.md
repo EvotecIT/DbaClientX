@@ -115,7 +115,7 @@ Controls the returned object format. Defaults to PSObject so an ordinary PowerSh
 Type: ReturnType
 Parameter Sets: __AllParameterSets
 Aliases: As
-Possible values: DataSet, DataTable, DataRow, PSObject
+Possible values: DataSet, DataTable, DataRow, PSObject, SingleValue
 
 Required: False
 Position: named
