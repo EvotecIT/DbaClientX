@@ -69,7 +69,7 @@ public partial class SqlServer
 
         var job = await QueryAsListAsync(
             connectionString,
-            "SELECT j.job_id, GETDATE() FROM msdb.dbo.sysjobs AS j WHERE j.name = @jobName;",
+            "SELECT j.job_id, GETDATE() FROM msdb.dbo.sysjobs_view AS j WHERE j.name = @jobName;",
             static record => (JobId: record.GetGuid(0), Now: record.GetDateTime(1)),
             new Dictionary<string, object?> { ["@jobName"] = jobName },
             cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -101,60 +101,35 @@ public partial class SqlServer
             return run;
         }
 
-        // History is written as the run stops; allow a few checks for it before reporting the outcome as unknown.
-        var historyChecks = 0;
+        // sp_help_jobactivity is open to the SQL Agent roles that may start jobs; it returns the current Agent
+        // session's row for the job, with the outcome and message from history once the run has stopped.
+        var tracker = new SqlServerAgentJobRunTracker(run);
+        var activityParameters = new Dictionary<string, object?> { ["@jobId"] = run.JobId };
         while (true)
         {
             await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
             var activity = await QueryAsListAsync(
                 connectionString,
-                SqlServerAgentJobActivityQuery,
-                static record => (
-                    StartedAt: record.IsDBNull(0) ? (DateTime?)null : record.GetDateTime(0),
-                    FinishedAt: record.IsDBNull(1) ? (DateTime?)null : record.GetDateTime(1),
-                    Status: record.IsDBNull(2) ? (int?)null : record.GetInt32(2),
-                    Message: record.IsDBNull(3) ? null : record.GetString(3)),
-                new Dictionary<string, object?> { ["@jobId"] = run.JobId, ["@requestedAt"] = run.RequestedAt },
+                "EXEC msdb.dbo.sp_help_jobactivity @job_id = @jobId;",
+                static record => new SqlServerAgentJobActivity(
+                    Convert.ToInt32(record[record.GetOrdinal("session_id")]),
+                    ReadDateTime(record, "run_requested_date"),
+                    ReadDateTime(record, "start_execution_date"),
+                    ReadDateTime(record, "stop_execution_date"),
+                    record.IsDBNull(record.GetOrdinal("run_status")) ? null : Convert.ToInt32(record[record.GetOrdinal("run_status")]),
+                    record.IsDBNull(record.GetOrdinal("message")) ? null : record.GetString(record.GetOrdinal("message"))),
+                activityParameters,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (activity.Count == 0 || activity[0].FinishedAt is null)
+            if (tracker.Observe(activity.Count == 0 ? null : activity[0]))
             {
-                continue;
+                return run;
             }
-
-            if (activity[0].Status is null && ++historyChecks < 5)
-            {
-                continue;
-            }
-
-            run.StartedAt = activity[0].StartedAt;
-            run.FinishedAt = activity[0].FinishedAt;
-            run.Message = activity[0].Message;
-            run.Outcome = activity[0].Status switch
-            {
-                0 => SqlServerAgentJobOutcome.Failed,
-                1 => SqlServerAgentJobOutcome.Succeeded,
-                2 => SqlServerAgentJobOutcome.Retry,
-                3 => SqlServerAgentJobOutcome.Canceled,
-                _ => SqlServerAgentJobOutcome.Unknown
-            };
-            return run;
         }
     }
 
-    /// <summary>
-    /// The current Agent session's activity row for a job, once a run requested at or after @requestedAt has started,
-    /// with the job outcome from history when the run has finished.
-    /// </summary>
-    private const string SqlServerAgentJobActivityQuery = @"
-SELECT TOP (1)
-    a.start_execution_date,
-    a.stop_execution_date,
-    h.run_status,
-    h.message
-FROM msdb.dbo.sysjobactivity AS a
-LEFT JOIN msdb.dbo.sysjobhistory AS h ON h.instance_id = a.job_history_id
-WHERE a.job_id = @jobId
-  AND a.session_id = (SELECT MAX(s.session_id) FROM msdb.dbo.syssessions AS s)
-  AND a.start_execution_date >= @requestedAt
-ORDER BY a.start_execution_date DESC;";
+    private static DateTime? ReadDateTime(IDataRecord record, string column)
+    {
+        var ordinal = record.GetOrdinal(column);
+        return record.IsDBNull(ordinal) ? null : record.GetDateTime(ordinal);
+    }
 }
