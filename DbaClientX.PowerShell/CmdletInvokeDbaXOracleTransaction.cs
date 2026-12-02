@@ -37,6 +37,7 @@ public sealed class CmdletInvokeDbaXOracleTransaction : PSCmdlet
 
     /// <summary>Oracle credential.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

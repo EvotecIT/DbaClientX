@@ -17,7 +17,7 @@ Invoke-DbaXSQLite -Database <string> -Query <string> [-QueryTimeout <int>] [-Str
 ## DESCRIPTION
 Executes SQL statements on a specified SQLite database and returns data in the format you choose.
 
-Supports streaming results for large data sets when the platform allows asynchronous enumeration.
+Use -Stream for large results: rows are written as they are read, on Windows PowerShell 5.1 and PowerShell 7.
 
 ## EXAMPLES
 
@@ -174,9 +174,3 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 - [SQLite in .NET](https://learn.microsoft.com/dotnet/standard/data/sqlite/)
 - [Project documentation](https://github.com/EvotecIT/DbaClientX)
-
-## NOTES
-
-### Note
-
-When -Stream is used on platforms without streaming support, a NotSupportedException is thrown.

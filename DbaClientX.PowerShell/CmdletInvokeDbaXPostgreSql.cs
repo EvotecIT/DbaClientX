@@ -97,6 +97,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
     /// <summary>The credential for authentication.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 
@@ -139,7 +140,10 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
             }
 #else
             if (Stream.IsPresent) {
-                throw new NotSupportedException("Streaming is not supported on this platform.");
+                await DbaXReaderStream.WriteAsync(
+                    () => postgreSql.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                    ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
+                return;
             }
 #endif
             object? result;
@@ -163,7 +167,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXPostgreSql", Database, string.IsNullOrEmpty(StoredProcedure) ? Query : StoredProcedure);
         }
     }

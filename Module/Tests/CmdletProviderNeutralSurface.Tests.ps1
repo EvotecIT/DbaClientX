@@ -282,7 +282,7 @@ Describe 'Provider-neutral DbaClientX cmdlet surface' {
         $result.PingError | Should -BeNullOrEmpty
     }
 
-    It 'validates SQLite connection input for full-connection streaming' -Skip:($PSVersionTable.PSEdition -ne 'Core') {
+    It 'validates SQLite connection input for full-connection streaming' {
         {
             Invoke-DbaXQueryStream `
                 -Provider SQLite `
@@ -303,7 +303,7 @@ Describe 'Provider-neutral DbaClientX cmdlet surface' {
         } | Should -Throw -ExpectedMessage '*unsafe relative path*'
     }
 
-    It 'returns empty SQLite DataTable schema from query stream aggregate output' -Skip:($PSVersionTable.PSEdition -ne 'Core') {
+    It 'returns empty SQLite DataTable schema from query stream aggregate output' {
         $path = [IO.Path]::GetTempFileName()
         try {
             $sqlite = [DBAClientX.SQLite]::new()

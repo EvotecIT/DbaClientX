@@ -57,6 +57,37 @@ public partial class SqlServer
             cancellationToken);
     }
 
+    /// <summary>
+    /// Verifies the first backup set on a SQL Server-visible disk file and returns the header of the set that was
+    /// verified.
+    /// </summary>
+    /// <param name="connectionString">Connection to the SQL Server instance that can read the file.</param>
+    /// <param name="serverBackupPath">Backup path as seen by the SQL Server service account.</param>
+    /// <param name="commandTimeoutSeconds">Timeout for each command.</param>
+    /// <param name="cancellationToken">Cancellation requested by the caller.</param>
+    /// <remarks>
+    /// The header is read before and after verification. If the file holds a different backup set afterwards, the
+    /// method fails instead of returning a set that was not verified.
+    /// </remarks>
+    /// <exception cref="System.IO.InvalidDataException">The file changed to another backup set during verification.</exception>
+    public virtual async Task<SqlServerDiskBackupHeader> VerifyDiskBackupSetAsync(
+        string connectionString,
+        string serverBackupPath,
+        int commandTimeoutSeconds = 3600,
+        CancellationToken cancellationToken = default)
+    {
+        var before = await ReadDiskBackupHeaderAsync(connectionString, serverBackupPath, commandTimeoutSeconds, cancellationToken).ConfigureAwait(false);
+        await VerifyDiskBackupAsync(connectionString, serverBackupPath, commandTimeoutSeconds, cancellationToken).ConfigureAwait(false);
+        var after = await ReadDiskBackupHeaderAsync(connectionString, serverBackupPath, commandTimeoutSeconds, cancellationToken).ConfigureAwait(false);
+        if (!MatchesExpectedBackupSet(after, before.Identity))
+        {
+            throw new System.IO.InvalidDataException(
+                "The backup file changed while it was being verified; it now holds a different backup set.");
+        }
+
+        return before;
+    }
+
     private async Task ExecuteBackupCommandAsync(
         string connectionString,
         string commandText,

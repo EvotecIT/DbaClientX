@@ -11,17 +11,22 @@ Invokes a SQL Server query or stored procedure.
 ## SYNTAX
 ### Query (Default)
 ```powershell
-Invoke-DbaXQuery -Server <string> -Database <string> -Query <string> [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AsDataReader] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXQuery -Server <string[]> -Database <string> -Query <string> [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-AsDataReader] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+### File
+```powershell
+Invoke-DbaXQuery -Server <string[]> -Database <string> -InputFile <string[]> [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### QueryReader
 ```powershell
-Invoke-DbaXQuery -Server <string> -Database <string> -Query <string> -AsDataReader [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXQuery -Server <string[]> -Database <string> -Query <string> -AsDataReader [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### StoredProcedure
 ```powershell
-Invoke-DbaXQuery -Server <string> -Database <string> -StoredProcedure <string> [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXQuery -Server <string[]> -Database <string> -StoredProcedure <string> [-QueryTimeout <int>] [-Stream] [-ReturnType <ReturnType>] [-AppendServerInstance] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -70,6 +75,22 @@ Returns one live DbDataReader. The caller must dispose it after the consuming AP
 
 ## PARAMETERS
 
+### -AppendServerInstance
+Adds a SqlInstance property naming the server to every row, so results from several servers can be told apart.
+
+```yaml
+Type: SwitchParameter
+Parameter Sets: Query, File, StoredProcedure
+Aliases: None
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
 ### -AsDataReader
 When enabled, returns one live reader that owns its command and connection until the caller disposes it.
 A disabled switch remains compatible with ordinary buffered query options.
@@ -92,8 +113,8 @@ Optional SQL authentication credential.
 
 ```yaml
 Type: PSCredential
-Parameter Sets: Query, QueryReader, StoredProcedure
-Aliases: None
+Parameter Sets: Query, File, QueryReader, StoredProcedure
+Aliases: SqlCredential
 Possible values:
 
 Required: False
@@ -108,8 +129,25 @@ Defines the database name.
 
 ```yaml
 Type: String
-Parameter Sets: Query, QueryReader, StoredProcedure
+Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
+Possible values:
+
+Required: True
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -InputFile
+Script files to run, such as .sql files saved from SQL Server Management Studio. Lines with only GO separate
+batches, as they do for -Query.
+
+```yaml
+Type: String[]
+Parameter Sets: File
+Aliases: File, FilePath
 Possible values:
 
 Required: True
@@ -124,7 +162,7 @@ Provides additional parameters for the query or procedure.
 
 ```yaml
 Type: Hashtable
-Parameter Sets: Query, QueryReader, StoredProcedure
+Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
 Possible values:
 
@@ -140,7 +178,7 @@ Optional password for SQL authentication.
 
 ```yaml
 Type: String
-Parameter Sets: Query, QueryReader, StoredProcedure
+Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
 Possible values:
 
@@ -152,7 +190,8 @@ Accept wildcard characters: False
 ```
 
 ### -Query
-The SQL statement to execute.
+The SQL to execute. Lines with only GO (optionally followed by a repeat count) separate batches, as in SQL Server
+Management Studio. Batches run in order, and a failing batch stops the rest on that server.
 
 ```yaml
 Type: String
@@ -172,7 +211,7 @@ Sets the command timeout in seconds. Specify 0 for no timeout.
 
 ```yaml
 Type: Int32
-Parameter Sets: Query, QueryReader, StoredProcedure
+Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
 Possible values:
 
@@ -188,7 +227,7 @@ Selects the type of returned objects. Defaults to PSObject so an ordinary PowerS
 
 ```yaml
 Type: ReturnType
-Parameter Sets: Query, StoredProcedure
+Parameter Sets: Query, File, StoredProcedure
 Aliases: As
 Possible values: DataSet, DataTable, DataRow, PSObject
 
@@ -200,18 +239,19 @@ Accept wildcard characters: False
 ```
 
 ### -Server
-Specifies the SQL Server instance.
+Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as
+dbatools output, can also come from the pipeline.
 
 ```yaml
-Type: String
-Parameter Sets: Query, QueryReader, StoredProcedure
+Type: String[]
+Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: DBServer, SqlInstance, Instance
 Possible values:
 
 Required: True
 Position: named
 Default value: None
-Accept pipeline input: False
+Accept pipeline input: True (ByValue, ByPropertyName)
 Accept wildcard characters: False
 ```
 
@@ -232,11 +272,11 @@ Accept wildcard characters: False
 ```
 
 ### -Stream
-Streams results instead of buffering them.
+Streams results instead of buffering them. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.
 
 ```yaml
 Type: SwitchParameter
-Parameter Sets: Query, StoredProcedure
+Parameter Sets: Query, File, StoredProcedure
 Aliases: None
 Possible values:
 
@@ -252,7 +292,7 @@ Trusts the SQL Server TLS certificate without validating the certificate chain.
 
 ```yaml
 Type: SwitchParameter
-Parameter Sets: Query, QueryReader, StoredProcedure
+Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
 Possible values:
 
@@ -268,7 +308,7 @@ Optional user name for SQL authentication.
 
 ```yaml
 Type: String
-Parameter Sets: Query, QueryReader, StoredProcedure
+Parameter Sets: Query, File, QueryReader, StoredProcedure
 Aliases: None
 Possible values:
 

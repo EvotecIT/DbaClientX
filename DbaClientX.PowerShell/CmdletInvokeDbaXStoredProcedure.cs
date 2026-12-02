@@ -33,7 +33,7 @@ public sealed class CmdletInvokeDbaXStoredProcedure : AsyncPSCmdlet
     [Parameter(Mandatory = false)]
     public SwitchParameter UseTransaction { get; set; }
 
-    /// <summary>Streams result rows instead of buffering the result.</summary>
+    /// <summary>Streams result rows instead of buffering the result. On Windows PowerShell 5.1 the result is still read in full and a warning says so.</summary>
     [Parameter(Mandatory = false)]
     public SwitchParameter Stream { get; set; }
 
@@ -96,7 +96,7 @@ public sealed class CmdletInvokeDbaXStoredProcedure : AsyncPSCmdlet
 #else
         if (Stream.IsPresent)
         {
-            throw new NotSupportedException("Streaming is not supported on this platform.");
+            WriteWarning("Windows PowerShell 5.1 reads stored procedure results in full; PowerShell 7 streams them.");
         }
 #endif
 

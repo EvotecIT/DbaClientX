@@ -56,6 +56,7 @@ public sealed class CmdletInvokeDbaXOracleNonQuery : PSCmdlet {
 
     /// <summary>Credential for authentication.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

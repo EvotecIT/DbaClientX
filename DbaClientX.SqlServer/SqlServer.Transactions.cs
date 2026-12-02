@@ -635,6 +635,7 @@ public partial class SqlServer
         if (disposing)
         {
             DisposeTransaction();
+            EndSession();
         }
         base.Dispose(disposing);
     }
@@ -643,5 +644,6 @@ public partial class SqlServer
     protected override async ValueTask DisposeAsyncCore()
     {
         await DisposeTransactionAsync().ConfigureAwait(false);
+        await EndSessionAsync().ConfigureAwait(false);
     }
 }

@@ -86,6 +86,7 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
 
     /// <summary>Credential for authentication.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 
@@ -127,7 +128,11 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
             }
 #else
             if (Stream.IsPresent) {
-                throw new NotSupportedException("Streaming is not supported on this platform.");
+                using var readerOracle = CreateOracle();
+                await DbaXReaderStream.WriteAsync(
+                    () => readerOracle.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                    ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
+                return;
             }
 #endif
             object? result;
@@ -148,7 +153,7 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracle", Database, Query);
         }
     }

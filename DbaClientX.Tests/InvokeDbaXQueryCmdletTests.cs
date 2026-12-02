@@ -490,6 +490,153 @@ public class InvokeDbaXQueryCmdletTests
         return table;
     }
 
+    [Fact]
+    public void WhatIf_ScriptWithSeveralBatchesDoesNotConnect()
+    {
+        var sqlServer = new SessionCountingSqlServer();
+        CmdletIInvokeDbaXQuery.SqlServerFactory = () => sqlServer;
+
+        try
+        {
+            var state = InitialSessionState.CreateDefault();
+            state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQuery", typeof(CmdletIInvokeDbaXQuery), helpFileName: null));
+            using var powerShell = PowerShell.Create(state);
+            powerShell.AddCommand("Invoke-DbaXQuery").AddParameter("Server", "localhost").AddParameter("Database", "tempdb")
+                .AddParameter("Query", "SELECT 1\nGO\nSELECT 2").AddParameter("WhatIf");
+
+            Assert.Empty(powerShell.Invoke());
+            Assert.Empty(powerShell.Streams.Error);
+            Assert.Equal(0, sqlServer.SessionsStarted);
+        }
+        finally
+        {
+            CmdletIInvokeDbaXQuery.SqlServerFactory = () => new SqlServer();
+        }
+    }
+
+    [Fact]
+    public void AppendServerInstance_IsRejectedWithAsDataReader()
+    {
+        var state = InitialSessionState.CreateDefault();
+        state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQuery", typeof(CmdletIInvokeDbaXQuery), helpFileName: null));
+        using var powerShell = PowerShell.Create(state);
+        powerShell.AddCommand("Invoke-DbaXQuery").AddParameter("Server", "localhost").AddParameter("Database", "tempdb")
+            .AddParameter("Query", "SELECT 1").AddParameter("AsDataReader").AddParameter("AppendServerInstance");
+
+        var error = Assert.ThrowsAny<RuntimeException>(() => powerShell.Invoke());
+        Assert.Contains("AsDataReader", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 2)]
+    public void Confirm_ScriptIsApprovedOrDeclinedAsAWhole(bool approve, int expectedBatches)
+    {
+        var sqlServer = new SessionCountingSqlServer();
+        CmdletIInvokeDbaXQuery.SqlServerFactory = () => sqlServer;
+
+        try
+        {
+            var state = InitialSessionState.CreateDefault();
+            state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQuery", typeof(CmdletIInvokeDbaXQuery), helpFileName: null));
+            var host = new AnsweringHost(approve);
+            using var runspace = RunspaceFactory.CreateRunspace(host, state);
+            runspace.Open();
+            using var powerShell = PowerShell.Create();
+            powerShell.Runspace = runspace;
+            powerShell.AddCommand("Invoke-DbaXQuery").AddParameter("Server", "localhost").AddParameter("Database", "tempdb")
+                .AddParameter("Query", "USE Reporting\nGO\nSELECT 1").AddParameter("ReturnType", ReturnType.DataTable)
+                .AddParameter("Confirm", true);
+
+            powerShell.Invoke();
+
+            Assert.Equal(1, host.Prompts);
+            Assert.Equal(expectedBatches, sqlServer.Batches.Count);
+            Assert.Equal(approve ? 1 : 0, sqlServer.SessionsStarted);
+        }
+        finally
+        {
+            CmdletIInvokeDbaXQuery.SqlServerFactory = () => new SqlServer();
+        }
+    }
+
+    private sealed class SessionCountingSqlServer : SqlServer
+    {
+        internal int SessionsStarted { get; private set; }
+        internal List<string> Batches { get; } = new();
+
+        public override void BeginSession(string connectionString) => SessionsStarted++;
+
+        public override Task BeginSessionAsync(string connectionString, CancellationToken cancellationToken = default)
+        {
+            SessionsStarted++;
+            return Task.CompletedTask;
+        }
+
+        public override object? Query(
+            string connectionString,
+            string query,
+            IDictionary<string, object?>? parameters = null,
+            bool useTransaction = false,
+            IDictionary<string, SqlDbType>? parameterTypes = null,
+            IDictionary<string, ParameterDirection>? parameterDirections = null)
+        {
+            Batches.Add(query);
+            return null;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            // The cmdlet disposes the session client after each server; the test reads it afterwards.
+        }
+    }
+
+    /// <summary>Answers every confirmation prompt with Yes or No and counts the prompts.</summary>
+    private sealed class AnsweringHost(bool approve) : System.Management.Automation.Host.PSHost
+    {
+        private readonly AnsweringUI _ui = new(approve);
+        internal int Prompts => _ui.Prompts;
+        public override Guid InstanceId { get; } = Guid.NewGuid();
+        public override string Name => "ConfirmTest";
+        public override Version Version => new(1, 0);
+        public override System.Globalization.CultureInfo CurrentCulture => System.Globalization.CultureInfo.InvariantCulture;
+        public override System.Globalization.CultureInfo CurrentUICulture => System.Globalization.CultureInfo.InvariantCulture;
+        public override System.Management.Automation.Host.PSHostUserInterface UI => _ui;
+        public override void EnterNestedPrompt() { }
+        public override void ExitNestedPrompt() { }
+        public override void NotifyBeginApplication() { }
+        public override void NotifyEndApplication() { }
+        public override void SetShouldExit(int exitCode) { }
+    }
+
+    private sealed class AnsweringUI(bool approve) : System.Management.Automation.Host.PSHostUserInterface
+    {
+        internal int Prompts { get; private set; }
+        public override System.Management.Automation.Host.PSHostRawUserInterface RawUI => null!;
+        public override int PromptForChoice(string caption, string message,
+            Collection<System.Management.Automation.Host.ChoiceDescription> choices, int defaultChoice)
+        {
+            Prompts++;
+            string answer = approve ? "Yes" : "No";
+            return choices.Select((choice, index) => (choice, index)).First(c => c.choice.Label.Replace("&", "") == answer).index;
+        }
+        public override string ReadLine() => "";
+        public override System.Security.SecureString ReadLineAsSecureString() => new();
+        public override void Write(string value) { }
+        public override void Write(ConsoleColor foregroundColor, ConsoleColor backgroundColor, string value) { }
+        public override void WriteLine(string value) { }
+        public override void WriteErrorLine(string value) { }
+        public override void WriteDebugLine(string value) { }
+        public override void WriteProgress(long sourceId, ProgressRecord record) { }
+        public override void WriteVerboseLine(string value) { }
+        public override void WriteWarningLine(string value) { }
+        public override PSCredential PromptForCredential(string caption, string message, string userName, string targetName) => throw new NotSupportedException();
+        public override PSCredential PromptForCredential(string caption, string message, string userName, string targetName,
+            PSCredentialTypes allowedCredentialTypes, PSCredentialUIOptions options) => throw new NotSupportedException();
+        public override Dictionary<string, PSObject> Prompt(string caption, string message,
+            Collection<System.Management.Automation.Host.FieldDescription> descriptions) => throw new NotSupportedException();
+    }
+
     private static Collection<PSObject> InvokeQuery(ReturnType returnType, int? queryTimeout = null)
     {
         var state = InitialSessionState.CreateDefault();

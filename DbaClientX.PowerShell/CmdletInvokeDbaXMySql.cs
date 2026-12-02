@@ -90,6 +90,7 @@ public sealed class CmdletInvokeDbaXMySql : AsyncPSCmdlet {
 
     /// <summary>Credential for authentication.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 
@@ -129,7 +130,10 @@ public sealed class CmdletInvokeDbaXMySql : AsyncPSCmdlet {
             }
 #else
             if (Stream.IsPresent) {
-                throw new NotSupportedException("Streaming is not supported on this platform.");
+                await DbaXReaderStream.WriteAsync(
+                    () => mySql.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                    ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
+                return;
             }
 #endif
             object? result;
@@ -152,7 +156,7 @@ public sealed class CmdletInvokeDbaXMySql : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXMySql", Database, Query);
         }
     }

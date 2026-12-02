@@ -248,13 +248,18 @@ public partial class SqlServer : DatabaseClientBase
                 }
 
                 var normalizedConnectionString = NormalizeConnectionString(connectionString);
-                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, StringComparison.OrdinalIgnoreCase))
+                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, StringComparison.Ordinal))
                 {
                     throw new DbaTransactionException("The requested connection details do not match the active transaction.");
                 }
 
                 return (_transactionConnection, _transaction, false);
             }
+        }
+
+        if (TryGetSessionConnection(connectionString, out var sessionConnection))
+        {
+            return (sessionConnection, null, false);
         }
 
         SqlConnection connection = ExecuteConnectionOpenWithRetry(() =>
@@ -289,13 +294,18 @@ public partial class SqlServer : DatabaseClientBase
                 }
 
                 var normalizedConnectionString = NormalizeConnectionString(connectionString);
-                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, StringComparison.OrdinalIgnoreCase))
+                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, StringComparison.Ordinal))
                 {
                     throw new DbaTransactionException("The requested connection details do not match the active transaction.");
                 }
 
                 return (_transactionConnection, _transaction, false);
             }
+        }
+
+        if (TryGetSessionConnection(connectionString, out var sessionConnection))
+        {
+            return (sessionConnection, null, false);
         }
 
         SqlConnection connection = await ExecuteConnectionOpenWithRetryAsync(async () =>

@@ -36,6 +36,7 @@ public sealed class CmdletInvokeDbaXTransaction : PSCmdlet
 
     /// <summary>Optional SQL authentication credential.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

@@ -41,6 +41,7 @@ public sealed class CmdletGetDbaXSqlServerMonitoring : AsyncPSCmdlet
 
     /// <summary>Optional SQL credential.</summary>
     [Parameter(Mandatory = false)]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

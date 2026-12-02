@@ -38,6 +38,7 @@ public sealed class CmdletNewDbaXConnectionString : PSCmdlet
 
     /// <summary>Optional credential used instead of Username and Password.</summary>
     [Parameter(Mandatory = false)]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

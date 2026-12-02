@@ -11,7 +11,12 @@ Executes a non-query SQL command against SQL Server.
 ## SYNTAX
 ### DefaultCredentials (Default)
 ```powershell
-Invoke-DbaXNonQuery -Server <string> -Database <string> -Query <string> [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+Invoke-DbaXNonQuery -Server <string[]> -Database <string> -Query <string> [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+### File
+```powershell
+Invoke-DbaXNonQuery -Server <string[]> -Database <string> -InputFile <string[]> [-QueryTimeout <int>] [-Parameters <hashtable>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -54,8 +59,8 @@ Optional SQL authentication credential.
 
 ```yaml
 Type: PSCredential
-Parameter Sets: DefaultCredentials
-Aliases: None
+Parameter Sets: DefaultCredentials, File
+Aliases: SqlCredential
 Possible values:
 
 Required: False
@@ -70,8 +75,25 @@ Defines the target database.
 
 ```yaml
 Type: String
-Parameter Sets: DefaultCredentials
+Parameter Sets: DefaultCredentials, File
 Aliases: None
+Possible values:
+
+Required: True
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -InputFile
+Script files to run, such as deployment scripts saved from SQL Server Management Studio. Lines with only GO
+separate batches, as they do for -Query.
+
+```yaml
+Type: String[]
+Parameter Sets: File
+Aliases: File, FilePath
 Possible values:
 
 Required: True
@@ -86,7 +108,7 @@ Provides parameters for the SQL command.
 
 ```yaml
 Type: Hashtable
-Parameter Sets: DefaultCredentials
+Parameter Sets: DefaultCredentials, File
 Aliases: None
 Possible values:
 
@@ -102,7 +124,7 @@ Optional password for SQL authentication.
 
 ```yaml
 Type: String
-Parameter Sets: DefaultCredentials
+Parameter Sets: DefaultCredentials, File
 Aliases: None
 Possible values:
 
@@ -134,7 +156,7 @@ Sets the command timeout in seconds. Specify 0 for no timeout.
 
 ```yaml
 Type: Int32
-Parameter Sets: DefaultCredentials
+Parameter Sets: DefaultCredentials, File
 Aliases: None
 Possible values:
 
@@ -149,15 +171,15 @@ Accept wildcard characters: False
 Specifies the SQL Server instance.
 
 ```yaml
-Type: String
-Parameter Sets: DefaultCredentials
+Type: String[]
+Parameter Sets: DefaultCredentials, File
 Aliases: DBServer, SqlInstance, Instance
 Possible values:
 
 Required: True
 Position: named
 Default value: None
-Accept pipeline input: False
+Accept pipeline input: True (ByValue, ByPropertyName)
 Accept wildcard characters: False
 ```
 
@@ -166,7 +188,7 @@ Trusts the SQL Server TLS certificate without validating the certificate chain.
 
 ```yaml
 Type: SwitchParameter
-Parameter Sets: DefaultCredentials
+Parameter Sets: DefaultCredentials, File
 Aliases: None
 Possible values:
 
@@ -182,7 +204,7 @@ Optional user name for SQL authentication.
 
 ```yaml
 Type: String
-Parameter Sets: DefaultCredentials
+Parameter Sets: DefaultCredentials, File
 Aliases: None
 Possible values:
 
