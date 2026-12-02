@@ -257,6 +257,11 @@ public partial class SqlServer : DatabaseClientBase
             }
         }
 
+        if (TryGetSessionConnection(connectionString, out var sessionConnection))
+        {
+            return (sessionConnection, null, false);
+        }
+
         SqlConnection connection = ExecuteConnectionOpenWithRetry(() =>
         {
             var candidate = CreateConnection(connectionString);
@@ -296,6 +301,11 @@ public partial class SqlServer : DatabaseClientBase
 
                 return (_transactionConnection, _transaction, false);
             }
+        }
+
+        if (TryGetSessionConnection(connectionString, out var sessionConnection))
+        {
+            return (sessionConnection, null, false);
         }
 
         SqlConnection connection = await ExecuteConnectionOpenWithRetryAsync(async () =>

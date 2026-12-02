@@ -144,4 +144,24 @@ Describe 'Invoke-DbaXNonQuery cmdlet' {
     It 'fails when Query is empty' {
         { Invoke-DbaXNonQuery -Server s -Database db -Query '' } | Should -Throw
     }
+
+    It 'runs every GO batch against every server' {
+        $binding = [System.Reflection.BindingFlags]::NonPublic -bor [System.Reflection.BindingFlags]::Static
+        $prop = [DBAClientX.PowerShell.CmdletIInvokeDbaXNonQuery].GetProperty('NonQueryOverride', $binding)
+        $orig = $prop.GetValue($null)
+        $script:nonQueryCalls = 0
+        $prop.SetValue($null, [scriptblock]{
+            param($cmdlet, $parameters)
+            $script:nonQueryCalls++
+            return 1
+        })
+        try {
+            $affected = @(Invoke-DbaXNonQuery -Server sql01, sql02 -Database db -Query "CREATE TABLE t (id int)`nGO`nINSERT t VALUES (1)`nGO 2")
+
+            $script:nonQueryCalls | Should -Be 6
+            $affected.Count | Should -Be 6
+        } finally {
+            $prop.SetValue($null, $orig)
+        }
+    }
 }

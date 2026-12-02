@@ -57,22 +57,30 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     internal static ScriptBlock? StoredProcedureOverride { get; set; }
     internal static ScriptBlock? StoredProcedureStreamOverride { get; set; }
 
-    /// <summary>Specifies the SQL Server instance.</summary>
-    [Parameter(Mandatory = true, ParameterSetName = "Query")]
-    [Parameter(Mandatory = true, ParameterSetName = "QueryReader")]
-    [Parameter(Mandatory = true, ParameterSetName = "StoredProcedure")]
+    /// <summary>
+    /// Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as
+    /// dbatools output, can also come from the pipeline.
+    /// </summary>
+    [Parameter(Mandatory = true, ParameterSetName = "Query", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
+    [Parameter(Mandatory = true, ParameterSetName = "File", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
+    [Parameter(Mandatory = true, ParameterSetName = "QueryReader", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
+    [Parameter(Mandatory = true, ParameterSetName = "StoredProcedure", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
     [Alias("DBServer", "SqlInstance", "Instance")]
     [ValidateNotNullOrEmpty]
-    public string Server { get; set; } = string.Empty;
+    public string[] Server { get; set; } = Array.Empty<string>();
 
     /// <summary>Defines the database name.</summary>
     [Parameter(Mandatory = true, ParameterSetName = "Query")]
+    [Parameter(Mandatory = true, ParameterSetName = "File")]
     [Parameter(Mandatory = true, ParameterSetName = "QueryReader")]
     [Parameter(Mandatory = true, ParameterSetName = "StoredProcedure")]
     [ValidateNotNullOrEmpty]
     public string Database { get; set; } = string.Empty;
 
-    /// <summary>The SQL statement to execute.</summary>
+    /// <summary>
+    /// The SQL to execute. Lines with only GO (optionally followed by a repeat count) separate batches, as in SQL Server
+    /// Management Studio. Batches run in order, and a failing batch stops the rest on that server.
+    /// </summary>
     [Parameter(Mandatory = true, ParameterSetName = "Query")]
     [Parameter(Mandatory = true, ParameterSetName = "QueryReader")]
     [ValidateNotNullOrEmpty]
@@ -85,6 +93,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
     /// <summary>Sets the command timeout in seconds. Specify 0 for no timeout.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     [ValidateRange(0, int.MaxValue)]
@@ -92,14 +101,33 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
     /// <summary>Streams results instead of buffering them.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     public SwitchParameter Stream { get; set; }
 
     /// <summary>Selects the type of returned objects. Defaults to PSObject so an ordinary PowerShell query emits every row.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     [Alias("As")]
     public ReturnType ReturnType { get; set; } = ReturnType.PSObject;
+
+    /// <summary>
+    /// Script files to run, such as .sql files saved from SQL Server Management Studio. Lines with only GO separate
+    /// batches, as they do for -Query.
+    /// </summary>
+    [Parameter(Mandatory = true, ParameterSetName = "File")]
+    [Alias("File", "FilePath")]
+    [ValidateNotNullOrEmpty]
+    public string[] InputFile { get; set; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Adds a SqlInstance property naming the server to every row, so results from several servers can be told apart.
+    /// </summary>
+    [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
+    [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
+    public SwitchParameter AppendServerInstance { get; set; }
 
     /// <summary>
     /// When enabled, returns one live reader that owns its command and connection until the caller disposes it.
@@ -111,24 +139,28 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
     /// <summary>Provides additional parameters for the query or procedure.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     public Hashtable? Parameters { get; set; }
 
     /// <summary>Optional user name for SQL authentication.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     public string Username { get; set; } = string.Empty;
 
     /// <summary>Optional password for SQL authentication.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     public string Password { get; set; } = string.Empty;
 
     /// <summary>Optional SQL authentication credential.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     [Credential]
@@ -136,11 +168,15 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
     /// <summary>Trusts the SQL Server TLS certificate without validating the certificate chain.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     public SwitchParameter TrustServerCertificate { get; set; }
 
     private ActionPreference ErrorAction;
+    private string _currentServer = string.Empty;
+    private DBAClientX.SqlServer? _session;
+    private const string ErrorIdPrefix = "InvokeDbaXQuery";
 
     /// <summary>
     /// Initializes cmdlet state before pipeline execution begins.
@@ -166,9 +202,50 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 "AsDataReader cannot be combined with Stream or ReturnType when enabled.",
                 nameof(AsDataReader));
         }
-        var action = !string.IsNullOrEmpty(StoredProcedure) ? "Execute SQL Server stored procedure" : "Execute SQL Server query";
-        if (!ShouldProcess($"{Server}/{Database}", action)) {
+        if (AppendServerInstance.IsPresent && (ReturnType == ReturnType.DataTable || ReturnType == ReturnType.DataSet)) {
+            throw new ArgumentException(
+                "AppendServerInstance labels rows, so it needs -ReturnType PSObject or DataRow.",
+                nameof(AppendServerInstance));
+        }
+
+        if (!string.IsNullOrEmpty(StoredProcedure)) {
+            foreach (var server in Server) {
+                await ExecuteAsync(server, StoredProcedure).ConfigureAwait(false);
+            }
             return;
+        }
+
+        var batches = ResolveBatches();
+        if (returnDataReader && (Server.Length != 1 || batches.Count != 1)) {
+            throw new ArgumentException(
+                "AsDataReader returns one reader, so it needs one server and a query without GO separators.",
+                nameof(AsDataReader));
+        }
+
+        foreach (var server in Server) {
+            if (!TryBeginSession(server, batches.Count)) {
+                continue;
+            }
+
+            try {
+                foreach (var batch in batches) {
+                    if (!await ExecuteAsync(server, batch).ConfigureAwait(false)) {
+                        break;
+                    }
+                }
+            } finally {
+                EndSession();
+            }
+        }
+    }
+
+    /// <summary>Runs one query batch, or the stored procedure, against one server. Returns false when it failed.</summary>
+    private async Task<bool> ExecuteAsync(string server, string query) {
+        _currentServer = server;
+        var returnDataReader = AsDataReader.IsPresent;
+        var action = !string.IsNullOrEmpty(StoredProcedure) ? "Execute SQL Server stored procedure" : "Execute SQL Server query";
+        if (!ShouldProcess($"{server}/{Database}", action)) {
+            return true;
         }
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
@@ -183,14 +260,14 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                     {
                         var overrideParameters = PowerShellHelpers.ToInMemoryDbParameters(parameters);
                         WriteRows(PowerShellHelpers.InvokeDataRowOverride(StoredProcedureStreamOverride, this, parameters, overrideParameters));
-                        return;
+                        return true;
                     }
                 }
 
                 if (QueryStreamOverride is not null)
                 {
                     WriteRows(PowerShellHelpers.InvokeDataRowOverride(QueryStreamOverride, this, parameters, null));
-                    return;
+                    return true;
                 }
             }
 #endif
@@ -213,7 +290,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                             WriteObject(result);
                         }
                     }
-                    return;
+                    return true;
                 }
             } else {
                 if (QueryOverride is not null)
@@ -231,27 +308,20 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                             WriteObject(result);
                         }
                     }
-                    return;
+                    return true;
                 }
             }
 
-            var (resolvedUsername, resolvedPassword, integratedSecurity) = PowerShellHelpers.ResolveSqlServerCredential(Username, Password, Credential);
-            var connectionString = DBAClientX.SqlServer.BuildConnectionString(
-                Server,
-                Database,
-                integratedSecurity,
-                resolvedUsername,
-                resolvedPassword,
-                trustServerCertificate: TrustServerCertificate.IsPresent);
+            var connectionString = BuildConnectionString(server);
             if (returnDataReader)
             {
-                await WriteDataReaderAsync(connectionString, parameters).ConfigureAwait(false);
-                return;
+                await WriteDataReaderAsync(connectionString, query, parameters).ConfigureAwait(false);
+                return true;
             }
 
             if (!PowerShellHelpers.TryValidateConnection(this, "sqlserver", connectionString, ErrorAction))
             {
-                return;
+                return true;
             }
 
 #if !(NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER)
@@ -259,13 +329,14 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
             {
                 if (string.IsNullOrEmpty(StoredProcedure))
                 {
-                    using var readerSqlServer = CreateSqlServer();
+                    using var readerSqlServerLease = LeaseSqlServer();
+                    var readerSqlServer = readerSqlServerLease.Client;
                     await DbaXReaderStream.WriteAsync(
-                        () => readerSqlServer.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                        () => readerSqlServer.QueryReaderAsync(connectionString, query, parameters, cancellationToken: CancelToken),
                         ReturnType,
                         WriteObject,
                         CancelToken).ConfigureAwait(false);
-                    return;
+                    return true;
                 }
 
                 WriteWarning("Windows PowerShell 5.1 reads stored procedure results in full; PowerShell 7 streams them.");
@@ -274,7 +345,8 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 
             if (ReturnType == ReturnType.PSObject && string.IsNullOrEmpty(StoredProcedure))
             {
-                using var psObjectSqlServer = CreateSqlServer();
+                using var psObjectSqlServerLease = LeaseSqlServer();
+                var psObjectSqlServer = psObjectSqlServerLease.Client;
                 string[] columnNames = Array.Empty<string>();
                 object[] values = Array.Empty<object>();
                 void Initialize(IDataRecord record)
@@ -291,7 +363,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 {
                     await WritePSObjectsAsync(psObjectSqlServer.QueryStreamAsync(
                         connectionString,
-                        Query,
+                        query,
                         Map,
                         parameters,
                         cancellationToken: CancelToken,
@@ -301,7 +373,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 {
                     var rows = await psObjectSqlServer.QueryAsListAsync(
                         connectionString,
-                        Query,
+                        query,
                         Map,
                         parameters,
                         cancellationToken: CancelToken,
@@ -314,7 +386,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
 #else
                 var rows = await psObjectSqlServer.QueryAsListAsync(
                     connectionString,
-                    Query,
+                    query,
                     Map,
                     parameters,
                     cancellationToken: CancelToken,
@@ -324,7 +396,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                     WriteObject(row);
                 }
 #endif
-                return;
+                return true;
             }
 
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
@@ -333,24 +405,28 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 if (!string.IsNullOrEmpty(StoredProcedure))
                 {
                     var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => (DbParameter)new SqlParameter(name, value ?? DBNull.Value));
-                    using var sqlServer = CreateSqlServer();
+                    using var sqlServerLease = LeaseSqlServer();
+                    var sqlServer = sqlServerLease.Client;
                     await WriteRowsAsync(sqlServer.ExecuteStoredProcedureStreamAsync(connectionString, StoredProcedure, dbParameters, cancellationToken: CancelToken)).ConfigureAwait(false);
-                    return;
+                    return true;
                 }
 
-                using var streamSqlServer = CreateSqlServer();
-                await WriteRowsAsync(streamSqlServer.QueryStreamAsync(connectionString, Query, parameters, cancellationToken: CancelToken)).ConfigureAwait(false);
-                return;
+                using var streamSqlServerLease = LeaseSqlServer();
+                var streamSqlServer = streamSqlServerLease.Client;
+                await WriteRowsAsync(streamSqlServer.QueryStreamAsync(connectionString, query, parameters, cancellationToken: CancelToken)).ConfigureAwait(false);
+                return true;
             }
 #endif
 
             if (!string.IsNullOrEmpty(StoredProcedure)) {
                 var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => (DbParameter)new SqlParameter(name, value ?? DBNull.Value));
-                using var sqlServer = CreateSqlServer();
+                using var sqlServerLease = LeaseSqlServer();
+                var sqlServer = sqlServerLease.Client;
                 result = sqlServer.ExecuteStoredProcedure(connectionString, StoredProcedure, dbParameters);
             } else {
-                using var sqlServer = CreateSqlServer();
-                result = sqlServer.Query(connectionString, Query, parameters);
+                using var sqlServerLease = LeaseSqlServer();
+                var sqlServer = sqlServerLease.Client;
+                result = sqlServer.Query(connectionString, query, parameters);
             }
             if (result != null) {
                 if (ReturnType == ReturnType.PSObject) {
@@ -365,9 +441,88 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 }
             }
         } catch (Exception ex) {
-            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXQuery", Database, string.IsNullOrEmpty(StoredProcedure) ? Query : StoredProcedure);
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXQuery", Database, query);
+            return false;
+        }
+
+        return true;
+    }
+
+    private IReadOnlyList<string> ResolveBatches() {
+        if (ParameterSetName != "File") {
+            return DBAClientX.SqlServer.SplitBatches(Query);
+        }
+
+        var batches = new List<string>();
+        foreach (var file in InputFile) {
+            var path = SessionState.Path.GetUnresolvedProviderPathFromPSPath(file);
+            batches.AddRange(DBAClientX.SqlServer.SplitBatches(File.ReadAllText(path)));
+        }
+
+        return batches;
+    }
+
+    /// <summary>
+    /// Opens one connection per server for a script with several batches, so temporary tables, SET options and USE
+    /// carry from one batch to the next as they do in SQL Server Management Studio. Returns false when it failed.
+    /// </summary>
+    private bool TryBeginSession(string server, int batchCount) {
+        if (batchCount < 2 || HasOverride()) {
+            return true;
+        }
+
+        var session = CreateSqlServer();
+        try {
+            session.BeginSession(BuildConnectionString(server));
+            _session = session;
+            return true;
+        } catch (Exception ex) {
+            session.Dispose();
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, ErrorIdPrefix, server);
+            return false;
         }
     }
+
+    private void EndSession() {
+        var session = _session;
+        _session = null;
+        session?.Dispose();
+    }
+
+    private string BuildConnectionString(string server) {
+        var (resolvedUsername, resolvedPassword, integratedSecurity) = PowerShellHelpers.ResolveSqlServerCredential(Username, Password, Credential);
+        return DBAClientX.SqlServer.BuildConnectionString(
+            server,
+            Database,
+            integratedSecurity,
+            resolvedUsername,
+            resolvedPassword,
+            trustServerCertificate: TrustServerCertificate.IsPresent);
+    }
+
+    /// <summary>Uses the open session client, or a new client that the caller disposes.</summary>
+    private SqlServerLease LeaseSqlServer()
+        => _session is null ? new SqlServerLease(CreateSqlServer(), owned: true) : new SqlServerLease(_session, owned: false);
+
+    private readonly struct SqlServerLease : IDisposable {
+        private readonly bool _owned;
+
+        internal SqlServerLease(DBAClientX.SqlServer client, bool owned) {
+            Client = client;
+            _owned = owned;
+        }
+
+        internal DBAClientX.SqlServer Client { get; }
+
+        public void Dispose() {
+            if (_owned) {
+                Client.Dispose();
+            }
+        }
+    }
+
+    private static bool HasOverride()
+        => QueryOverride is not null || QueryStreamOverride is not null || StoredProcedureOverride is not null || StoredProcedureStreamOverride is not null;
 
     private DBAClientX.SqlServer CreateSqlServer()
     {
@@ -377,15 +532,16 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         return PowerShellHelpers.WriteProviderMessagesToVerbose(sqlServer, WriteVerbose);
     }
 
-    private async Task WriteDataReaderAsync(string connectionString, IDictionary<string, object?>? parameters)
+    private async Task WriteDataReaderAsync(string connectionString, string query, IDictionary<string, object?>? parameters)
     {
-        using var sqlServer = CreateSqlServer();
+        using var sqlServerLease = LeaseSqlServer();
+        var sqlServer = sqlServerLease.Client;
         DbaDataReader? reader = null;
         try
         {
             reader = await sqlServer.QueryReaderAsync(
                 connectionString,
-                Query,
+                query,
                 parameters,
                 cancellationToken: CancelToken).ConfigureAwait(false);
             WriteObjectAndWait(reader, enumerateCollection: false);
@@ -409,6 +565,34 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         }
     }
 #endif
+
+    // Every result path writes through these two methods, so -AppendServerInstance labels rows in one place.
+    private new void WriteObject(object? sendToPipeline)
+        => WriteObject(sendToPipeline, enumerateCollection: false);
+
+    private new void WriteObject(object? sendToPipeline, bool enumerateCollection) {
+        if (!AppendServerInstance.IsPresent || sendToPipeline is null) {
+            base.WriteObject(sendToPipeline, enumerateCollection);
+            return;
+        }
+
+        var items = enumerateCollection ? LanguagePrimitives.GetEnumerable(sendToPipeline) : null;
+        if (items is null) {
+            base.WriteObject(AddServerInstance(sendToPipeline), false);
+            return;
+        }
+
+        foreach (var item in items) {
+            base.WriteObject(AddServerInstance(item), false);
+        }
+    }
+
+    private PSObject AddServerInstance(object? item) {
+        var row = PSObject.AsPSObject(item);
+        row.Properties.Remove("SqlInstance");
+        row.Properties.Add(new PSNoteProperty("SqlInstance", _currentServer));
+        return row;
+    }
 
     private void WriteRows(IEnumerable<DataRow> rows)
         => DbaXResultWriter.WriteRows(rows, ReturnType, WriteObject);

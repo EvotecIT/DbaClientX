@@ -340,4 +340,56 @@ describe 'Invoke-DbaXQuery cmdlet' {
             $script:queryCalls = 0
         }
     }
+
+    it 'runs every GO batch against every piped server and labels rows' {
+        $binding = [System.Reflection.BindingFlags]::NonPublic -bor [System.Reflection.BindingFlags]::Static
+        $prop = [DBAClientX.PowerShell.CmdletIInvokeDbaXQuery].GetProperty('QueryOverride', $binding)
+        $orig = $prop.GetValue($null)
+        $script:batchCalls = 0
+        $prop.SetValue($null, [scriptblock]{
+            param($cmdlet, $parameters, $dbParameters)
+            $script:batchCalls++
+            $table = [System.Data.DataTable]::new()
+            $null = $table.Columns.Add('id', [int])
+            $null = $table.Rows.Add($script:batchCalls)
+            return [System.Threading.Tasks.Task[System.Data.DataTable]]::FromResult($table)
+        })
+        try {
+            $rows = @('sql01', [pscustomobject]@{ SqlInstance = 'sql02' } |
+                Invoke-DbaXQuery -Database db -Query "SELECT 1`nGO`n-- only a comment`nGO`nSELECT 2`ngo 2" -AppendServerInstance)
+
+            $script:batchCalls | Should -Be 6
+            $rows.Count | Should -Be 6
+            @($rows.SqlInstance) | Should -Be @('sql01', 'sql01', 'sql01', 'sql02', 'sql02', 'sql02')
+            $rows[5].id | Should -Be 6
+        } finally {
+            $prop.SetValue($null, $orig)
+        }
+    }
+
+    it 'reads batches from InputFile' {
+        $binding = [System.Reflection.BindingFlags]::NonPublic -bor [System.Reflection.BindingFlags]::Static
+        $prop = [DBAClientX.PowerShell.CmdletIInvokeDbaXQuery].GetProperty('QueryOverride', $binding)
+        $orig = $prop.GetValue($null)
+        $script:fileCalls = 0
+        $prop.SetValue($null, [scriptblock]{
+            param($cmdlet, $parameters, $dbParameters)
+            $script:fileCalls++
+            return [System.Threading.Tasks.Task[System.Data.DataTable]]::FromResult([System.Data.DataTable]::new())
+        })
+        try {
+            $path = Join-Path $TestDrive 'script.sql'
+            Set-Content -LiteralPath $path -Value "SELECT 1`r`nGO`r`nSELECT 'GO'`r`n"
+            Invoke-DbaXQuery -Server s -Database db -InputFile $path | Out-Null
+
+            $script:fileCalls | Should -Be 2
+        } finally {
+            $prop.SetValue($null, $orig)
+        }
+    }
+
+    it 'rejects a data reader for several batches and labels on aggregate results' {
+        { Invoke-DbaXQuery -Server s -Database db -Query "SELECT 1`nGO`nSELECT 2" -AsDataReader -ErrorAction Stop } | Should -Throw '*one server*'
+        { Invoke-DbaXQuery -Server s -Database db -Query 'SELECT 1' -ReturnType DataTable -AppendServerInstance -ErrorAction Stop } | Should -Throw '*AppendServerInstance*'
+    }
 }
