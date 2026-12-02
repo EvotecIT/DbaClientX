@@ -51,8 +51,12 @@ public sealed class CmdletTestDbaXDatabaseIntegrity : DbaXSqlServerOperationCmdl
         };
         foreach (var server in Server)
         {
+            if (!TryBuildConnectionString(server, out var connectionString))
+            {
+                continue;
+            }
+
             using var client = SqlServerFactory();
-            var connectionString = BuildConnectionString(server);
             foreach (var database in Database)
             {
                 await RunAsync($"{server}: {database}", async () =>

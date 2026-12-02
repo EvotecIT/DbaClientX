@@ -131,7 +131,7 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
                 using var readerOracle = CreateOracle();
                 await DbaXReaderStream.WriteAsync(
                     () => readerOracle.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
-                    ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                    ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 return;
             }
 #endif
@@ -153,7 +153,7 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracle", Database, Query);
         }
     }

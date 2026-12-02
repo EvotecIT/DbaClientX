@@ -97,7 +97,7 @@ public partial class SqlServer
         lock (_syncRoot)
         {
             if (_sessionConnection != null &&
-                string.Equals(_sessionConnectionString, NormalizeConnectionString(connectionString), StringComparison.OrdinalIgnoreCase))
+                string.Equals(_sessionConnectionString, NormalizeConnectionString(connectionString), StringComparison.Ordinal))
             {
                 connection = _sessionConnection;
                 return true;

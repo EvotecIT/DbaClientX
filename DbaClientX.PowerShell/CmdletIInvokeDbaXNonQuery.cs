@@ -118,10 +118,17 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
     protected override void ProcessRecord() {
         var batches = ResolveBatches();
         foreach (var server in Server) {
-            _wantSession = batches.Count > 1 && !HasOverride();
+            // A script is confirmed as a whole: declining one batch, such as a USE, must not let later batches run
+            // somewhere else. -WhatIf and a declined prompt therefore skip the server without connecting.
+            var script = batches.Count > 1;
+            if (script && !ShouldProcess($"{server}/{Database}", $"Execute SQL Server script ({batches.Count} batches)")) {
+                continue;
+            }
+
+            _wantSession = script && !HasOverride();
             try {
                 foreach (var batch in batches) {
-                    if (!Execute(server, batch)) {
+                    if (!Execute(server, batch, confirmed: script)) {
                         break;
                     }
                 }
@@ -133,8 +140,8 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
     }
 
     /// <summary>Runs one batch against one server and writes the affected row count. Returns false when it failed.</summary>
-    private bool Execute(string server, string query) {
-        if (!ShouldProcess($"{server}/{Database}", "Execute SQL Server non-query")) {
+    private bool Execute(string server, string query, bool confirmed) {
+        if (!confirmed && !ShouldProcess($"{server}/{Database}", "Execute SQL Server non-query")) {
             return true;
         }
         if (!TryBeginSession(server)) {

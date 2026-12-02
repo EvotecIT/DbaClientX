@@ -142,7 +142,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
             if (Stream.IsPresent) {
                 await DbaXReaderStream.WriteAsync(
                     () => postgreSql.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
-                    ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                    ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 return;
             }
 #endif
@@ -167,7 +167,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXPostgreSql", Database, string.IsNullOrEmpty(StoredProcedure) ? Query : StoredProcedure);
         }
     }

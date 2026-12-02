@@ -132,7 +132,7 @@ public sealed class CmdletInvokeDbaXMySql : AsyncPSCmdlet {
             if (Stream.IsPresent) {
                 await DbaXReaderStream.WriteAsync(
                     () => mySql.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
-                    ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                    ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 return;
             }
 #endif
@@ -156,7 +156,7 @@ public sealed class CmdletInvokeDbaXMySql : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXMySql", Database, Query);
         }
     }

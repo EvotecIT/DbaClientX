@@ -230,10 +230,17 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         }
 
         foreach (var server in Server) {
-            _wantSession = batches.Count > 1 && !HasOverride();
+            // A script is confirmed as a whole: declining one batch, such as a USE, must not let later batches run
+            // somewhere else. -WhatIf and a declined prompt therefore skip the server without connecting.
+            var script = batches.Count > 1;
+            if (script && !ShouldProcess($"{server}/{Database}", $"Execute SQL Server script ({batches.Count} batches)")) {
+                continue;
+            }
+
+            _wantSession = script && !HasOverride();
             try {
                 foreach (var batch in batches) {
-                    if (!await ExecuteAsync(server, batch).ConfigureAwait(false)) {
+                    if (!await ExecuteAsync(server, batch, confirmed: script).ConfigureAwait(false)) {
                         break;
                     }
                 }
@@ -245,11 +252,11 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     }
 
     /// <summary>Runs one query batch, or the stored procedure, against one server. Returns false when it failed.</summary>
-    private async Task<bool> ExecuteAsync(string server, string query) {
+    private async Task<bool> ExecuteAsync(string server, string query, bool confirmed = false) {
         _currentServer = server;
         var returnDataReader = AsDataReader.IsPresent;
         var action = !string.IsNullOrEmpty(StoredProcedure) ? "Execute SQL Server stored procedure" : "Execute SQL Server query";
-        if (!ShouldProcess($"{server}/{Database}", action)) {
+        if (!confirmed && !ShouldProcess($"{server}/{Database}", action)) {
             return true;
         }
         if (!TryBeginSession(server)) {
@@ -342,7 +349,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                     await DbaXReaderStream.WriteAsync(
                         () => readerSqlServer.QueryReaderAsync(connectionString, query, parameters, cancellationToken: CancelToken),
                         ReturnType,
-                        WriteObject,
+                        WriteObjectAcknowledged,
                         CancelToken).ConfigureAwait(false);
                     return true;
                 }
@@ -448,7 +455,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXQuery", Database, query);
             return false;
         }
@@ -594,6 +601,18 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         foreach (var item in items) {
             base.WriteObject(AddServerInstance(item), false);
         }
+    }
+
+    /// <summary>
+    /// Writes one streamed row and waits until the pipeline accepts it, so a slow consumer holds the reader back
+    /// instead of rows queueing up in memory.
+    /// </summary>
+    private void WriteObjectAcknowledged(object? sendToPipeline, bool enumerateCollection) {
+        if (AppendServerInstance.IsPresent && sendToPipeline is not null && !enumerateCollection) {
+            sendToPipeline = AddServerInstance(sendToPipeline);
+        }
+
+        WriteObjectAndWait(sendToPipeline, enumerateCollection);
     }
 
     private PSObject AddServerInstance(object? item) {

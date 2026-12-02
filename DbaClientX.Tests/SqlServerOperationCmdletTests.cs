@@ -31,6 +31,8 @@ public class SqlServerOperationCmdletTests
         Assert.Equal(@"E:\Data\AppDb_Copy_AppDb.mdf", fake.Restored.FileDestinations["AppDb"]);
         Assert.Equal(@"E:\Data\AppDb_Copy_AppDb_log.ldf", fake.Restored.FileDestinations["AppDb_log"]);
         Assert.Equal(("AppDb Copy", true), fake.Checked);
+        Assert.Equal(0, fake.HeaderReads);
+        Assert.Same(fake.LastBackupHeader!.Identity, fake.PreparedIdentity);
         Assert.All(fake.ConnectionStrings, c => Assert.Contains("sql01", c, StringComparison.Ordinal));
     }
 
@@ -102,6 +104,57 @@ public class SqlServerOperationCmdletTests
     }
 
     [Fact]
+    public void Restore_ByPathReadsTheIdentityFromTheFile()
+    {
+        var fake = new FakeRecoverySqlServer();
+        Run(fake, ps => ps.AddCommand("Restore-DbaXDatabase").AddParameter("SqlInstance", "sql01")
+            .AddParameter("Path", FakeRecoverySqlServer.BackupPath).AddParameter("DatabaseName", "Copy")
+            .AddParameter("DestinationDirectory", @"E:\Data"));
+
+        Assert.Equal(1, fake.HeaderReads);
+        Assert.NotNull(fake.PreparedIdentity);
+    }
+
+    [Theory]
+    [InlineData("Backup-DbaXDatabase")]
+    [InlineData("Restore-DbaXDatabase")]
+    [InlineData("Test-DbaXDatabaseIntegrity")]
+    public void BlankServerEntry_FailsAloneAndTheNextServerRuns(string command)
+    {
+        var fake = new FakeRecoverySqlServer();
+        using var ps = CreatePowerShell(fake);
+        ps.AddCommand(command).AddParameter("SqlInstance", new[] { " ", "good" });
+        if (command == "Restore-DbaXDatabase")
+        {
+            ps.AddParameter("Path", FakeRecoverySqlServer.BackupPath).AddParameter("DatabaseName", "Copy")
+                .AddParameter("DestinationDirectory", @"E:\Data");
+        }
+        else
+        {
+            ps.AddParameter("Database", "AppDb");
+            if (command == "Backup-DbaXDatabase") ps.AddParameter("Path", @"D:\Backups");
+        }
+
+        var output = ps.Invoke();
+
+        var result = Assert.Single(output);
+        Assert.Equal("good", result.Properties["SqlInstance"].Value);
+        Assert.Single(ps.Streams.Error);
+    }
+
+    [Fact]
+    public void BlankServerEntry_StopsUnderErrorActionStop()
+    {
+        var fake = new FakeRecoverySqlServer();
+        using var ps = CreatePowerShell(fake);
+        ps.AddCommand("Test-DbaXDatabaseIntegrity").AddParameter("SqlInstance", new[] { " ", "good" })
+            .AddParameter("Database", "AppDb").AddParameter("ErrorAction", ActionPreference.Stop);
+
+        Assert.ThrowsAny<RuntimeException>(() => ps.Invoke());
+        Assert.Null(fake.Checked);
+    }
+
+    [Fact]
     public void Backup_DifferentialCannotBeCopyOnly()
     {
         var fake = new FakeRecoverySqlServer();
@@ -162,6 +215,9 @@ public class SqlServerOperationCmdletTests
         internal IReadOnlyDictionary<string, string>? Prepared { get; private set; }
         internal SqlServerRestorePlan? Restored { get; private set; }
         internal (string, bool)? Checked { get; private set; }
+        internal int HeaderReads { get; private set; }
+        internal SqlServerDiskBackupHeader? LastBackupHeader { get; private set; }
+        internal SqlServerBackupIdentity? PreparedIdentity { get; private set; }
 
         private static SqlServerDiskBackupHeader Header(string database, SqlServerDiskBackupKind kind, bool copyOnly)
             => new(database, Guid.NewGuid(), null, "media", Guid.NewGuid(), (int)kind, copyOnly, true, false);
@@ -178,7 +234,8 @@ public class SqlServerOperationCmdletTests
         {
             ConnectionStrings.Add(connectionString);
             Backup = (databaseName, serverBackupDirectory, kind, copyOnly);
-            return Task.FromResult(new SqlServerDiskBackupResult(BackupPath, Header(databaseName, kind, copyOnly)));
+            LastBackupHeader = Header(databaseName, kind, copyOnly);
+            return Task.FromResult(new SqlServerDiskBackupResult(BackupPath, LastBackupHeader));
         }
 
         public override Task VerifyDiskBackupAsync(string connectionString, string serverBackupPath,
@@ -190,7 +247,10 @@ public class SqlServerOperationCmdletTests
 
         public override Task<SqlServerDiskBackupHeader> ReadDiskBackupHeaderAsync(string connectionString, string serverBackupPath,
             int commandTimeoutSeconds = 3600, CancellationToken cancellationToken = default)
-            => Task.FromResult(Header("AppDb", SqlServerDiskBackupKind.Full, true));
+        {
+            HeaderReads++;
+            return Task.FromResult(Header("AppDb", SqlServerDiskBackupKind.Full, true));
+        }
 
         public override Task<IReadOnlyList<SqlServerBackupFileInfo>> ReadDiskBackupFileListAsync(string connectionString,
             string serverBackupPath, int commandTimeoutSeconds = 3600, CancellationToken cancellationToken = default)
@@ -202,6 +262,7 @@ public class SqlServerOperationCmdletTests
         {
             ConnectionStrings.Add(connectionString);
             Prepared = fileDestinations;
+            PreparedIdentity = expectedBackup;
             return Task.FromResult(new SqlServerRestorePlan(serverBackupPath, targetDatabaseName,
                 Header(expectedBackup.SourceDatabaseName, SqlServerDiskBackupKind.Full, true), BackupFiles, fileDestinations));
         }

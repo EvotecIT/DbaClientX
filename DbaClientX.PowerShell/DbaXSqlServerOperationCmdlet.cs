@@ -65,6 +65,26 @@ public abstract class DbaXSqlServerOperationCmdlet : AsyncPSCmdlet
             trustServerCertificate: TrustServerCertificate.IsPresent);
     }
 
+    /// <summary>
+    /// Builds the connection string for one server and reports a failure against that server, so a bad entry does
+    /// not stop the others unless the error action is Stop.
+    /// </summary>
+    /// <returns><c>true</c> when the connection string was built.</returns>
+    private protected bool TryBuildConnectionString(string server, out string connectionString)
+    {
+        try
+        {
+            connectionString = BuildConnectionString(server);
+            return true;
+        }
+        catch (Exception ex) when (ex is not PipelineStoppedException)
+        {
+            connectionString = string.Empty;
+            PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, ErrorIdPrefix, server);
+            return false;
+        }
+    }
+
     /// <summary>Runs one operation and reports a failure as an error record for that target.</summary>
     /// <returns><c>true</c> when the operation completed.</returns>
     private protected async Task<bool> RunAsync(object target, Func<Task> operation)

@@ -48,6 +48,15 @@ public sealed class CmdletRestoreDbaXDatabase : DbaXSqlServerOperationCmdlet
     [ValidateNotNull]
     public Hashtable FileMapping { get; set; } = new();
 
+    /// <summary>
+    /// Backup set the file must still contain. Results piped from Backup-DbaXDatabase and Test-DbaXBackup carry it,
+    /// so the restore fails if the file at Path now holds a different backup. Without it, the identity is read from
+    /// the file.
+    /// </summary>
+    [Parameter(ValueFromPipelineByPropertyName = true)]
+    [Alias("Identity")]
+    public SqlServerBackupIdentity? BackupIdentity { get; set; }
+
     private protected override string ErrorIdPrefix => "RestoreDbaXDatabase";
 
     /// <summary>Plans and restores the backup on each server.</summary>
@@ -55,16 +64,22 @@ public sealed class CmdletRestoreDbaXDatabase : DbaXSqlServerOperationCmdlet
     {
         foreach (var server in Server)
         {
+            if (!TryBuildConnectionString(server, out var connectionString))
+            {
+                continue;
+            }
+
             using var client = SqlServerFactory();
-            var connectionString = BuildConnectionString(server);
             await RunAsync($"{server}: {DatabaseName}", async () =>
             {
-                var header = await client.ReadDiskBackupHeaderAsync(connectionString, Path, CommandTimeout, CancelToken).ConfigureAwait(false);
+                // The provider checks the file against this identity before and during the restore.
+                var identity = BackupIdentity
+                    ?? (await client.ReadDiskBackupHeaderAsync(connectionString, Path, CommandTimeout, CancelToken).ConfigureAwait(false)).Identity;
                 var files = await client.ReadDiskBackupFileListAsync(connectionString, Path, CommandTimeout, CancelToken).ConfigureAwait(false);
                 var destinations = ParameterSetName == "Map" ? MapFiles(files) : PlaceFiles(files);
-                var plan = await client.PrepareRestoreAsNewAsync(connectionString, Path, DatabaseName, header.Identity,
+                var plan = await client.PrepareRestoreAsNewAsync(connectionString, Path, DatabaseName, identity,
                     destinations, CommandTimeout, CancelToken).ConfigureAwait(false);
-                if (!ShouldProcess($"{server}: {DatabaseName}", $"Restore {header.DatabaseName} from {Path} as a new database"))
+                if (!ShouldProcess($"{server}: {DatabaseName}", $"Restore {identity.SourceDatabaseName} from {Path} as a new database"))
                 {
                     return;
                 }

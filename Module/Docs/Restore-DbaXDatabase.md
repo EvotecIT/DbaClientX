@@ -11,12 +11,12 @@ Restores a SQL Server backup file as a new database.
 ## SYNTAX
 ### Directory (Default)
 ```powershell
-Restore-DbaXDatabase [-Server] <string[]> [-Path] <string> [-DatabaseName] <string> -DestinationDirectory <string> [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-CommandTimeout <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Restore-DbaXDatabase [-Server] <string[]> [-Path] <string> [-DatabaseName] <string> -DestinationDirectory <string> [-BackupIdentity <SqlServerBackupIdentity>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-CommandTimeout <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### Map
 ```powershell
-Restore-DbaXDatabase [-Server] <string[]> [-Path] <string> [-DatabaseName] <string> -FileMapping <hashtable> [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-CommandTimeout <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Restore-DbaXDatabase [-Server] <string[]> [-Path] <string> [-DatabaseName] <string> -FileMapping <hashtable> [-BackupIdentity <SqlServerBackupIdentity>] [-Username <string>] [-Password <string>] [-Credential <pscredential>] [-TrustServerCertificate] [-CommandTimeout <int>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -43,6 +43,24 @@ PS> Backup-DbaXDatabase -SqlInstance sql01 -Database AppDb -Path 'D:\Backups' -C
 The restore result carries SqlInstance and the new database name, so it can be piped on.
 
 ## PARAMETERS
+
+### -BackupIdentity
+Backup set the file must still contain. Results piped from Backup-DbaXDatabase and Test-DbaXBackup carry it,
+so the restore fails if the file at Path now holds a different backup. Without it, the identity is read from
+the file.
+
+```yaml
+Type: SqlServerBackupIdentity
+Parameter Sets: Directory, Map
+Aliases: Identity
+Possible values:
+
+Required: False
+Position: named
+Default value: None
+Accept pipeline input: True (ByPropertyName)
+Accept wildcard characters: False
+```
 
 ### -CommandTimeout
 Timeout in seconds for each command. Defaults to one hour.

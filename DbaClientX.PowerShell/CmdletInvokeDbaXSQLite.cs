@@ -124,7 +124,7 @@ public sealed class CmdletInvokeDbaXSQLite : AsyncPSCmdlet {
                     () => ReadOnly.IsPresent
                         ? sqlite.QueryReaderWithConnectionStringAsync(connectionString, Query, parameters, cancellationToken: CancelToken)
                         : sqlite.QueryReaderAsync(Database, Query, parameters, cancellationToken: CancelToken),
-                    ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                    ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 return;
             }
 #endif
@@ -142,7 +142,7 @@ public sealed class CmdletInvokeDbaXSQLite : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXSQLite", DbaXProviderHelpers.GetSafeSQLiteTarget(Database), Query);
         }
     }

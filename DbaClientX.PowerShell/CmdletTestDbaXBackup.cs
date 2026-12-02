@@ -26,8 +26,12 @@ public sealed class CmdletTestDbaXBackup : DbaXSqlServerOperationCmdlet
     {
         foreach (var server in Server)
         {
+            if (!TryBuildConnectionString(server, out var connectionString))
+            {
+                continue;
+            }
+
             using var client = SqlServerFactory();
-            var connectionString = BuildConnectionString(server);
             foreach (var path in Path)
             {
                 await RunAsync($"{server}: {path}", async () =>

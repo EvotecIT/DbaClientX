@@ -311,7 +311,7 @@ these cmdlets or dbatools, can come from the pipeline.</maml:para>
         </maml:introduction>
         <dev:code>'sql01', 'sql02' | Backup-DbaXDatabase -Database AppDb -Path 'D:\Backups' -CopyOnly | Test-DbaXBackup</dev:code>
         <dev:remarks>
-          <maml:para>Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup, and a Full result to Restore-DbaXDatabase.</maml:para>
+          <maml:para>Each result carries SqlInstance, ServerBackupPath and BackupIdentity, so it can be piped to Test-DbaXBackup, and a Full result to Restore-DbaXDatabase, which then restores only that backup set.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>
@@ -12653,6 +12653,20 @@ source between steps, so writers never wait for more than one step, but every wr
     <command:syntax>
       <command:syntaxItem parameterSetName="Directory">
         <maml:name>Restore-DbaXDatabase</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByPropertyName)" position="named" aliases="Identity">
+          <maml:name>BackupIdentity</maml:name>
+          <maml:description>
+            <maml:para>Backup set the file must still contain. Results piped from Backup-DbaXDatabase and Test-DbaXBackup carry it,&#xD;
+so the restore fails if the file at Path now holds a different backup. Without it, the identity is read from&#xD;
+the file.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SqlServerBackupIdentity</command:parameterValue>
+          <dev:type>
+            <maml:name>SqlServerBackupIdentity</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>CommandTimeout</maml:name>
           <maml:description>
@@ -12766,6 +12780,20 @@ these cmdlets or dbatools, can come from the pipeline.</maml:para>
       </command:syntaxItem>
       <command:syntaxItem parameterSetName="Map">
         <maml:name>Restore-DbaXDatabase</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByPropertyName)" position="named" aliases="Identity">
+          <maml:name>BackupIdentity</maml:name>
+          <maml:description>
+            <maml:para>Backup set the file must still contain. Results piped from Backup-DbaXDatabase and Test-DbaXBackup carry it,&#xD;
+so the restore fails if the file at Path now holds a different backup. Without it, the identity is read from&#xD;
+the file.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SqlServerBackupIdentity</command:parameterValue>
+          <dev:type>
+            <maml:name>SqlServerBackupIdentity</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>CommandTimeout</maml:name>
           <maml:description>
@@ -12878,6 +12906,20 @@ these cmdlets or dbatools, can come from the pipeline.</maml:para>
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="True (ByPropertyName)" position="named" aliases="Identity">
+        <maml:name>BackupIdentity</maml:name>
+        <maml:description>
+          <maml:para>Backup set the file must still contain. Results piped from Backup-DbaXDatabase and Test-DbaXBackup carry it,&#xD;
+so the restore fails if the file at Path now holds a different backup. Without it, the identity is read from&#xD;
+the file.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SqlServerBackupIdentity</command:parameterValue>
+        <dev:type>
+          <maml:name>SqlServerBackupIdentity</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
         <maml:name>CommandTimeout</maml:name>
         <maml:description>

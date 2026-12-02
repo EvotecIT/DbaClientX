@@ -139,7 +139,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
                 {
                     await DbaXReaderStream.WriteAsync(
                         () => client.QueryReaderAsync(ConnectionString, Query, parameters, cancellationToken: CancelToken),
-                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                        ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 }
                 break;
             case DbaXProvider.PostgreSql:
@@ -147,7 +147,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
                 {
                     await DbaXReaderStream.WriteAsync(
                         () => client.QueryReaderAsync(ConnectionString, Query, parameters, cancellationToken: CancelToken),
-                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                        ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 }
                 break;
             case DbaXProvider.MySql:
@@ -155,7 +155,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
                 {
                     await DbaXReaderStream.WriteAsync(
                         () => client.QueryReaderAsync(ConnectionString, Query, parameters, cancellationToken: CancelToken),
-                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                        ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 }
                 break;
             case DbaXProvider.Oracle:
@@ -163,7 +163,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
                 {
                     await DbaXReaderStream.WriteAsync(
                         () => client.QueryReaderAsync(ConnectionString, Query, parameters, cancellationToken: CancelToken),
-                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                        ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 }
                 break;
             case DbaXProvider.SQLite:
@@ -172,7 +172,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
                     var connectionString = DbaXProviderHelpers.GetValidatedSQLiteConnectionString(ConnectionString);
                     await DbaXReaderStream.WriteAsync(
                         () => client.QueryReaderWithConnectionStringAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
-                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                        ReturnType, WriteObjectAndWait, CancelToken).ConfigureAwait(false);
                 }
                 break;
             default:

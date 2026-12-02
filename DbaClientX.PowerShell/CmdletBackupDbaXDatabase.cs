@@ -13,7 +13,7 @@ namespace DBAClientX.PowerShell;
 /// <summary>Back up the same database on several servers and verify the files again.</summary>
 /// <prefix>PS&gt; </prefix>
 /// <code>'sql01', 'sql02' | Backup-DbaXDatabase -Database AppDb -Path 'D:\Backups' -CopyOnly | Test-DbaXBackup</code>
-/// <para>Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup, and a Full result to Restore-DbaXDatabase.</para>
+/// <para>Each result carries SqlInstance, ServerBackupPath and BackupIdentity, so it can be piped to Test-DbaXBackup, and a Full result to Restore-DbaXDatabase, which then restores only that backup set.</para>
 /// </example>
 [Cmdlet(VerbsData.Backup, "DbaXDatabase", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium)]
 [OutputType(typeof(SqlServerDiskBackupResult))]
@@ -55,8 +55,12 @@ public sealed class CmdletBackupDbaXDatabase : DbaXSqlServerOperationCmdlet
 
         foreach (var server in Server)
         {
+            if (!TryBuildConnectionString(server, out var connectionString))
+            {
+                continue;
+            }
+
             using var client = SqlServerFactory();
-            var connectionString = BuildConnectionString(server);
             foreach (var database in Database)
             {
                 string action = $"{(CopyOnly.IsPresent ? "Copy-only " : string.Empty)}{Type} backup to {Path}";
@@ -69,7 +73,10 @@ public sealed class CmdletBackupDbaXDatabase : DbaXSqlServerOperationCmdlet
                 {
                     var result = await client.BackupToDedicatedDiskAsync(connectionString, database, Path, Type,
                         CopyOnly.IsPresent, CommandTimeout, CancelToken).ConfigureAwait(false);
-                    WriteResult(server, result);
+                    // Restore-DbaXDatabase binds BackupIdentity, so a piped result restores this backup set and no other.
+                    var output = PSObject.AsPSObject(result);
+                    output.Properties.Add(new PSNoteProperty("BackupIdentity", result.Header.Identity));
+                    WriteResult(server, output);
                 }).ConfigureAwait(false);
             }
         }
