@@ -516,6 +516,40 @@ public sealed class DbaQueryExecutionExceptionTests
     }
 
     [Fact]
+    public void ExplicitEmptyMessages_DoNotInheritWrappedServerMessages()
+    {
+        var inner = new DbaQueryExecutionException(
+            "Failed to execute query.",
+            null,
+            null,
+            2627,
+            null,
+            DbaProviderErrorKind.UniqueViolation,
+            new[] { new DbaProviderMessage("The duplicate key value is (private-key).") });
+
+        var inherited = new DbaQueryExecutionException("Outer.", null, inner, null, null, DbaProviderErrorKind.Unknown, null);
+        var redacted = new DbaQueryExecutionException("Outer.", null, inner, null, null, DbaProviderErrorKind.Unknown, Array.Empty<DbaProviderMessage>());
+
+        Assert.Single(inherited.ProviderMessages);
+        Assert.Empty(redacted.ProviderMessages);
+        Assert.DoesNotContain("private-key", redacted.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RedactedClient_DropsMessagesOfWrappedFailures()
+    {
+        using var provider = new SqliteExceptionFactory(redactProviderMessages: true);
+        var inner = new DbaQueryExecutionException(
+            "Failed to execute query.", null, null, 19, null, DbaProviderErrorKind.UniqueViolation,
+            new[] { new DbaProviderMessage("UNIQUE constraint failed: private_table.private_column") });
+
+        var exception = provider.Wrap(inner);
+
+        Assert.Empty(exception.ProviderMessages);
+        Assert.DoesNotContain("private_column", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RedactedClient_KeepsCodesButDropsServerMessages()
     {
         using var provider = new MySqlExceptionFactory(redactProviderMessages: true);

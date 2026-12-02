@@ -129,7 +129,10 @@ public class DbaQueryExecutionException : DbaClientXException
         ProviderErrorKind = providerErrorKind == DbaProviderErrorKind.Unknown && queryException != null
             ? queryException.ProviderErrorKind
             : providerErrorKind;
-        ProviderMessages = CreateMessageList(providerMessages) ?? queryException?.ProviderMessages ?? Array.Empty<DbaProviderMessage>();
+        // Null inherits the wrapped failure's messages; an explicit collection, even an empty one, replaces them.
+        ProviderMessages = providerMessages == null
+            ? queryException?.ProviderMessages ?? Array.Empty<DbaProviderMessage>()
+            : CreateMessageList(providerMessages);
     }
 
     private DbaQueryExecutionException(DbaQueryExecutionException source, string operationMessage, bool redactProviderMessages)
@@ -147,12 +150,8 @@ public class DbaQueryExecutionException : DbaClientXException
     internal DbaQueryExecutionException CopyForErrorRecord(bool redactProviderMessages = false)
         => new(this, base.Message, redactProviderMessages);
 
-    private static DbaProviderMessage[]? CreateMessageList(IEnumerable<DbaProviderMessage>? messages)
-    {
-        if (messages == null) return null;
-        DbaProviderMessage[] list = messages.Where(static message => message != null && message.Message.Length > 0).ToArray();
-        return list.Length == 0 ? null : list;
-    }
+    private static DbaProviderMessage[] CreateMessageList(IEnumerable<DbaProviderMessage> messages)
+        => messages.Where(static message => message != null && message.Message.Length > 0).ToArray();
 
     /// <summary>Retains existing provider metadata without reporting the generic CLR failure code.</summary>
     internal static int? GetFallbackProviderErrorCode(Exception? exception)

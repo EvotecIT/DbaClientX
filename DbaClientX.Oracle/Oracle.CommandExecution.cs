@@ -315,7 +315,7 @@ public partial class Oracle
         => FindOracleException(exception)?.Number ?? base.GetProviderErrorCode(exception);
 
     /// <inheritdoc />
-    protected override IReadOnlyList<DbaProviderMessage> GetProviderMessages(Exception exception)
+    protected override IReadOnlyList<DbaProviderMessage>? GetProviderMessages(Exception exception)
     {
         if (FindOracleException(exception) is not OracleException oracleException) return base.GetProviderMessages(exception);
 

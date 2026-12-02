@@ -315,7 +315,7 @@ public partial class MySql
         => FindMySqlException(exception)?.SqlState ?? base.GetProviderSqlState(exception);
 
     /// <inheritdoc />
-    protected override IReadOnlyList<DbaProviderMessage> GetProviderMessages(Exception exception)
+    protected override IReadOnlyList<DbaProviderMessage>? GetProviderMessages(Exception exception)
     {
         if (FindMySqlException(exception) is not MySqlException mySqlException) return base.GetProviderMessages(exception);
 

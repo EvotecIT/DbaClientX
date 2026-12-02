@@ -180,7 +180,7 @@ public partial class SqlServer
         => FindSqlException(exception)?.Number ?? base.GetProviderErrorCode(exception);
 
     /// <inheritdoc />
-    protected override IReadOnlyList<DbaProviderMessage> GetProviderMessages(Exception exception)
+    protected override IReadOnlyList<DbaProviderMessage>? GetProviderMessages(Exception exception)
     {
         if (FindSqlException(exception) is not SqlException sqlException) return base.GetProviderMessages(exception);
         if (sqlException.Errors.Count == 0) return new[] { new DbaProviderMessage(sqlException.Message, sqlException.Number) };

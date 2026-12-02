@@ -311,7 +311,7 @@ public partial class PostgreSql
         => FindPostgresException(exception)?.SqlState ?? base.GetProviderSqlState(exception);
 
     /// <inheritdoc />
-    protected override IReadOnlyList<DbaProviderMessage> GetProviderMessages(Exception exception)
+    protected override IReadOnlyList<DbaProviderMessage>? GetProviderMessages(Exception exception)
     {
         // Only server-reported errors; client-side Npgsql failures keep the portable diagnosis.
         if (FindPostgresException(exception) is not PostgresException postgresException) return base.GetProviderMessages(exception);

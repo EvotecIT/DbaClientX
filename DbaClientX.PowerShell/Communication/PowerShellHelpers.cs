@@ -229,6 +229,11 @@ internal static class PowerShellHelpers
             return CreateSafeProviderFailure(providerException, commandText).CopyForErrorRecord(redactProviderMessages).Message;
         }
 
+        if (exception is DbaQueryExecutionException queryException)
+        {
+            return queryException.CopyForErrorRecord(redactProviderMessages).Message;
+        }
+
         return IsTrustedLibraryException(exception)
             ? exception.Message
             : $"The database operation failed with {exception.GetType().Name}.";

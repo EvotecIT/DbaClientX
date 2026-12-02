@@ -214,6 +214,24 @@ public class PowerShellHelpersTests
     }
 
     [Fact]
+    public void GetSafeErrorMessage_RedactsServerMessagesOfLibraryFailures()
+    {
+        var failure = new DbaQueryExecutionException(
+            "Failed to execute query.",
+            null,
+            null,
+            2627,
+            null,
+            DbaProviderErrorKind.UniqueViolation,
+            new[] { new DbaProviderMessage("Violation of PRIMARY KEY constraint. The duplicate key value is (private-key).") });
+
+        Assert.Contains("private-key", PowerShellHelpers.GetSafeErrorMessage(failure), StringComparison.Ordinal);
+        string redacted = PowerShellHelpers.GetSafeErrorMessage(failure, redactProviderMessages: true);
+        Assert.DoesNotContain("private-key", redacted, StringComparison.Ordinal);
+        Assert.Contains("duplicate key", redacted, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CreateSafeErrorRecord_RedactsUnknownProviderMessageButKeepsType()
     {
         var exception = new Exception("Password=super-secret");

@@ -100,10 +100,11 @@ public abstract partial class DatabaseClientBase
     /// Returns the messages the database server reported for a failure, such as SQL Server's
     /// <c>Must declare the scalar variable "@x".</c> Providers return only messages that come from the database itself.
     /// </summary>
-    protected virtual IReadOnlyList<DbaProviderMessage> GetProviderMessages(Exception exception)
+    /// <remarks>Return <see langword="null"/> to keep the messages of a wrapped <see cref="DbaQueryExecutionException"/>.</remarks>
+    protected virtual IReadOnlyList<DbaProviderMessage>? GetProviderMessages(Exception exception)
         => exception is DbaQueryExecutionException queryException
             ? queryException.ProviderMessages
-            : Array.Empty<DbaProviderMessage>();
+            : null;
 
     /// <summary>Returns a portable provider failure category suitable for public diagnostics.</summary>
     protected virtual DbaProviderErrorKind GetProviderErrorKind(Exception exception)
