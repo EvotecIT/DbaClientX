@@ -132,7 +132,7 @@ Accept wildcard characters: False
 ```
 
 ### -Database
-Database to connect to. When omitted, master is used.
+Database to connect to. When omitted, the database named by a connection string is used, or master.
 
 ```yaml
 Type: String

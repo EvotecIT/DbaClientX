@@ -111,7 +111,7 @@ Accept wildcard characters: False
 ```
 
 ### -Database
-Database used for connection-level checks. Defaults to master.
+Database used for connection-level checks. When omitted, the database named by the connection is used, or master.
 
 ```yaml
 Type: String

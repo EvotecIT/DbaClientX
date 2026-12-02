@@ -239,7 +239,8 @@ Accept wildcard characters: False
 ```
 
 ### -Server
-SQL Server instance: a name, a connection string, or a connection from New-DbaXConnection.
+SQL Server instance: a name, a connection string, or a connection from New-DbaXConnection, from a parameter or
+the pipeline. Each piped server runs the script block in its own transaction.
 
 ```yaml
 Type: SqlServerConnectionSettings
@@ -250,7 +251,7 @@ Possible values:
 Required: True
 Position: named
 Default value: None
-Accept pipeline input: False
+Accept pipeline input: True (ByValue, ByPropertyName)
 Accept wildcard characters: False
 ```
 

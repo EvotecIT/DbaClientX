@@ -110,7 +110,7 @@ re-import exports no commands.
 
 ### CSV export snapshot (2026-12-02)
 
-100,000 rows (`int`, `nvarchar(64)`, `decimal(18,4)`, `datetime2(7)`) exported
+100,000 rows (`int`, `nvarchar(100)`, `decimal(18,2)`, `datetime2`) exported
 to one CSV file from SQL Server 2025 Standard Edition on the same machine:
 three warmups, fifteen measured iterations, rotated order, PSWriteOffice 3.5.2
 and dbatools 2.8.2. Both lanes passed the row-count and integrity checks.
