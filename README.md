@@ -136,6 +136,26 @@ Must declare the scalar variable "@@version2".
 
 SQL Server `PRINT` output and low-severity `RAISERROR` messages are written to the verbose stream, so add `-Verbose` to see them. Server messages can name objects and include data values, for example a duplicate key. To keep them out of error records that end up in shared logs, set `$DbaXRedactProviderMessages = $true`; the error code, SQLSTATE and category are still reported.
 
+### Run scripts across servers
+
+`Invoke-DbaXQuery` and `Invoke-DbaXNonQuery` split scripts on `GO` the way SQL Server Management Studio does, keep temp tables and session settings across batches, and accept several servers from the parameter or the pipeline. Results from Windows PowerShell 5.1 and PowerShell 7 stream row by row.
+
+```powershell
+'sql01', 'sql02' | Invoke-DbaXQuery -Database 'App' -InputFile '.\Reports\Sessions.sql' -AppendServerInstance
+```
+
+`-SqlCredential` works wherever `-Credential` does. Coming from dbatools? See [Coming from dbatools](docs/coming-from-dbatools.md).
+
+### Back up, restore and check SQL Server databases
+
+```powershell
+Backup-DbaXDatabase -SqlInstance 'sql01' -Database 'App' -Path 'D:\Backups' -CopyOnly |
+    Restore-DbaXDatabase -DatabaseName 'App_Verify' -DestinationDirectory 'D:\Data' |
+    Test-DbaXDatabaseIntegrity
+```
+
+Backups go to new, verified files and are never written over an existing file. Restores always create a new database and never use `REPLACE`. `Test-DbaXBackup` runs `RESTORE VERIFYONLY` on existing files.
+
 ### Query Other Providers
 
 ```powershell

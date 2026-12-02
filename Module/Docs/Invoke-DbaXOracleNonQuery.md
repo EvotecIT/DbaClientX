@@ -34,7 +34,7 @@ Credential for authentication.
 ```yaml
 Type: PSCredential
 Parameter Sets: __AllParameterSets
-Aliases: None
+Aliases: SqlCredential
 Possible values:
 
 Required: False

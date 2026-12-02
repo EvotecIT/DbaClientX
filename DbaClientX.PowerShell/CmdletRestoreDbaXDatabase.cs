@@ -1,0 +1,139 @@
+using System.Text;
+
+namespace DBAClientX.PowerShell;
+
+/// <summary>Restores a SQL Server backup file as a new database.</summary>
+/// <para>Reads and verifies the backup, places each database file in the destination you choose, and restores it under a new name. It never uses REPLACE, so an existing database is never overwritten; the restore fails if the name or files are already in use.</para>
+/// <para>Paths are resolved on the SQL Server host. The restored database is left in place for your checks; remove it yourself when you no longer need it.</para>
+/// <example>
+/// <summary>Restore last night's backup as a copy for testing.</summary>
+/// <prefix>PS&gt; </prefix>
+/// <code>Restore-DbaXDatabase -SqlInstance sql01 -Path 'D:\Backups\AppDb.bak' -DatabaseName AppDb_Test -DestinationDirectory 'D:\Data'</code>
+/// <para>Creates AppDb_Test with its data and log files in D:\Data, named after the new database and each logical file.</para>
+/// </example>
+/// <example>
+/// <summary>Back up, restore as new and check integrity in one pipeline.</summary>
+/// <prefix>PS&gt; </prefix>
+/// <code>Backup-DbaXDatabase -SqlInstance sql01 -Database AppDb -Path 'D:\Backups' -CopyOnly |
+///     Restore-DbaXDatabase -DatabaseName AppDb_Verify -DestinationDirectory 'D:\Data' |
+///     Test-DbaXDatabaseIntegrity</code>
+/// <para>The restore result carries SqlInstance and the new database name, so it can be piped on.</para>
+/// </example>
+[Cmdlet(VerbsData.Restore, "DbaXDatabase", SupportsShouldProcess = true, ConfirmImpact = ConfirmImpact.Medium, DefaultParameterSetName = "Directory")]
+[OutputType(typeof(SqlServerRestorePlan))]
+public sealed class CmdletRestoreDbaXDatabase : DbaXSqlServerOperationCmdlet
+{
+    /// <summary>Backup file, as seen by the SQL Server service account.</summary>
+    [Parameter(Mandatory = true, Position = 1, ValueFromPipelineByPropertyName = true)]
+    [Alias("ServerBackupPath", "FullName")]
+    [ValidateNotNullOrEmpty]
+    public string Path { get; set; } = string.Empty;
+
+    /// <summary>Name of the new database. It must not exist yet.</summary>
+    [Parameter(Mandatory = true, Position = 2)]
+    [Alias("RestoredDatabaseName", "AsNew")]
+    [ValidateNotNullOrEmpty]
+    public string DatabaseName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Existing directory, as seen by the SQL Server service account, for every restored file. Files are named
+    /// after the new database and each logical file name.
+    /// </summary>
+    [Parameter(Mandatory = true, ParameterSetName = "Directory")]
+    [ValidateNotNullOrEmpty]
+    public string DestinationDirectory { get; set; } = string.Empty;
+
+    /// <summary>Full destination path for each logical file in the backup, keyed by logical file name.</summary>
+    [Parameter(Mandatory = true, ParameterSetName = "Map")]
+    [ValidateNotNull]
+    public Hashtable FileMapping { get; set; } = new();
+
+    private protected override string ErrorIdPrefix => "RestoreDbaXDatabase";
+
+    /// <summary>Plans and restores the backup on each server.</summary>
+    protected override async Task ProcessRecordAsync()
+    {
+        foreach (var server in Server)
+        {
+            using var client = SqlServerFactory();
+            var connectionString = BuildConnectionString(server);
+            await RunAsync($"{server}: {DatabaseName}", async () =>
+            {
+                var header = await client.ReadDiskBackupHeaderAsync(connectionString, Path, CommandTimeout, CancelToken).ConfigureAwait(false);
+                var files = await client.ReadDiskBackupFileListAsync(connectionString, Path, CommandTimeout, CancelToken).ConfigureAwait(false);
+                var destinations = ParameterSetName == "Map" ? MapFiles(files) : PlaceFiles(files);
+                var plan = await client.PrepareRestoreAsNewAsync(connectionString, Path, DatabaseName, header.Identity,
+                    destinations, CommandTimeout, CancelToken).ConfigureAwait(false);
+                if (!ShouldProcess($"{server}: {DatabaseName}", $"Restore {header.DatabaseName} from {Path} as a new database"))
+                {
+                    return;
+                }
+
+                await client.RestoreDatabaseAsNewAsync(connectionString, plan, CommandTimeout, CancelToken).ConfigureAwait(false);
+                var output = PSObject.AsPSObject(plan);
+                output.Properties.Add(new PSNoteProperty("Database", plan.TargetDatabaseName));
+                WriteResult(server, output);
+            }).ConfigureAwait(false);
+        }
+    }
+
+    private Dictionary<string, string> MapFiles(IReadOnlyList<SqlServerBackupFileInfo> files)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (DictionaryEntry entry in FileMapping)
+        {
+            map[Convert.ToString(entry.Key, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty] =
+                Convert.ToString(entry.Value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        }
+
+        var missing = files.Where(f => !map.ContainsKey(f.LogicalName)).Select(f => f.LogicalName).ToArray();
+        if (missing.Length > 0)
+        {
+            throw new PSArgumentException(
+                "FileMapping has no destination for logical file(s): " + string.Join(", ", missing) + ".", nameof(FileMapping));
+        }
+
+        return files.ToDictionary(f => f.LogicalName, f => map[f.LogicalName], StringComparer.OrdinalIgnoreCase);
+    }
+
+    private Dictionary<string, string> PlaceFiles(IReadOnlyList<SqlServerBackupFileInfo> files)
+    {
+        string separator = DestinationDirectory.Contains('\\') ? "\\" : "/";
+        string directory = DestinationDirectory.TrimEnd('\\', '/');
+        var destinations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            destinations[file.LogicalName] = directory + separator + SafeName(DatabaseName) + "_" + SafeName(file.LogicalName)
+                + Extension(file);
+        }
+
+        return destinations;
+    }
+
+    internal static string Extension(SqlServerBackupFileInfo file)
+    {
+        string original = file.OriginalPhysicalName ?? string.Empty;
+        int slash = Math.Max(original.LastIndexOf('\\'), original.LastIndexOf('/'));
+        string name = original.Substring(slash + 1);
+        int dot = name.LastIndexOf('.');
+        if (dot > 0 && name.Length - dot <= 5)
+        {
+            return name.Substring(dot);
+        }
+
+        return string.Equals(file.FileType, "L", StringComparison.OrdinalIgnoreCase) ? ".ldf"
+            : string.Equals(file.FileType, "D", StringComparison.OrdinalIgnoreCase) ? ".ndf"
+            : string.Empty;
+    }
+
+    internal static string SafeName(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        foreach (char c in value)
+        {
+            builder.Append(char.IsLetterOrDigit(c) || c == '_' || c == '-' || c == '.' ? c : '_');
+        }
+
+        return builder.ToString();
+    }
+}

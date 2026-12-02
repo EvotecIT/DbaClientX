@@ -2,6 +2,323 @@
 <helpItems schema="maml" xmlns="http://msh">
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
     <command:details>
+      <command:name>Backup-DbaXDatabase</command:name>
+      <command:verb>Backup</command:verb>
+      <command:noun>DbaXDatabase</command:noun>
+      <maml:description>
+        <maml:para>Backs up SQL Server databases to new, verified disk files.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Each backup goes to a new file with a generated name in a directory the SQL Server service can write to, uses CHECKSUM, and is verified with RESTORE VERIFYONLY before the result is returned. Existing files are never overwritten.</maml:para>
+      <maml:para>The path is resolved on the SQL Server host, not on the computer running PowerShell.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Backup-DbaXDatabase</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>CommandTimeout</maml:name>
+          <maml:description>
+            <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>CopyOnly</maml:name>
+          <maml:description>
+            <maml:para>Takes a copy-only backup, which leaves the differential base and log chain used by scheduled backups unchanged.&#xD;
+Not valid with differential backups.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Optional SQL authentication credential.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="None">
+          <maml:name>Database</maml:name>
+          <maml:description>
+            <maml:para>Databases to back up.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Password</maml:name>
+          <maml:description>
+            <maml:para>Optional password for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="BackupDirectory">
+          <maml:name>Path</maml:name>
+          <maml:description>
+            <maml:para>Existing directory, as seen by the SQL Server service account, that receives the backup files.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+          <maml:name>Server</maml:name>
+          <maml:description>
+            <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>TrustServerCertificate</maml:name>
+          <maml:description>
+            <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Type</maml:name>
+          <maml:description>
+            <maml:para>Full, Differential or Log. Defaults to Full.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SqlServerDiskBackupKind</command:parameterValue>
+          <command:parameterValueGroup>
+            <command:parameterValue required="false" variableLength="false">Full</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Log</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">Differential</command:parameterValue>
+          </command:parameterValueGroup>
+          <dev:type>
+            <maml:name>SqlServerDiskBackupKind</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Username</maml:name>
+          <maml:description>
+            <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>CommandTimeout</maml:name>
+        <maml:description>
+          <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>CopyOnly</maml:name>
+        <maml:description>
+          <maml:para>Takes a copy-only backup, which leaves the differential base and log chain used by scheduled backups unchanged.&#xD;
+Not valid with differential backups.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+        <maml:name>Credential</maml:name>
+        <maml:description>
+          <maml:para>Optional SQL authentication credential.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+        <dev:type>
+          <maml:name>PSCredential</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="1" aliases="None">
+        <maml:name>Database</maml:name>
+        <maml:description>
+          <maml:para>Databases to back up.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Password</maml:name>
+        <maml:description>
+          <maml:para>Optional password for SQL authentication.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="BackupDirectory">
+        <maml:name>Path</maml:name>
+        <maml:description>
+          <maml:para>Existing directory, as seen by the SQL Server service account, that receives the backup files.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+        <maml:name>Server</maml:name>
+        <maml:description>
+          <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>TrustServerCertificate</maml:name>
+        <maml:description>
+          <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Type</maml:name>
+        <maml:description>
+          <maml:para>Full, Differential or Log. Defaults to Full.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SqlServerDiskBackupKind</command:parameterValue>
+        <command:parameterValueGroup>
+          <command:parameterValue required="false" variableLength="false">Full</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Log</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">Differential</command:parameterValue>
+        </command:parameterValueGroup>
+        <dev:type>
+          <maml:name>SqlServerDiskBackupKind</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Username</maml:name>
+        <maml:description>
+          <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DBAClientX.SqlServerDiskBackupResult</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Take a copy-only full backup.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Backup-DbaXDatabase -SqlInstance sql01 -Database AppDb -Path 'D:\Backups' -CopyOnly</dev:code>
+        <dev:remarks>
+          <maml:para>Writes a copy-only full backup that does not change the differential base used by scheduled backups.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Back up the same database on several servers and verify the files again.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>'sql01', 'sql02' | Backup-DbaXDatabase -Database AppDb -Path 'D:\Backups' -CopyOnly | Test-DbaXBackup</dev:code>
+        <dev:remarks>
+          <maml:para>Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup or Restore-DbaXDatabase.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
       <command:name>ConvertTo-DbaXParameterMap</command:name>
       <command:verb>ConvertTo</command:verb>
       <command:noun>DbaXParameterMap</command:noun>
@@ -2824,7 +3141,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Optional SQL credential.</maml:para>
@@ -3058,7 +3375,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Optional SQL credential.</maml:para>
@@ -3981,7 +4298,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="Query">
         <maml:name>Invoke-DbaXMySql</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Credential for authentication.</maml:para>
@@ -4110,7 +4427,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Credential for authentication.</maml:para>
@@ -4316,7 +4633,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Invoke-DbaXMySqlNonQuery</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Credential for authentication.</maml:para>
@@ -4415,7 +4732,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Credential for authentication.</maml:para>
@@ -4564,7 +4881,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Invoke-DbaXMySqlScalar</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Credential for authentication.</maml:para>
@@ -4681,7 +4998,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Credential for authentication.</maml:para>
@@ -4855,7 +5172,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>MySQL credential.</maml:para>
@@ -4975,7 +5292,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>MySQL credential.</maml:para>
@@ -5121,7 +5438,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="DefaultCredentials">
         <maml:name>Invoke-DbaXNonQuery</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Optional SQL authentication credential.</maml:para>
@@ -5193,14 +5510,126 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="DBServer,SqlInstance,Instance">
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="named" aliases="DBServer,SqlInstance,Instance">
           <maml:name>Server</maml:name>
           <maml:description>
             <maml:para>Specifies the SQL Server instance.</maml:para>
           </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>TrustServerCertificate</maml:name>
+          <maml:description>
+            <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Username</maml:name>
+          <maml:description>
+            <maml:para>Optional user name for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+      <command:syntaxItem parameterSetName="File">
+        <maml:name>Invoke-DbaXNonQuery</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Optional SQL authentication credential.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Database</maml:name>
+          <maml:description>
+            <maml:para>Defines the target database.</maml:para>
+          </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
             <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="File,FilePath">
+          <maml:name>InputFile</maml:name>
+          <maml:description>
+            <maml:para>Script files to run, such as deployment scripts saved from SQL Server Management Studio. Lines with only GO&#xD;
+separate batches, as they do for -Query.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Parameters</maml:name>
+          <maml:description>
+            <maml:para>Provides parameters for the SQL command.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Hashtable</command:parameterValue>
+          <dev:type>
+            <maml:name>Hashtable</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Password</maml:name>
+          <maml:description>
+            <maml:para>Optional password for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>QueryTimeout</maml:name>
+          <maml:description>
+            <maml:para>Sets the command timeout in seconds. Specify 0 for no timeout.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="named" aliases="DBServer,SqlInstance,Instance">
+          <maml:name>Server</maml:name>
+          <maml:description>
+            <maml:para>Specifies the SQL Server instance.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -5232,7 +5661,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Optional SQL authentication credential.</maml:para>
@@ -5252,6 +5681,19 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
         <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
         <dev:type>
           <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="File,FilePath">
+        <maml:name>InputFile</maml:name>
+        <maml:description>
+          <maml:para>Script files to run, such as deployment scripts saved from SQL Server Management Studio. Lines with only GO&#xD;
+separate batches, as they do for -Query.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -5304,14 +5746,14 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="DBServer,SqlInstance,Instance">
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="named" aliases="DBServer,SqlInstance,Instance">
         <maml:name>Server</maml:name>
         <maml:description>
           <maml:para>Specifies the SQL Server instance.</maml:para>
         </maml:description>
-        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
         <dev:type>
-          <maml:name>String</maml:name>
+          <maml:name>String[]</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -5416,7 +5858,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Invoke-DbaXOracle</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Credential for authentication.</maml:para>
@@ -5545,7 +5987,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Credential for authentication.</maml:para>
@@ -5746,7 +6188,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Invoke-DbaXOracleNonQuery</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Credential for authentication.</maml:para>
@@ -5845,7 +6287,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Credential for authentication.</maml:para>
@@ -5990,7 +6432,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Invoke-DbaXOracleScalar</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Credential for authentication.</maml:para>
@@ -6107,7 +6549,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Credential for authentication.</maml:para>
@@ -6276,7 +6718,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Oracle credential.</maml:para>
@@ -6396,7 +6838,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Oracle credential.</maml:para>
@@ -6542,7 +6984,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="Query">
         <maml:name>Invoke-DbaXPostgreSql</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>The credential for authentication.</maml:para>
@@ -6671,7 +7113,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
       <command:syntaxItem parameterSetName="StoredProcedure">
         <maml:name>Invoke-DbaXPostgreSql</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>The credential for authentication.</maml:para>
@@ -6788,7 +7230,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>The credential for authentication.</maml:para>
@@ -6997,7 +7439,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Invoke-DbaXPostgreSqlNonQuery</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Credential for authentication.</maml:para>
@@ -7096,7 +7538,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Credential for authentication.</maml:para>
@@ -7232,6 +7674,285 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
     <command:details>
+      <command:name>Invoke-DbaXPostgreSqlScalar</command:name>
+      <command:verb>Invoke</command:verb>
+      <command:noun>DbaXPostgreSqlScalar</command:noun>
+      <maml:description>
+        <maml:para>Executes a scalar SQL query against PostgreSQL.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Runs a SQL statement and returns the first column of the first row, shaped by ReturnType.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Invoke-DbaXPostgreSqlScalar</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Credential for authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Database</maml:name>
+          <maml:description>
+            <maml:para>Defines the target database.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Parameters</maml:name>
+          <maml:description>
+            <maml:para>Provides parameters for the SQL command.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Hashtable</command:parameterValue>
+          <dev:type>
+            <maml:name>Hashtable</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Password</maml:name>
+          <maml:description>
+            <maml:para>Password for authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Query</maml:name>
+          <maml:description>
+            <maml:para>The SQL command to execute.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>QueryTimeout</maml:name>
+          <maml:description>
+            <maml:para>Sets the command timeout in seconds. Specify 0 for no timeout.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
+          <maml:name>ReturnType</maml:name>
+          <maml:description>
+            <maml:para>Selects the format of the returned value.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
+          <command:parameterValueGroup>
+            <command:parameterValue required="false" variableLength="false">DataSet</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DataTable</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DataRow</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">PSObject</command:parameterValue>
+          </command:parameterValueGroup>
+          <dev:type>
+            <maml:name>ReturnType</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="DBServer,SqlInstance,Instance">
+          <maml:name>Server</maml:name>
+          <maml:description>
+            <maml:para>Specifies the PostgreSQL server.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Username</maml:name>
+          <maml:description>
+            <maml:para>User name for authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+        <maml:name>Credential</maml:name>
+        <maml:description>
+          <maml:para>Credential for authentication.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+        <dev:type>
+          <maml:name>PSCredential</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Database</maml:name>
+        <maml:description>
+          <maml:para>Defines the target database.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Parameters</maml:name>
+        <maml:description>
+          <maml:para>Provides parameters for the SQL command.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Hashtable</command:parameterValue>
+        <dev:type>
+          <maml:name>Hashtable</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Password</maml:name>
+        <maml:description>
+          <maml:para>Password for authentication.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Query</maml:name>
+        <maml:description>
+          <maml:para>The SQL command to execute.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>QueryTimeout</maml:name>
+        <maml:description>
+          <maml:para>Sets the command timeout in seconds. Specify 0 for no timeout.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
+        <maml:name>ReturnType</maml:name>
+        <maml:description>
+          <maml:para>Selects the format of the returned value.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
+        <command:parameterValueGroup>
+          <command:parameterValue required="false" variableLength="false">DataSet</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">DataTable</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">DataRow</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">PSObject</command:parameterValue>
+        </command:parameterValueGroup>
+        <dev:type>
+          <maml:name>ReturnType</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="DBServer,SqlInstance,Instance">
+        <maml:name>Server</maml:name>
+        <maml:description>
+          <maml:para>Specifies the PostgreSQL server.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Username</maml:name>
+        <maml:description>
+          <maml:para>User name for authentication.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>None</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues />
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Count active users.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>$credential = Get-Credential 'app_reader'&#xD;
+            Invoke-DbaXPostgreSqlScalar -Server 'pg01' -Database 'app' -Credential $credential -Query @'&#xD;
+            SELECT COUNT(*)&#xD;
+            FROM users&#xD;
+            WHERE is_active;&#xD;
+            '@ -ReturnType PSObject</dev:code>
+        <dev:remarks>
+          <maml:para>Returns an object whose Value property holds the number of active users.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
       <command:name>Invoke-DbaXPostgreSqlTransaction</command:name>
       <command:verb>Invoke</command:verb>
       <command:noun>DbaXPostgreSqlTransaction</command:noun>
@@ -7257,7 +7978,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>PostgreSQL credential.</maml:para>
@@ -7377,7 +8098,7 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>PostgreSQL credential.</maml:para>
@@ -7524,6 +8245,18 @@ which is what SqlBulkCopy does without KeepNulls. By default NULL values are kep
       <command:syntaxItem parameterSetName="Query">
         <maml:name>Invoke-DbaXQuery</maml:name>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>AppendServerInstance</maml:name>
+          <maml:description>
+            <maml:para>Adds a SqlInstance property naming the server to every row, so results from several servers can be told apart.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>AsDataReader</maml:name>
           <maml:description>
             <maml:para>When enabled, returns one live reader that owns its command and connection until the caller disposes it.&#xD;
@@ -7536,7 +8269,7 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Optional SQL authentication credential.</maml:para>
@@ -7587,7 +8320,8 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>Query</maml:name>
           <maml:description>
-            <maml:para>The SQL statement to execute.</maml:para>
+            <maml:para>The SQL to execute. Lines with only GO (optionally followed by a repeat count) separate batches, as in SQL Server&#xD;
+Management Studio. Batches run in order, and a failing batch stops the rest on that server.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -7626,14 +8360,170 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="DBServer,SqlInstance,Instance">
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="named" aliases="DBServer,SqlInstance,Instance">
           <maml:name>Server</maml:name>
           <maml:description>
-            <maml:para>Specifies the SQL Server instance.</maml:para>
+            <maml:para>Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as&#xD;
+dbatools output, can also come from the pipeline.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Stream</maml:name>
+          <maml:description>
+            <maml:para>Streams results instead of buffering them.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>TrustServerCertificate</maml:name>
+          <maml:description>
+            <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Username</maml:name>
+          <maml:description>
+            <maml:para>Optional user name for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+      <command:syntaxItem parameterSetName="File">
+        <maml:name>Invoke-DbaXQuery</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>AppendServerInstance</maml:name>
+          <maml:description>
+            <maml:para>Adds a SqlInstance property naming the server to every row, so results from several servers can be told apart.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Optional SQL authentication credential.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Database</maml:name>
+          <maml:description>
+            <maml:para>Defines the database name.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
             <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="File,FilePath">
+          <maml:name>InputFile</maml:name>
+          <maml:description>
+            <maml:para>Script files to run, such as .sql files saved from SQL Server Management Studio. Lines with only GO separate&#xD;
+batches, as they do for -Query.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Parameters</maml:name>
+          <maml:description>
+            <maml:para>Provides additional parameters for the query or procedure.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Hashtable</command:parameterValue>
+          <dev:type>
+            <maml:name>Hashtable</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Password</maml:name>
+          <maml:description>
+            <maml:para>Optional password for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>QueryTimeout</maml:name>
+          <maml:description>
+            <maml:para>Sets the command timeout in seconds. Specify 0 for no timeout.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
+          <maml:name>ReturnType</maml:name>
+          <maml:description>
+            <maml:para>Selects the type of returned objects. Defaults to PSObject so an ordinary PowerShell query emits every row.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
+          <command:parameterValueGroup>
+            <command:parameterValue required="false" variableLength="false">DataSet</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DataTable</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DataRow</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">PSObject</command:parameterValue>
+          </command:parameterValueGroup>
+          <dev:type>
+            <maml:name>ReturnType</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="named" aliases="DBServer,SqlInstance,Instance">
+          <maml:name>Server</maml:name>
+          <maml:description>
+            <maml:para>Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as&#xD;
+dbatools output, can also come from the pipeline.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -7690,7 +8580,7 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Optional SQL authentication credential.</maml:para>
@@ -7741,7 +8631,8 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>Query</maml:name>
           <maml:description>
-            <maml:para>The SQL statement to execute.</maml:para>
+            <maml:para>The SQL to execute. Lines with only GO (optionally followed by a repeat count) separate batches, as in SQL Server&#xD;
+Management Studio. Batches run in order, and a failing batch stops the rest on that server.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -7762,14 +8653,15 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="DBServer,SqlInstance,Instance">
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="named" aliases="DBServer,SqlInstance,Instance">
           <maml:name>Server</maml:name>
           <maml:description>
-            <maml:para>Specifies the SQL Server instance.</maml:para>
+            <maml:para>Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as&#xD;
+dbatools output, can also come from the pipeline.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
           <dev:type>
-            <maml:name>String</maml:name>
+            <maml:name>String[]</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -7802,6 +8694,18 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
       <command:syntaxItem parameterSetName="StoredProcedure">
         <maml:name>Invoke-DbaXQuery</maml:name>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>AppendServerInstance</maml:name>
+          <maml:description>
+            <maml:para>Adds a SqlInstance property naming the server to every row, so results from several servers can be told apart.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Optional SQL authentication credential.</maml:para>
@@ -7879,14 +8783,15 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="DBServer,SqlInstance,Instance">
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="named" aliases="DBServer,SqlInstance,Instance">
           <maml:name>Server</maml:name>
           <maml:description>
-            <maml:para>Specifies the SQL Server instance.</maml:para>
+            <maml:para>Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as&#xD;
+dbatools output, can also come from the pipeline.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
           <dev:type>
-            <maml:name>String</maml:name>
+            <maml:name>String[]</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -7943,6 +8848,18 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
     </command:syntax>
     <command:parameters>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>AppendServerInstance</maml:name>
+        <maml:description>
+          <maml:para>Adds a SqlInstance property naming the server to every row, so results from several servers can be told apart.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
         <maml:name>AsDataReader</maml:name>
         <maml:description>
           <maml:para>When enabled, returns one live reader that owns its command and connection until the caller disposes it.&#xD;
@@ -7955,7 +8872,7 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Optional SQL authentication credential.</maml:para>
@@ -7975,6 +8892,19 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
         <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
         <dev:type>
           <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="File,FilePath">
+        <maml:name>InputFile</maml:name>
+        <maml:description>
+          <maml:para>Script files to run, such as .sql files saved from SQL Server Management Studio. Lines with only GO separate&#xD;
+batches, as they do for -Query.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -8006,7 +8936,8 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
         <maml:name>Query</maml:name>
         <maml:description>
-          <maml:para>The SQL statement to execute.</maml:para>
+          <maml:para>The SQL to execute. Lines with only GO (optionally followed by a repeat count) separate batches, as in SQL Server&#xD;
+Management Studio. Batches run in order, and a failing batch stops the rest on that server.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -8045,14 +8976,15 @@ A disabled switch remains compatible with ordinary buffered query options.</maml
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="DBServer,SqlInstance,Instance">
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="named" aliases="DBServer,SqlInstance,Instance">
         <maml:name>Server</maml:name>
         <maml:description>
-          <maml:para>Specifies the SQL Server instance.</maml:para>
+          <maml:para>Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as&#xD;
+dbatools output, can also come from the pipeline.</maml:para>
         </maml:description>
-        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
         <dev:type>
-          <maml:name>String</maml:name>
+          <maml:name>String[]</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
@@ -8962,6 +9894,333 @@ source between steps, so writers never wait for more than one step, but every wr
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
     <command:details>
+      <command:name>Invoke-DbaXSQLiteNonQuery</command:name>
+      <command:verb>Invoke</command:verb>
+      <command:noun>DbaXSQLiteNonQuery</command:noun>
+      <maml:description>
+        <maml:para>Executes a SQL command against a SQLite database and returns the number of affected rows.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Use it for INSERT, UPDATE, DELETE and schema changes; the database file is created when it does not exist.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Invoke-DbaXSQLiteNonQuery</maml:name>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Database</maml:name>
+          <maml:description>
+            <maml:para>Path to the SQLite database file.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Parameters</maml:name>
+          <maml:description>
+            <maml:para>Provides parameters for the SQL command.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Hashtable</command:parameterValue>
+          <dev:type>
+            <maml:name>Hashtable</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Query</maml:name>
+          <maml:description>
+            <maml:para>The SQL command to execute.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>QueryTimeout</maml:name>
+          <maml:description>
+            <maml:para>Sets the command timeout in seconds. Specify 0 for no timeout.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Database</maml:name>
+        <maml:description>
+          <maml:para>Path to the SQLite database file.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Parameters</maml:name>
+        <maml:description>
+          <maml:para>Provides parameters for the SQL command.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Hashtable</command:parameterValue>
+        <dev:type>
+          <maml:name>Hashtable</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Query</maml:name>
+        <maml:description>
+          <maml:para>The SQL command to execute.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>QueryTimeout</maml:name>
+        <maml:description>
+          <maml:para>Sets the command timeout in seconds. Specify 0 for no timeout.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>None</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Int32</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Create a table and add a row.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Invoke-DbaXSQLiteNonQuery -Database 'C:\Data\app.db' -Query 'CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)'&#xD;
+            Invoke-DbaXSQLiteNonQuery -Database 'C:\Data\app.db' -Query 'INSERT INTO users (name) VALUES (@name)' -Parameters @{ name = 'Ada' }</dev:code>
+        <dev:remarks>
+          <maml:para>Returns 0 for the CREATE TABLE statement and 1 for the inserted row.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
+      <command:name>Invoke-DbaXSQLiteScalar</command:name>
+      <command:verb>Invoke</command:verb>
+      <command:noun>DbaXSQLiteScalar</command:noun>
+      <maml:description>
+        <maml:para>Executes a scalar SQL query against a SQLite database.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Runs a SQL statement and returns the first column of the first row, shaped by ReturnType.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Invoke-DbaXSQLiteScalar</maml:name>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Database</maml:name>
+          <maml:description>
+            <maml:para>Path to the SQLite database file.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Parameters</maml:name>
+          <maml:description>
+            <maml:para>Provides parameters for the SQL command.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Hashtable</command:parameterValue>
+          <dev:type>
+            <maml:name>Hashtable</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Query</maml:name>
+          <maml:description>
+            <maml:para>The SQL command to execute.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>QueryTimeout</maml:name>
+          <maml:description>
+            <maml:para>Sets the command timeout in seconds. Specify 0 for no timeout.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
+          <maml:name>ReturnType</maml:name>
+          <maml:description>
+            <maml:para>Selects the format of the returned value.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
+          <command:parameterValueGroup>
+            <command:parameterValue required="false" variableLength="false">DataSet</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DataTable</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">DataRow</command:parameterValue>
+            <command:parameterValue required="false" variableLength="false">PSObject</command:parameterValue>
+          </command:parameterValueGroup>
+          <dev:type>
+            <maml:name>ReturnType</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Database</maml:name>
+        <maml:description>
+          <maml:para>Path to the SQLite database file.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Parameters</maml:name>
+        <maml:description>
+          <maml:para>Provides parameters for the SQL command.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Hashtable</command:parameterValue>
+        <dev:type>
+          <maml:name>Hashtable</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Query</maml:name>
+        <maml:description>
+          <maml:para>The SQL command to execute.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>QueryTimeout</maml:name>
+        <maml:description>
+          <maml:para>Sets the command timeout in seconds. Specify 0 for no timeout.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
+        <maml:name>ReturnType</maml:name>
+        <maml:description>
+          <maml:para>Selects the format of the returned value.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
+        <command:parameterValueGroup>
+          <command:parameterValue required="false" variableLength="false">DataSet</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">DataTable</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">DataRow</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">PSObject</command:parameterValue>
+        </command:parameterValueGroup>
+        <dev:type>
+          <maml:name>ReturnType</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>None</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues />
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Count rows in a table.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>(Invoke-DbaXSQLiteScalar -Database 'C:\Data\app.db' -Query 'SELECT COUNT(*) FROM users' -ReturnType PSObject).Value</dev:code>
+        <dev:remarks>
+          <maml:para>Returns the number of rows in the users table.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
       <command:name>Invoke-DbaXSQLiteTransaction</command:name>
       <command:verb>Invoke</command:verb>
       <command:noun>DbaXSQLiteTransaction</command:noun>
@@ -9432,7 +10691,7 @@ source between steps, so writers never wait for more than one step, but every wr
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Optional SQL authentication credential.</maml:para>
@@ -9552,7 +10811,7 @@ source between steps, so writers never wait for more than one step, but every wr
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Optional SQL authentication credential.</maml:para>
@@ -9733,7 +10992,7 @@ source between steps, so writers never wait for more than one step, but every wr
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
           <maml:name>Credential</maml:name>
           <maml:description>
             <maml:para>Optional credential used instead of Username and Password.</maml:para>
@@ -9899,7 +11158,7 @@ source between steps, so writers never wait for more than one step, but every wr
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
         <maml:name>Credential</maml:name>
         <maml:description>
           <maml:para>Optional credential used instead of Username and Password.</maml:para>
@@ -11339,6 +12598,643 @@ source between steps, so writers never wait for more than one step, but every wr
   </command:command>
   <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
     <command:details>
+      <command:name>Restore-DbaXDatabase</command:name>
+      <command:verb>Restore</command:verb>
+      <command:noun>DbaXDatabase</command:noun>
+      <maml:description>
+        <maml:para>Restores a SQL Server backup file as a new database.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Reads and verifies the backup, places each database file in the destination you choose, and restores it under a new name. It never uses REPLACE, so an existing database is never overwritten; the restore fails if the name or files are already in use.</maml:para>
+      <maml:para>Paths are resolved on the SQL Server host. The restored database is left in place for your checks; remove it yourself when you no longer need it.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="Directory">
+        <maml:name>Restore-DbaXDatabase</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>CommandTimeout</maml:name>
+          <maml:description>
+            <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Optional SQL authentication credential.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="RestoredDatabaseName,AsNew">
+          <maml:name>DatabaseName</maml:name>
+          <maml:description>
+            <maml:para>Name of the new database. It must not exist yet.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>DestinationDirectory</maml:name>
+          <maml:description>
+            <maml:para>Existing directory, as seen by the SQL Server service account, for every restored file. Files are named&#xD;
+after the new database and each logical file name.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Password</maml:name>
+          <maml:description>
+            <maml:para>Optional password for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByPropertyName)" position="1" aliases="ServerBackupPath,FullName">
+          <maml:name>Path</maml:name>
+          <maml:description>
+            <maml:para>Backup file, as seen by the SQL Server service account.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+          <maml:name>Server</maml:name>
+          <maml:description>
+            <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>TrustServerCertificate</maml:name>
+          <maml:description>
+            <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Username</maml:name>
+          <maml:description>
+            <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+      <command:syntaxItem parameterSetName="Map">
+        <maml:name>Restore-DbaXDatabase</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>CommandTimeout</maml:name>
+          <maml:description>
+            <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Optional SQL authentication credential.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="RestoredDatabaseName,AsNew">
+          <maml:name>DatabaseName</maml:name>
+          <maml:description>
+            <maml:para>Name of the new database. It must not exist yet.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>FileMapping</maml:name>
+          <maml:description>
+            <maml:para>Full destination path for each logical file in the backup, keyed by logical file name.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">Hashtable</command:parameterValue>
+          <dev:type>
+            <maml:name>Hashtable</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Password</maml:name>
+          <maml:description>
+            <maml:para>Optional password for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByPropertyName)" position="1" aliases="ServerBackupPath,FullName">
+          <maml:name>Path</maml:name>
+          <maml:description>
+            <maml:para>Backup file, as seen by the SQL Server service account.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+          <maml:name>Server</maml:name>
+          <maml:description>
+            <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>TrustServerCertificate</maml:name>
+          <maml:description>
+            <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Username</maml:name>
+          <maml:description>
+            <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>CommandTimeout</maml:name>
+        <maml:description>
+          <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+        <maml:name>Credential</maml:name>
+        <maml:description>
+          <maml:para>Optional SQL authentication credential.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+        <dev:type>
+          <maml:name>PSCredential</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="2" aliases="RestoredDatabaseName,AsNew">
+        <maml:name>DatabaseName</maml:name>
+        <maml:description>
+          <maml:para>Name of the new database. It must not exist yet.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>DestinationDirectory</maml:name>
+        <maml:description>
+          <maml:para>Existing directory, as seen by the SQL Server service account, for every restored file. Files are named&#xD;
+after the new database and each logical file name.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>FileMapping</maml:name>
+        <maml:description>
+          <maml:para>Full destination path for each logical file in the backup, keyed by logical file name.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Hashtable</command:parameterValue>
+        <dev:type>
+          <maml:name>Hashtable</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Password</maml:name>
+        <maml:description>
+          <maml:para>Optional password for SQL authentication.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByPropertyName)" position="1" aliases="ServerBackupPath,FullName">
+        <maml:name>Path</maml:name>
+        <maml:description>
+          <maml:para>Backup file, as seen by the SQL Server service account.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+        <maml:name>Server</maml:name>
+        <maml:description>
+          <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>TrustServerCertificate</maml:name>
+        <maml:description>
+          <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Username</maml:name>
+        <maml:description>
+          <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String</maml:name>
+        </dev:type>
+      </command:inputType>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DBAClientX.SqlServerRestorePlan</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Restore last night's backup as a copy for testing.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Restore-DbaXDatabase -SqlInstance sql01 -Path 'D:\Backups\AppDb.bak' -DatabaseName AppDb_Test -DestinationDirectory 'D:\Data'</dev:code>
+        <dev:remarks>
+          <maml:para>Creates AppDb_Test with its data and log files in D:\Data, named after the new database and each logical file.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Back up, restore as new and check integrity in one pipeline.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Backup-DbaXDatabase -SqlInstance sql01 -Database AppDb -Path 'D:\Backups' -CopyOnly |&#xD;
+                Restore-DbaXDatabase -DatabaseName AppDb_Verify -DestinationDirectory 'D:\Data' |&#xD;
+                Test-DbaXDatabaseIntegrity</dev:code>
+        <dev:remarks>
+          <maml:para>The restore result carries SqlInstance and the new database name, so it can be piped on.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
+      <command:name>Test-DbaXBackup</command:name>
+      <command:verb>Test</command:verb>
+      <command:noun>DbaXBackup</command:noun>
+      <maml:description>
+        <maml:para>Verifies SQL Server backup files and returns their headers.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Runs RESTORE VERIFYONLY WITH CHECKSUM against each file and reads its backup header. A verified file is readable and its checksums are valid; this is not a test restore and does not check database integrity. Use Restore-DbaXDatabase and Test-DbaXDatabaseIntegrity for that.</maml:para>
+      <maml:para>Paths are resolved on the SQL Server host.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Test-DbaXBackup</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>CommandTimeout</maml:name>
+          <maml:description>
+            <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Optional SQL authentication credential.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Password</maml:name>
+          <maml:description>
+            <maml:para>Optional password for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByPropertyName)" position="1" aliases="ServerBackupPath,FullName">
+          <maml:name>Path</maml:name>
+          <maml:description>
+            <maml:para>Backup files, as seen by the SQL Server service account.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+          <maml:name>Server</maml:name>
+          <maml:description>
+            <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>TrustServerCertificate</maml:name>
+          <maml:description>
+            <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Username</maml:name>
+          <maml:description>
+            <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>CommandTimeout</maml:name>
+        <maml:description>
+          <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+        <maml:name>Credential</maml:name>
+        <maml:description>
+          <maml:para>Optional SQL authentication credential.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+        <dev:type>
+          <maml:name>PSCredential</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Password</maml:name>
+        <maml:description>
+          <maml:para>Optional password for SQL authentication.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByPropertyName)" position="1" aliases="ServerBackupPath,FullName">
+        <maml:name>Path</maml:name>
+        <maml:description>
+          <maml:para>Backup files, as seen by the SQL Server service account.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+        <maml:name>Server</maml:name>
+        <maml:description>
+          <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>TrustServerCertificate</maml:name>
+        <maml:description>
+          <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Username</maml:name>
+        <maml:description>
+          <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DBAClientX.SqlServerDiskBackupHeader</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Verify a backup file.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Test-DbaXBackup -SqlInstance sql01 -Path 'D:\Backups\AppDb.bak'</dev:code>
+        <dev:remarks>
+          <maml:para>Returns the database name, backup type, copy-only flag and backup set identity once the file verifies.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
       <command:name>Test-DbaXConnection</command:name>
       <command:verb>Test</command:verb>
       <command:noun>DbaXConnection</command:noun>
@@ -11488,6 +13384,311 @@ source between steps, so writers never wait for more than one step, but every wr
         <dev:code>Test-DbaXConnection -Provider SqlServer -ConnectionString 'Server=.;Database=master;Integrated Security=True;Encrypt=True;TrustServerCertificate=True' -Detailed</dev:code>
         <dev:remarks>
           <maml:para>Returns validation and ping details for the supplied SQL Server connection string.</maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks />
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10">
+    <command:details>
+      <command:name>Test-DbaXDatabaseIntegrity</command:name>
+      <command:verb>Test</command:verb>
+      <command:noun>DbaXDatabaseIntegrity</command:noun>
+      <maml:description>
+        <maml:para>Runs DBCC CHECKDB against SQL Server databases.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Returns one result per database with the issue count, the first issues found and how long the check took. No repair option is ever used. CHECKDB can use substantial CPU, I/O and tempdb space, so schedule it as you would any integrity check.</maml:para>
+      <maml:para>Issue messages are left out unless -IncludeMessage is set, because they can contain data values.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem parameterSetName="__AllParameterSets">
+        <maml:name>Test-DbaXDatabaseIntegrity</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>CommandTimeout</maml:name>
+          <maml:description>
+            <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+          <maml:name>Credential</maml:name>
+          <maml:description>
+            <maml:para>Optional SQL authentication credential.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+          <dev:type>
+            <maml:name>PSCredential</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByPropertyName)" position="1" aliases="TargetDatabaseName,Name">
+          <maml:name>Database</maml:name>
+          <maml:description>
+            <maml:para>Databases to check.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>IncludeMessage</maml:name>
+          <maml:description>
+            <maml:para>Includes the text of each issue CHECKDB reports.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>MaxIssues</maml:name>
+          <maml:description>
+            <maml:para>Most issues to return for each database. Defaults to 1000; the issue count is always complete.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Password</maml:name>
+          <maml:description>
+            <maml:para>Optional password for SQL authentication.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>PhysicalOnly</maml:name>
+          <maml:description>
+            <maml:para>Runs CHECKDB WITH PHYSICAL_ONLY.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+          <maml:name>Server</maml:name>
+          <maml:description>
+            <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>TrustServerCertificate</maml:name>
+          <maml:description>
+            <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+          <maml:name>Username</maml:name>
+          <maml:description>
+            <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>CommandTimeout</maml:name>
+        <maml:description>
+          <maml:para>Timeout in seconds for each command. Defaults to one hour.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="SqlCredential">
+        <maml:name>Credential</maml:name>
+        <maml:description>
+          <maml:para>Optional SQL authentication credential.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">PSCredential</command:parameterValue>
+        <dev:type>
+          <maml:name>PSCredential</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByPropertyName)" position="1" aliases="TargetDatabaseName,Name">
+        <maml:name>Database</maml:name>
+        <maml:description>
+          <maml:para>Databases to check.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>IncludeMessage</maml:name>
+        <maml:description>
+          <maml:para>Includes the text of each issue CHECKDB reports.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>MaxIssues</maml:name>
+        <maml:description>
+          <maml:para>Most issues to return for each database. Defaults to 1000; the issue count is always complete.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Password</maml:name>
+        <maml:description>
+          <maml:para>Optional password for SQL authentication.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>PhysicalOnly</maml:name>
+        <maml:description>
+          <maml:para>Runs CHECKDB WITH PHYSICAL_ONLY.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByValue, ByPropertyName)" position="0" aliases="SqlInstance,Instance,DBServer">
+        <maml:name>Server</maml:name>
+        <maml:description>
+          <maml:para>SQL Server instance. Instance names, and objects with a SqlInstance property such as the output of&#xD;
+these cmdlets or dbatools, can come from the pipeline.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>TrustServerCertificate</maml:name>
+        <maml:description>
+          <maml:para>Trusts the SQL Server TLS certificate without validating the certificate chain.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <maml:name>Username</maml:name>
+        <maml:description>
+          <maml:para>Optional user name for SQL authentication. Windows authentication is used when no credential is given.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String[]</maml:name>
+        </dev:type>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>DBAClientX.SqlServerIntegrityCheckResult</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert>
+        <maml:para></maml:para>
+      </maml:alert>
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>Check one database.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>Test-DbaXDatabaseIntegrity -SqlInstance sql01 -Database AppDb</dev:code>
+        <dev:remarks>
+          <maml:para>Succeeded is true when CHECKDB reported no issues.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Run a faster physical-only check on several servers.</maml:title>
+        <maml:introduction>
+          <maml:para>PS&gt; </maml:para>
+        </maml:introduction>
+        <dev:code>'sql01', 'sql02' | Test-DbaXDatabaseIntegrity -Database AppDb -PhysicalOnly</dev:code>
+        <dev:remarks>
+          <maml:para>Physical-only checks read every page but skip logical consistency checks.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>

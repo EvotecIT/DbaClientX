@@ -2,14 +2,17 @@
 Module Name: DbaClientX
 Module Guid: c22cc272-c829-49e2-aaa1-58d3c36edb94
 Download Help Link: https://github.com/EvotecIT/DbaClientX
-Help Version: 1.0.18
+Help Version: 1.0.24
 Locale: en-US
 ---
 # DbaClientX Module
 ## Description
-Simple project to query Sql Server and other databases using PowerShell
+Query, stream and move data in SQL Server, PostgreSQL, MySQL, Oracle and SQLite from Windows PowerShell 5.1 and PowerShell 7: streaming results, fast bulk copy, SSMS-style GO scripts across many servers, metadata and plan-first table copies.
 
 ## DbaClientX Cmdlets
+### [Backup-DbaXDatabase](Backup-DbaXDatabase.md)
+Backs up SQL Server databases to new, verified disk files.
+
 ### [ConvertTo-DbaXParameterMap](ConvertTo-DbaXParameterMap.md)
 Converts objects into provider parameter dictionaries using the DbaClientX parameter mapper.
 
@@ -76,6 +79,9 @@ Invokes commands against a PostgreSQL database.
 ### [Invoke-DbaXPostgreSqlNonQuery](Invoke-DbaXPostgreSqlNonQuery.md)
 Executes a non-query SQL command against PostgreSQL.
 
+### [Invoke-DbaXPostgreSqlScalar](Invoke-DbaXPostgreSqlScalar.md)
+Executes a scalar SQL query against PostgreSQL.
+
 ### [Invoke-DbaXPostgreSqlTransaction](Invoke-DbaXPostgreSqlTransaction.md)
 Runs a script block inside a PostgreSQL transaction.
 
@@ -90,6 +96,12 @@ Invokes a query against a SQLite database.
 
 ### [Invoke-DbaXSQLiteMaintenance](Invoke-DbaXSQLiteMaintenance.md)
 Runs SQLite maintenance operations through the DbaClientX SQLite provider.
+
+### [Invoke-DbaXSQLiteNonQuery](Invoke-DbaXSQLiteNonQuery.md)
+Executes a SQL command against a SQLite database and returns the number of affected rows.
+
+### [Invoke-DbaXSQLiteScalar](Invoke-DbaXSQLiteScalar.md)
+Executes a scalar SQL query against a SQLite database.
 
 ### [Invoke-DbaXSQLiteTransaction](Invoke-DbaXSQLiteTransaction.md)
 Runs a script block inside a SQLite transaction.
@@ -112,8 +124,17 @@ Creates a DbaClientX table-copy definition.
 ### [New-DbaXTableCopyPlan](New-DbaXTableCopyPlan.md)
 Builds a table-copy plan from supplied DbaClientX metadata objects.
 
+### [Restore-DbaXDatabase](Restore-DbaXDatabase.md)
+Restores a SQL Server backup file as a new database.
+
+### [Test-DbaXBackup](Test-DbaXBackup.md)
+Verifies SQL Server backup files and returns their headers.
+
 ### [Test-DbaXConnection](Test-DbaXConnection.md)
 Validates and optionally pings a DbaClientX provider connection string.
+
+### [Test-DbaXDatabaseIntegrity](Test-DbaXDatabaseIntegrity.md)
+Runs DBCC CHECKDB against SQL Server databases.
 
 ### [Write-DbaXAzureTableEntity](Write-DbaXAzureTableEntity.md)
 Writes PowerShell pipeline objects to Azure Tables in partition-safe transactions.

@@ -55,7 +55,7 @@ The credential for authentication.
 ```yaml
 Type: PSCredential
 Parameter Sets: Query, StoredProcedure
-Aliases: None
+Aliases: SqlCredential
 Possible values:
 
 Required: False
