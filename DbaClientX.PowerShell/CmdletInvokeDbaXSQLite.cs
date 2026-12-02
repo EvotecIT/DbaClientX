@@ -126,7 +126,12 @@ public sealed class CmdletInvokeDbaXSQLite : AsyncPSCmdlet {
             }
 #else
             if (Stream.IsPresent) {
-                throw new NotSupportedException("Streaming is not supported on this platform.");
+                await DbaXReaderStream.WriteAsync(
+                    () => ReadOnly.IsPresent
+                        ? sqlite.QueryReaderWithConnectionStringAsync(connectionString, Query, parameters, cancellationToken: CancelToken)
+                        : sqlite.QueryReaderAsync(Database, Query, parameters, cancellationToken: CancelToken),
+                    ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                return;
             }
 #endif
             var result = ReadOnly.IsPresent

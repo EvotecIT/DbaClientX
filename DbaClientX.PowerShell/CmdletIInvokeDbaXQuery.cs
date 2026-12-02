@@ -193,11 +193,6 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                     return;
                 }
             }
-#else
-            if (Stream.IsPresent)
-            {
-                throw new NotSupportedException("Streaming is not supported on this platform.");
-            }
 #endif
 
             object? result;
@@ -258,6 +253,24 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
             {
                 return;
             }
+
+#if !(NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER)
+            if (Stream.IsPresent)
+            {
+                if (string.IsNullOrEmpty(StoredProcedure))
+                {
+                    using var readerSqlServer = CreateSqlServer();
+                    await DbaXReaderStream.WriteAsync(
+                        () => readerSqlServer.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                        ReturnType,
+                        WriteObject,
+                        CancelToken).ConfigureAwait(false);
+                    return;
+                }
+
+                WriteWarning("Windows PowerShell 5.1 reads stored procedure results in full; PowerShell 7 streams them.");
+            }
+#endif
 
             if (ReturnType == ReturnType.PSObject && string.IsNullOrEmpty(StoredProcedure))
             {

@@ -130,8 +130,54 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
                 throw new PSArgumentException($"Provider '{Provider}' is not supported.", nameof(Provider));
         }
 #else
-        await Task.Yield();
-        throw new NotSupportedException("Streaming is not supported on this platform.");
+        // Windows PowerShell 5.1: the providers expose owned readers here, so rows stream through them.
+        var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
+        switch (Provider)
+        {
+            case DbaXProvider.SqlServer:
+                using (var client = ConfigureClient(new DBAClientX.SqlServer { ReturnType = ReturnType }))
+                {
+                    await DbaXReaderStream.WriteAsync(
+                        () => client.QueryReaderAsync(ConnectionString, Query, parameters, cancellationToken: CancelToken),
+                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                }
+                break;
+            case DbaXProvider.PostgreSql:
+                using (var client = ConfigureClient(new DBAClientX.PostgreSql { ReturnType = ReturnType }))
+                {
+                    await DbaXReaderStream.WriteAsync(
+                        () => client.QueryReaderAsync(ConnectionString, Query, parameters, cancellationToken: CancelToken),
+                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                }
+                break;
+            case DbaXProvider.MySql:
+                using (var client = ConfigureClient(new DBAClientX.MySql { ReturnType = ReturnType }))
+                {
+                    await DbaXReaderStream.WriteAsync(
+                        () => client.QueryReaderAsync(ConnectionString, Query, parameters, cancellationToken: CancelToken),
+                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                }
+                break;
+            case DbaXProvider.Oracle:
+                using (var client = ConfigureClient(new DBAClientX.Oracle { ReturnType = ReturnType }))
+                {
+                    await DbaXReaderStream.WriteAsync(
+                        () => client.QueryReaderAsync(ConnectionString, Query, parameters, cancellationToken: CancelToken),
+                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                }
+                break;
+            case DbaXProvider.SQLite:
+                using (var client = ConfigureClient(new DBAClientX.SQLite { ReturnType = ReturnType }))
+                {
+                    var connectionString = DbaXProviderHelpers.GetValidatedSQLiteConnectionString(ConnectionString);
+                    await DbaXReaderStream.WriteAsync(
+                        () => client.QueryReaderWithConnectionStringAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                        ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                }
+                break;
+            default:
+                throw new PSArgumentException($"Provider '{Provider}' is not supported.", nameof(Provider));
+        }
 #endif
     }
 

@@ -139,7 +139,10 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
             }
 #else
             if (Stream.IsPresent) {
-                throw new NotSupportedException("Streaming is not supported on this platform.");
+                await DbaXReaderStream.WriteAsync(
+                    () => postgreSql.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                    ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                return;
             }
 #endif
             object? result;

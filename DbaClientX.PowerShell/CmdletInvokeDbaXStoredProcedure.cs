@@ -96,7 +96,7 @@ public sealed class CmdletInvokeDbaXStoredProcedure : AsyncPSCmdlet
 #else
         if (Stream.IsPresent)
         {
-            throw new NotSupportedException("Streaming is not supported on this platform.");
+            WriteWarning("Windows PowerShell 5.1 reads stored procedure results in full; PowerShell 7 streams them.");
         }
 #endif
 

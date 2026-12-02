@@ -127,7 +127,11 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
             }
 #else
             if (Stream.IsPresent) {
-                throw new NotSupportedException("Streaming is not supported on this platform.");
+                using var readerOracle = CreateOracle();
+                await DbaXReaderStream.WriteAsync(
+                    () => readerOracle.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                    ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                return;
             }
 #endif
             object? result;

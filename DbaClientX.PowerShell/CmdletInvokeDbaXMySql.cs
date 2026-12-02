@@ -129,7 +129,10 @@ public sealed class CmdletInvokeDbaXMySql : AsyncPSCmdlet {
             }
 #else
             if (Stream.IsPresent) {
-                throw new NotSupportedException("Streaming is not supported on this platform.");
+                await DbaXReaderStream.WriteAsync(
+                    () => mySql.QueryReaderAsync(connectionString, Query, parameters, cancellationToken: CancelToken),
+                    ReturnType, WriteObject, CancelToken).ConfigureAwait(false);
+                return;
             }
 #endif
             object? result;
