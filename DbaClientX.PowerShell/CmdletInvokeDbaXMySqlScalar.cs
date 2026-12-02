@@ -59,6 +59,7 @@ public sealed class CmdletInvokeDbaXMySqlScalar : AsyncPSCmdlet {
 
     /// <summary>Credential for authentication.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 
@@ -98,43 +99,9 @@ public sealed class CmdletInvokeDbaXMySqlScalar : AsyncPSCmdlet {
             {
                 result = await mySql.ExecuteScalarAsync(Server, Database, resolvedUsername, resolvedPassword, Query, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             }
-            switch (ReturnType) {
-                case ReturnType.DataTable:
-                    WriteObject(CreateScalarTable(result));
-                    break;
-                case ReturnType.DataSet:
-                    WriteObject(CreateScalarDataSet(result));
-                    break;
-                case ReturnType.PSObject:
-                    var psObj = new PSObject();
-                    psObj.Members.Add(new PSNoteProperty("Value", result));
-                    WriteObject(psObj);
-                    break;
-                default:
-                    WriteObject(CreateScalarRow(result));
-                    break;
-            }
+            DbaXScalarWriter.Write(result, ReturnType, WriteObject);
         } catch (Exception ex) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXMySqlScalar", Database, Query);
         }
     }
-
-    private static DataSet CreateScalarDataSet(object? result)
-    {
-        var set = new DataSet();
-        set.Tables.Add(CreateScalarTable(result));
-        return set;
-    }
-
-    private static DataTable CreateScalarTable(object? result)
-    {
-        var table = new DataTable();
-        table.Columns.Add("Value", result?.GetType() ?? typeof(object));
-        var row = table.NewRow();
-        row[0] = result;
-        table.Rows.Add(row);
-        return table;
-    }
-
-    private static DataRow CreateScalarRow(object? result) => CreateScalarTable(result).Rows[0];
 }

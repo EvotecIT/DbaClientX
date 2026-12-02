@@ -90,6 +90,7 @@ public sealed class CmdletInvokeDbaXMySql : AsyncPSCmdlet {
 
     /// <summary>Credential for authentication.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

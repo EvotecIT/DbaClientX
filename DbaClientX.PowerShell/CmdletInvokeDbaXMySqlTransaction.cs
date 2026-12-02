@@ -36,6 +36,7 @@ public sealed class CmdletInvokeDbaXMySqlTransaction : PSCmdlet
 
     /// <summary>MySQL credential.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

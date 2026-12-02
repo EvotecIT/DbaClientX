@@ -163,6 +163,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

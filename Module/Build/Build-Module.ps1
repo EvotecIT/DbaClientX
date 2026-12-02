@@ -21,9 +21,9 @@ Build-Module -ModuleName 'DbaClientX' -NoInteractive {
         Author               = 'Przemyslaw Klys'
         CompanyName          = 'Evotec'
         Copyright            = "(c) 2011 - $((Get-Date).Year) Przemyslaw Klys @ Evotec. All rights reserved."
-        Description          = 'Simple project to query Sql Server and other databases using PowerShell'
+        Description          = 'Query, stream and move data in SQL Server, PostgreSQL, MySQL, Oracle and SQLite from Windows PowerShell 5.1 and PowerShell 7: streaming results, fast bulk copy, SSMS-style GO scripts across many servers, metadata and plan-first table copies.'
         PowerShellVersion    = '5.1'
-        Tags                 = @('Windows', 'MacOS', 'Linux')
+        Tags                 = @('SqlServer', 'SQL', 'PostgreSQL', 'MySQL', 'MariaDB', 'Oracle', 'SQLite', 'Database', 'DBA', 'BulkCopy', 'ETL', 'Windows', 'MacOS', 'Linux')
         ProjectUri           = 'https://github.com/EvotecIT/DbaClientX'
     }
     New-ConfigurationManifest @Manifest
@@ -115,6 +115,22 @@ Build-Module -ModuleName 'DbaClientX' -NoInteractive {
             'DBAClientX.PowerShell'
         )
         NETHandleRuntimes                    = $true
+        # Native SQLite builds for platforms no PowerShell host runs on; Windows, macOS and Linux x64/arm stay.
+        NETExcludeLibraryFilter              = @(
+            'runtimes*android-*'
+            'runtimes*ios*'
+            'runtimes*tvos*'
+            'runtimes*maccatalyst-*'
+            'runtimes*browser-*'
+            'runtimes*linux-armel*'
+            'runtimes*linux-mips64*'
+            'runtimes*linux-ppc64le*'
+            'runtimes*linux-riscv64*'
+            'runtimes*linux-musl-riscv64*'
+            'runtimes*linux-s390x*'
+            'runtimes*linux-musl-s390x*'
+            'runtimes*linux-x86*'
+        )
         NETIgnoreLibraryOnLoad               = @(
             'Microsoft.Data.SqlClient.SNI.arm64.dll'
             'Microsoft.Data.SqlClient.SNI.dll'

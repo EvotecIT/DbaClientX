@@ -39,4 +39,18 @@ describe 'Invoke-DbaXSQLite cmdlet' {
         $rows[0] | Should -BeOfType System.Data.DataRow
         $rows[0].mixed | Should -Be 'text'
     }
+
+    it 'runs non-query and scalar commands' {
+        $path = Join-Path $TestDrive 'scalar.db'
+        Invoke-DbaXSQLiteNonQuery -Database $path -Query 'CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)' | Should -Be 0
+        Invoke-DbaXSQLiteNonQuery -Database $path -Query 'INSERT INTO users (name) VALUES (@name)' -Parameters @{ name = 'Ada' } | Should -Be 1
+
+        (Invoke-DbaXSQLiteScalar -Database $path -Query 'SELECT COUNT(*) FROM users' -ReturnType PSObject).Value | Should -Be 1
+        (Invoke-DbaXSQLiteScalar -Database $path -Query 'SELECT name FROM users').Value | Should -Be 'Ada'
+    }
+
+    it 'warns before running non-query and scalar commands on unsafe paths' {
+        { Invoke-DbaXSQLiteNonQuery -Database '../unsafe.db' -Query 'SELECT 1' -ErrorAction Stop } | Should -Throw
+        { Invoke-DbaXSQLiteScalar -Database '../unsafe.db' -Query 'SELECT 1' -ErrorAction Stop } | Should -Throw
+    }
 }

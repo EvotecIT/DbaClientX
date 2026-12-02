@@ -86,6 +86,7 @@ public sealed class CmdletInvokeDbaXOracle : AsyncPSCmdlet {
 
     /// <summary>Credential for authentication.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

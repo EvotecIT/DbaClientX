@@ -58,6 +58,7 @@ public sealed class CmdletInvokeDbaXPostgreSqlNonQuery : PSCmdlet {
 
     /// <summary>Credential for authentication.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

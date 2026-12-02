@@ -91,6 +91,7 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
     /// <summary>Optional SQL authentication credential.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
     [Parameter(Mandatory = false, ParameterSetName = "File")]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

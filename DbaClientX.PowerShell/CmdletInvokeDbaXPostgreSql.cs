@@ -97,6 +97,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
     /// <summary>The credential for authentication.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 

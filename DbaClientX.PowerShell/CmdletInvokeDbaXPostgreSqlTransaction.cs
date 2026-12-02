@@ -36,6 +36,7 @@ public sealed class CmdletInvokeDbaXPostgreSqlTransaction : PSCmdlet
 
     /// <summary>PostgreSQL credential.</summary>
     [Parameter]
+    [Alias("SqlCredential")]
     [Credential]
     public PSCredential? Credential { get; set; }
 
