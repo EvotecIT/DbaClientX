@@ -93,7 +93,7 @@ Accept wildcard characters: False
 ```
 
 ### -ReturnType
-Selects the format of the returned value.
+Selects the format of the returned value. Defaults to DataRow.
 
 ```yaml
 Type: ReturnType
@@ -117,7 +117,10 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ## OUTPUTS
 
-- `None`
+- `System.Data.DataRow`
+- `System.Data.DataTable`
+- `System.Data.DataSet`
+- `System.Management.Automation.PSObject`
 
 ## RELATED LINKS
 

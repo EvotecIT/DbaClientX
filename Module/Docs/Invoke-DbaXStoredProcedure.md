@@ -125,7 +125,7 @@ Accept wildcard characters: False
 ```
 
 ### -Stream
-Streams result rows instead of buffering the result.
+Streams result rows instead of buffering the result. On Windows PowerShell 5.1 the result is still read in full and a warning says so.
 
 ```yaml
 Type: SwitchParameter

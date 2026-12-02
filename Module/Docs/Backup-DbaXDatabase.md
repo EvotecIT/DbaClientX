@@ -33,7 +33,7 @@ Writes a copy-only full backup that does not change the differential base used b
 PS> 'sql01', 'sql02' | Backup-DbaXDatabase -Database AppDb -Path 'D:\Backups' -CopyOnly | Test-DbaXBackup
 ```
 
-Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup or Restore-DbaXDatabase.
+Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup, and a Full result to Restore-DbaXDatabase.
 
 ## PARAMETERS
 

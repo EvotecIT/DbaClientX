@@ -311,7 +311,7 @@ these cmdlets or dbatools, can come from the pipeline.</maml:para>
         </maml:introduction>
         <dev:code>'sql01', 'sql02' | Backup-DbaXDatabase -Database AppDb -Path 'D:\Backups' -CopyOnly | Test-DbaXBackup</dev:code>
         <dev:remarks>
-          <maml:para>Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup or Restore-DbaXDatabase.</maml:para>
+          <maml:para>Each result carries SqlInstance and ServerBackupPath, so it can be piped to Test-DbaXBackup, and a Full result to Restore-DbaXDatabase.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>
@@ -7762,7 +7762,7 @@ separate batches, as they do for -Query.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
           <maml:name>ReturnType</maml:name>
           <maml:description>
-            <maml:para>Selects the format of the returned value.</maml:para>
+            <maml:para>Selects the format of the returned value. Defaults to DataRow.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
           <command:parameterValueGroup>
@@ -7879,7 +7879,7 @@ separate batches, as they do for -Query.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
         <maml:name>ReturnType</maml:name>
         <maml:description>
-          <maml:para>Selects the format of the returned value.</maml:para>
+          <maml:para>Selects the format of the returned value. Defaults to DataRow.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
         <command:parameterValueGroup>
@@ -7926,7 +7926,28 @@ separate batches, as they do for -Query.</maml:para>
         </dev:type>
       </command:inputType>
     </command:inputTypes>
-    <command:returnValues />
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Data.DataRow</maml:name>
+        </dev:type>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Data.DataTable</maml:name>
+        </dev:type>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Data.DataSet</maml:name>
+        </dev:type>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Management.Automation.PSObject</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
     <maml:alertSet>
       <maml:alert>
         <maml:para></maml:para>
@@ -8376,7 +8397,7 @@ dbatools output, can also come from the pipeline.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>Stream</maml:name>
           <maml:description>
-            <maml:para>Streams results instead of buffering them.</maml:para>
+            <maml:para>Streams results instead of buffering them. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -8531,7 +8552,7 @@ dbatools output, can also come from the pipeline.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>Stream</maml:name>
           <maml:description>
-            <maml:para>Streams results instead of buffering them.</maml:para>
+            <maml:para>Streams results instead of buffering them. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -8811,7 +8832,7 @@ dbatools output, can also come from the pipeline.</maml:para>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>Stream</maml:name>
           <maml:description>
-            <maml:para>Streams results instead of buffering them.</maml:para>
+            <maml:para>Streams results instead of buffering them. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -9004,7 +9025,7 @@ dbatools output, can also come from the pipeline.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
         <maml:name>Stream</maml:name>
         <maml:description>
-          <maml:para>Streams results instead of buffering them.</maml:para>
+          <maml:para>Streams results instead of buffering them. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
@@ -9362,7 +9383,7 @@ dbatools output, can also come from the pipeline.</maml:para>
     </command:details>
     <maml:description>
       <maml:para>Executes SQL statements on a specified SQLite database and returns data in the format you choose.</maml:para>
-      <maml:para>Supports streaming results for large data sets when the platform allows asynchronous enumeration.</maml:para>
+      <maml:para>Use -Stream for large results: rows are written as they are read, on Windows PowerShell 5.1 and PowerShell 7.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="Query">
@@ -9567,8 +9588,7 @@ as VACUUM INTO can write other files.</maml:para>
     <command:returnValues />
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Note</maml:para>
-        <maml:para>When -Stream is used on platforms without streaming support, a NotSupportedException is thrown.</maml:para>
+        <maml:para></maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -10107,7 +10127,7 @@ source between steps, so writers never wait for more than one step, but every wr
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
           <maml:name>ReturnType</maml:name>
           <maml:description>
-            <maml:para>Selects the format of the returned value.</maml:para>
+            <maml:para>Selects the format of the returned value. Defaults to DataRow.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
           <command:parameterValueGroup>
@@ -10176,7 +10196,7 @@ source between steps, so writers never wait for more than one step, but every wr
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="As">
         <maml:name>ReturnType</maml:name>
         <maml:description>
-          <maml:para>Selects the format of the returned value.</maml:para>
+          <maml:para>Selects the format of the returned value. Defaults to DataRow.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">ReturnType</command:parameterValue>
         <command:parameterValueGroup>
@@ -10199,7 +10219,28 @@ source between steps, so writers never wait for more than one step, but every wr
         </dev:type>
       </command:inputType>
     </command:inputTypes>
-    <command:returnValues />
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Data.DataRow</maml:name>
+        </dev:type>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Data.DataTable</maml:name>
+        </dev:type>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Data.DataSet</maml:name>
+        </dev:type>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.Management.Automation.PSObject</maml:name>
+        </dev:type>
+      </command:returnValue>
+    </command:returnValues>
     <maml:alertSet>
       <maml:alert>
         <maml:para></maml:para>
@@ -10503,7 +10544,7 @@ source between steps, so writers never wait for more than one step, but every wr
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
           <maml:name>Stream</maml:name>
           <maml:description>
-            <maml:para>Streams result rows instead of buffering the result.</maml:para>
+            <maml:para>Streams result rows instead of buffering the result. On Windows PowerShell 5.1 the result is still read in full and a warning says so.</maml:para>
           </maml:description>
           <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
           <dev:type>
@@ -10615,7 +10656,7 @@ source between steps, so writers never wait for more than one step, but every wr
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
         <maml:name>Stream</maml:name>
         <maml:description>
-          <maml:para>Streams result rows instead of buffering the result.</maml:para>
+          <maml:para>Streams result rows instead of buffering the result. On Windows PowerShell 5.1 the result is still read in full and a warning says so.</maml:para>
         </maml:description>
         <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
         <dev:type>
