@@ -285,7 +285,7 @@ public partial class PostgreSql
             }
         }
 
-        var connection = CreateConnection(connectionString);
+        var connection = CreateMessagingConnection(connectionString);
         try
         {
             await AwaitWithCallerCancellationAsync(

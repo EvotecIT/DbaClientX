@@ -116,7 +116,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
     /// </summary>
     protected override async Task ProcessRecordAsync() {
         await Task.Yield();
-        using var postgreSql = PostgreSqlFactory();
+        using var postgreSql = PowerShellHelpers.WriteProviderMessagesToVerbose(PostgreSqlFactory(), WriteVerbose);
         postgreSql.ReturnType = ReturnType;
         PowerShellHelpers.ApplyQueryTimeout(postgreSql, QueryTimeout, MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
         var action = !string.IsNullOrEmpty(StoredProcedure) ? "Execute PostgreSQL stored procedure" : "Execute PostgreSQL query";

@@ -78,7 +78,7 @@ public sealed class CmdletInvokeDbaXPostgreSqlScalar : AsyncPSCmdlet {
     /// Processes input and performs the cmdlet's primary work.
     /// </summary>
     protected override async Task ProcessRecordAsync() {
-        using var postgreSql = PostgreSqlFactory();
+        using var postgreSql = PowerShellHelpers.WriteProviderMessagesToVerbose(PostgreSqlFactory(), WriteVerbose);
         PowerShellHelpers.ApplyQueryTimeout(postgreSql, QueryTimeout, MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
         if (!ShouldProcess($"{Server}/{Database}", "Execute PostgreSQL scalar query")) {
             return;

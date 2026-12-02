@@ -211,7 +211,7 @@ public partial class PostgreSql
             }
         }
 
-        var connection = CreateConnection(connectionString);
+        var connection = CreateMessagingConnection(connectionString);
         try
         {
             OpenConnection(connection);
@@ -328,6 +328,37 @@ public partial class PostgreSql
                 position: postgresException.Position,
                 header: $"{severity} {postgresException.SqlState}".Trim())
         };
+    }
+
+    /// <summary>
+    /// Creates a command connection that reports server notices, such as <c>RAISE NOTICE</c> output, through
+    /// <see cref="DatabaseClientBase.ProviderMessageReceived"/>.
+    /// </summary>
+    private NpgsqlConnection CreateMessagingConnection(string connectionString)
+    {
+        var connection = CreateConnection(connectionString);
+        // A connection factory may hand back the same connection again; never subscribe twice.
+        connection.Notice -= OnPostgresNotice;
+        connection.Notice += OnPostgresNotice;
+        return connection;
+    }
+
+    private void OnPostgresNotice(object sender, NpgsqlNoticeEventArgs e)
+        => OnProviderMessageReceived(CreateProviderMessage(e.Notice));
+
+    internal static DbaProviderMessage CreateProviderMessage(PostgresNotice notice)
+    {
+        string severity = string.IsNullOrEmpty(notice.InvariantSeverity) ? notice.Severity : notice.InvariantSeverity;
+        // NOTICE and INFO read like SQL Server PRINT output; WARNING and the rest keep psql's severity heading.
+        bool plain = severity is "NOTICE" or "INFO" or "LOG" or "DEBUG";
+        return new DbaProviderMessage(
+            notice.MessageText,
+            sqlState: notice.SqlState,
+            severity: severity,
+            detail: notice.Detail,
+            hint: notice.Hint,
+            position: notice.Position,
+            header: plain ? null : $"{severity} {notice.SqlState}".Trim());
     }
 
     /// <inheritdoc />

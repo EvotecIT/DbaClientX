@@ -43,7 +43,7 @@ public partial class PostgreSql
         Exception? failure = null;
         try
         {
-            connection = CreateConnection(target.ConnectionString);
+            connection = CreateMessagingConnection(target.ConnectionString);
             ValidateQueryPlanConnection(connection);
             await AwaitWithCallerCancellationAsync(() => OpenConnectionAsync(connection, cancellationToken),
                 cancellationToken).ConfigureAwait(false);
