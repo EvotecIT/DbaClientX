@@ -159,7 +159,10 @@ public sealed class SqlServerScriptRunner
     /// <param name="servers">Servers to run the script against.</param>
     /// <param name="batches">Batches of the script.</param>
     /// <param name="runBatch">Runs one batch and returns false when it failed, which stops that server's script.</param>
-    /// <param name="cancellationToken">Token that stops the run between batches and while a session opens.</param>
+    /// <param name="cancellationToken">
+    /// Token that stops the run between batches and while a session opens. Cancelling it ends the whole run with
+    /// <see cref="OperationCanceledException"/>; it is not reported to <see cref="ServerFailed"/>.
+    /// </param>
     public async Task RunAsync(IEnumerable<string> servers, IReadOnlyList<string> batches,
         Func<SqlServerScriptBatch, Task<bool>> runBatch, CancellationToken cancellationToken = default)
     {
@@ -201,7 +204,7 @@ public sealed class SqlServerScriptRunner
                     }
                 }
             }
-            catch (Exception ex) when (ServerFailed is not null)
+            catch (Exception ex) when (ServerFailed is not null && !IsCancellation(ex, cancellationToken))
             {
                 ServerFailed(server, ex);
             }
@@ -211,6 +214,10 @@ public sealed class SqlServerScriptRunner
             }
         }
     }
+
+    /// <summary>True when the caller's own token stopped the run, which ends every server rather than one.</summary>
+    private static bool IsCancellation(Exception ex, CancellationToken cancellationToken)
+        => ex is OperationCanceledException && cancellationToken.IsCancellationRequested;
 
     private bool Confirm(string server, int batchCount)
         => batchCount < 2 || ConfirmScript is null || ConfirmScript(server, batchCount);

@@ -76,6 +76,28 @@ public class SqlServerScriptRunnerTests
     }
 
     [Fact]
+    public async Task CancelledRun_PropagatesInsteadOfBeingReportedAsAServerFailure()
+    {
+        var log = new RunLog();
+        var failures = new List<string>();
+        using var cancellation = new CancellationTokenSource();
+        var runner = log.CreateRunner();
+        runner.ServerFailed = (server, ex) => failures.Add(server);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            runner.RunAsync(new[] { "sql01", "sql02" }, Script, batch =>
+            {
+                cancellation.Cancel();
+                cancellation.Token.ThrowIfCancellationRequested();
+                return Task.FromResult(true);
+            }, cancellation.Token));
+
+        Assert.Empty(failures);
+        Assert.Equal(new[] { "sql01" }, log.Sessions);
+        Assert.All(log.Clients, c => Assert.True(c.Disposed));
+    }
+
+    [Fact]
     public async Task SingleBatch_IsLeftToTheCallerToConfirmAndOpensNoSession()
     {
         var log = new RunLog();
