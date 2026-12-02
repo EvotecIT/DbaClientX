@@ -67,7 +67,8 @@ public abstract partial class DatabaseClientBase
         return CreateQueryExecutionException(message, commandText, exception);
     }
 
-    /// <summary>Creates a query failure that retains only safe provider classification metadata.</summary>
+    /// <summary>Creates a query failure with provider classification metadata and, unless redacted, the provider's own messages.</summary>
+    /// <remarks>The command text is never retained; only its fingerprint is.</remarks>
     protected DbaQueryExecutionException CreateQueryExecutionException(
         string message,
         string? commandText,
@@ -78,7 +79,8 @@ public abstract partial class DatabaseClientBase
             exception,
             GetProviderErrorCode(exception),
             GetProviderSqlState(exception),
-            GetProviderErrorKind(exception));
+            GetProviderErrorKind(exception),
+            RedactProviderMessages ? Array.Empty<DbaProviderMessage>() : GetProviderMessages(exception));
 
     /// <summary>Creates a safe diagnostic for a native provider failure at a command boundary.</summary>
     internal DbaQueryExecutionException CreateProviderFailureException(DbException exception, string? commandText)
@@ -92,6 +94,16 @@ public abstract partial class DatabaseClientBase
     protected virtual string? GetProviderSqlState(Exception exception)
         => exception is DbaQueryExecutionException queryException
             ? queryException.ProviderSqlState
+            : null;
+
+    /// <summary>
+    /// Returns the messages the database server reported for a failure, such as SQL Server's
+    /// <c>Must declare the scalar variable "@x".</c> Providers return only messages that come from the database itself.
+    /// </summary>
+    /// <remarks>Return <see langword="null"/> to keep the messages of a wrapped <see cref="DbaQueryExecutionException"/>.</remarks>
+    protected virtual IReadOnlyList<DbaProviderMessage>? GetProviderMessages(Exception exception)
+        => exception is DbaQueryExecutionException queryException
+            ? queryException.ProviderMessages
             : null;
 
     /// <summary>Returns a portable provider failure category suitable for public diagnostics.</summary>

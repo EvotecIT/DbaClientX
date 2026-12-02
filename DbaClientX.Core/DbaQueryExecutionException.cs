@@ -31,6 +31,13 @@ public class DbaQueryExecutionException : DbaClientXException
     /// <summary>Gets a portable, non-sensitive classification of the provider failure.</summary>
     public DbaProviderErrorKind ProviderErrorKind { get; }
 
+    /// <summary>Gets the messages the database server or provider reported for the failure, in the order reported.</summary>
+    /// <remarks>
+    /// Empty when the provider reported no message or when <see cref="DatabaseClientBase.RedactProviderMessages"/> is set.
+    /// Native messages can name objects and include data values from the failing statement.
+    /// </remarks>
+    public IReadOnlyList<DbaProviderMessage> ProviderMessages { get; } = Array.Empty<DbaProviderMessage>();
+
     /// <summary>
     /// Initializes a new instance of the <see cref="DbaQueryExecutionException"/> class.
     /// </summary>
@@ -90,7 +97,29 @@ public class DbaQueryExecutionException : DbaClientXException
         Exception? innerException,
         int? providerErrorCode,
         string? providerSqlState,
-        DbaProviderErrorKind providerErrorKind) : base(BuildMessage(message, query), CreateSanitizedProviderException(innerException))
+        DbaProviderErrorKind providerErrorKind)
+        : this(message, query, innerException, providerErrorCode, providerSqlState, providerErrorKind, null)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DbaQueryExecutionException"/> class with provider metadata and native messages.
+    /// </summary>
+    /// <param name="message">The error message.</param>
+    /// <param name="query">The query text that failed. Only its fingerprint is retained.</param>
+    /// <param name="innerException">The exception that caused the current exception. The original object is not retained.</param>
+    /// <param name="providerErrorCode">A provider-native numeric error code, when available.</param>
+    /// <param name="providerSqlState">A five-character alphanumeric SQLSTATE, when available.</param>
+    /// <param name="providerErrorKind">A portable provider failure category.</param>
+    /// <param name="providerMessages">The messages the database server or provider reported, when they should be shown.</param>
+    public DbaQueryExecutionException(
+        string? message,
+        string? query,
+        Exception? innerException,
+        int? providerErrorCode,
+        string? providerSqlState,
+        DbaProviderErrorKind providerErrorKind,
+        IEnumerable<DbaProviderMessage>? providerMessages) : base(BuildMessage(message, query), CreateSanitizedProviderException(innerException))
     {
         QueryFingerprint = CreateFingerprint(query);
         DbaQueryExecutionException? queryException = innerException as DbaQueryExecutionException;
@@ -100,9 +129,13 @@ public class DbaQueryExecutionException : DbaClientXException
         ProviderErrorKind = providerErrorKind == DbaProviderErrorKind.Unknown && queryException != null
             ? queryException.ProviderErrorKind
             : providerErrorKind;
+        // Null inherits the wrapped failure's messages; an explicit collection, even an empty one, replaces them.
+        ProviderMessages = providerMessages == null
+            ? queryException?.ProviderMessages ?? Array.Empty<DbaProviderMessage>()
+            : CreateMessageList(providerMessages);
     }
 
-    private DbaQueryExecutionException(DbaQueryExecutionException source, string operationMessage)
+    private DbaQueryExecutionException(DbaQueryExecutionException source, string operationMessage, bool redactProviderMessages)
         : base(operationMessage, CreateSanitizedProviderException(source.InnerException, source.ProviderExceptionType))
     {
         QueryFingerprint = source.QueryFingerprint;
@@ -110,10 +143,15 @@ public class DbaQueryExecutionException : DbaClientXException
         ProviderErrorCode = source.ProviderErrorCode;
         ProviderSqlState = source.ProviderSqlState;
         ProviderErrorKind = source.ProviderErrorKind;
+        ProviderMessages = redactProviderMessages ? Array.Empty<DbaProviderMessage>() : source.ProviderMessages;
     }
 
     // Error records retain the diagnostic fields, without carrying arbitrary Exception.Data or subclasses.
-    internal DbaQueryExecutionException CopyForErrorRecord() => new(this, base.Message);
+    internal DbaQueryExecutionException CopyForErrorRecord(bool redactProviderMessages = false)
+        => new(this, base.Message, redactProviderMessages);
+
+    private static DbaProviderMessage[] CreateMessageList(IEnumerable<DbaProviderMessage> messages)
+        => messages.Where(static message => message != null && message.Message.Length > 0).ToArray();
 
     /// <summary>Retains existing provider metadata without reporting the generic CLR failure code.</summary>
     internal static int? GetFallbackProviderErrorCode(Exception? exception)
@@ -184,14 +222,15 @@ public class DbaQueryExecutionException : DbaClientXException
         _ => default
     };
 
-    /// <summary>Gets the operation message with safe provider diagnostics, when available.</summary>
+    /// <summary>Gets the operation message with the provider's own messages, or a portable diagnosis when none were retained.</summary>
     public override string Message
     {
         get
         {
             string message = base.Message;
             var (cause, action) = ProviderDiagnosis;
-            if (cause != null) message += " " + cause;
+            if (ProviderMessages.Count > 0) message += " " + string.Join(" ", ProviderMessages.Select(static item => item.Message));
+            else if (cause != null) message += " " + cause;
             if (action != null) message += " " + action;
             return AppendProviderDetails(message, includeCategory: cause != null);
         }

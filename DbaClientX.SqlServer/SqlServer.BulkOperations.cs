@@ -402,6 +402,7 @@ public partial class SqlServer
             connection.AccessTokenCallback = connectionOptions.AccessTokenCallback;
         }
 
+        connection.InfoMessage += OnSqlInfoMessage;
         return connection;
     }
 

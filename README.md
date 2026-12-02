@@ -124,6 +124,18 @@ Invoke-DbaXQuery `
     -Credential $Credential
 ```
 
+### Read database errors and messages
+
+Errors show what the server reported, the way SQL Server Management Studio, psql and the mysql client show it, followed by a recommendation when DbaClientX recognizes the failure:
+
+```text
+Invoke-DbaXQuery: Msg 137, Level 15, State 2, Line 2
+Must declare the scalar variable "@@version2".
+  Recommendation: Declare the variable in the statement or supply a matching query parameter.
+```
+
+SQL Server `PRINT` output and low-severity `RAISERROR` messages are written to the verbose stream, so add `-Verbose` to see them. Server messages can name objects and include data values, for example a duplicate key. To keep them out of error records that end up in shared logs, set `$DbaXRedactProviderMessages = $true`; the error code, SQLSTATE and category are still reported.
+
 ### Query Other Providers
 
 ```powershell
@@ -624,6 +636,10 @@ if (result is DataTable table) {
     }
 }
 ```
+
+### Handle Query Errors
+
+A failed command throws `DbaQueryExecutionException`. `ProviderMessages` holds what the server reported: number, severity, state, line and text, plus detail, hint and position on PostgreSQL. `ProviderErrorKind` classifies the failure the same way across providers. Set `RedactProviderMessages = true` on the client to leave server messages out of exceptions that are logged. Subscribe to `ProviderMessageReceived` for informational messages such as SQL Server `PRINT` output.
 
 ### Stream Typed Rows
 

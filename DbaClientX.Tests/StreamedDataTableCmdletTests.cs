@@ -19,12 +19,31 @@ namespace DbaClientX.Tests;
 public class StreamedDataTableCmdletTests
 {
     [Fact]
-    public void InvokeDbaXQueryStream_ReportsSqliteCodeWithoutStatementIdentifiers()
+    public void InvokeDbaXQueryStream_ShowsSqliteServerMessageByDefault()
+    {
+        var state = InitialSessionState.CreateDefault();
+        state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQueryStream", typeof(CmdletInvokeDbaXQueryStream), null));
+        using var powerShell = PowerShell.Create(state);
+        powerShell.AddCommand("Invoke-DbaXQueryStream")
+            .AddParameter("Provider", "SQLite")
+            .AddParameter("ConnectionString", "Data Source=:memory:")
+            .AddParameter("Query", "SELECT * FROM missing_table");
+
+        var error = Assert.ThrowsAny<RuntimeException>(() => powerShell.Invoke()).ErrorRecord;
+
+        Assert.Contains("no such table: missing_table", error.ErrorDetails.Message, StringComparison.Ordinal);
+        Assert.Contains("no such table: missing_table", error.Exception.Message, StringComparison.Ordinal);
+        Assert.Contains("category: MissingTable", error.Exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InvokeDbaXQueryStream_RedactionPreferenceReportsSqliteCodeWithoutStatementIdentifiers()
     {
         const string sensitiveName = "private_missing_table";
         string query = $"SELECT * FROM {sensitiveName}";
         string fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(query))).ToLowerInvariant();
         var state = InitialSessionState.CreateDefault();
+        state.Variables.Add(new SessionStateVariableEntry("DbaXRedactProviderMessages", true, null));
         state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQueryStream", typeof(CmdletInvokeDbaXQueryStream), null));
         using var powerShell = PowerShell.Create(state);
         powerShell.AddCommand("Invoke-DbaXQueryStream")
@@ -38,6 +57,7 @@ public class StreamedDataTableCmdletTests
         Assert.Contains("category: MissingTable", error.Exception.Message, StringComparison.Ordinal);
         Assert.Contains($"Statement fingerprint: {fingerprint}", error.Exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(sensitiveName, error.Exception.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(sensitiveName, error.ErrorDetails?.Message ?? string.Empty, StringComparison.Ordinal);
     }
 
     [Theory]

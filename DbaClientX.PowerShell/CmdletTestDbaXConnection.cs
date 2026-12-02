@@ -63,7 +63,7 @@ public sealed class CmdletTestDbaXConnection : PSCmdlet
             catch (Exception ex) when (ex is DbaQueryExecutionException or DbException or InvalidOperationException or TimeoutException or ArgumentException)
             {
                 stopwatch.Stop();
-                pingError = PowerShellHelpers.GetSafeErrorMessage(ex);
+                pingError = PowerShellHelpers.GetSafeErrorMessage(ex, redactProviderMessages: PowerShellHelpers.ShouldRedactProviderMessages(this));
             }
         }
 

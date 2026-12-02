@@ -181,6 +181,57 @@ public class PowerShellHelpersTests
     }
 
     [Fact]
+    public void CreateSafeErrorRecord_ShowsServerMessagesLikeSqlServerManagementStudio()
+    {
+        var failure = new DbaQueryExecutionException(
+            "Failed to execute query.",
+            "select @@version2 v",
+            null,
+            137,
+            null,
+            DbaProviderErrorKind.UndeclaredVariable,
+            new[]
+            {
+                new DbaProviderMessage(
+                    "Must declare the scalar variable \"@@version2\".",
+                    number: 137,
+                    level: 15,
+                    state: 2,
+                    lineNumber: 1,
+                    header: "Msg 137, Level 15, State 2, Line 1")
+            });
+
+        ErrorRecord record = PowerShellHelpers.CreateSafeErrorRecord(failure, "InvokeDbaXQuery");
+        ErrorRecord redacted = PowerShellHelpers.CreateSafeErrorRecord(failure, "InvokeDbaXQuery", redactProviderMessages: true);
+
+        Assert.Equal(
+            "Msg 137, Level 15, State 2, Line 1" + Environment.NewLine + "Must declare the scalar variable \"@@version2\".",
+            record.ErrorDetails.Message);
+        Assert.Equal("Declare the variable in the statement or supply a matching query parameter.", record.ErrorDetails.RecommendedAction);
+        Assert.Contains("@@version2", record.Exception.Message, StringComparison.Ordinal);
+        Assert.Equal("The SQL Server statement references an undeclared scalar variable.", redacted.ErrorDetails.Message);
+        Assert.DoesNotContain("@@version2", redacted.Exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GetSafeErrorMessage_RedactsServerMessagesOfLibraryFailures()
+    {
+        var failure = new DbaQueryExecutionException(
+            "Failed to execute query.",
+            null,
+            null,
+            2627,
+            null,
+            DbaProviderErrorKind.UniqueViolation,
+            new[] { new DbaProviderMessage("Violation of PRIMARY KEY constraint. The duplicate key value is (private-key).") });
+
+        Assert.Contains("private-key", PowerShellHelpers.GetSafeErrorMessage(failure), StringComparison.Ordinal);
+        string redacted = PowerShellHelpers.GetSafeErrorMessage(failure, redactProviderMessages: true);
+        Assert.DoesNotContain("private-key", redacted, StringComparison.Ordinal);
+        Assert.Contains("duplicate key", redacted, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CreateSafeErrorRecord_RedactsUnknownProviderMessageButKeepsType()
     {
         var exception = new Exception("Password=super-secret");

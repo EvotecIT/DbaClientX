@@ -138,6 +138,6 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
     {
         var sqlServer = SqlServerFactory();
         PowerShellHelpers.ApplyQueryTimeout(sqlServer, QueryTimeout, MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
-        return sqlServer;
+        return PowerShellHelpers.WriteProviderMessagesToVerbose(sqlServer, WriteVerbose);
     }
 }

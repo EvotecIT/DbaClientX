@@ -234,6 +234,12 @@ public partial class SQLite
         => FindSqliteException(exception)?.SqliteErrorCode ?? base.GetProviderErrorCode(exception);
 
     /// <inheritdoc />
+    protected override IReadOnlyList<DbaProviderMessage>? GetProviderMessages(Exception exception)
+        => FindSqliteException(exception) is SqliteException sqliteException
+            ? new[] { new DbaProviderMessage(sqliteException.Message, number: sqliteException.SqliteErrorCode) }
+            : base.GetProviderMessages(exception);
+
+    /// <inheritdoc />
     protected override DbaProviderErrorKind GetProviderErrorKind(Exception exception)
     {
         if (FindSqliteException(exception) is not SqliteException sqliteException)

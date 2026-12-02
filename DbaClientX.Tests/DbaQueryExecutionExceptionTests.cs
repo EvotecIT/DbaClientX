@@ -360,7 +360,7 @@ public sealed class DbaQueryExecutionExceptionTests
         string path = Path.Combine(Path.GetTempPath(), $"dbaclientx-{Guid.NewGuid():N}.db");
         try
         {
-            using var sqlite = new SQLite();
+            using var sqlite = new SQLite { RedactProviderMessages = true };
             string schema = expectedKind == DbaProviderErrorKind.DuplicateColumn
                 ? "CREATE TABLE Rows (provider_sensitive_column INTEGER)"
                 : "CREATE TABLE Rows (Id INTEGER)";
@@ -392,7 +392,7 @@ public sealed class DbaQueryExecutionExceptionTests
         string path = Path.Combine(Path.GetTempPath(), $"dbaclientx-{Guid.NewGuid():N}.db");
         try
         {
-            using var sqlite = new SQLite();
+            using var sqlite = new SQLite { RedactProviderMessages = true };
             sqlite.ExecuteNonQuery(path, """
                 CREATE TABLE Parent (Id INTEGER PRIMARY KEY);
                 CREATE TABLE PrivateRows (Id INTEGER PRIMARY KEY, Value TEXT NOT NULL CHECK (Value != 'private-value'), ParentId INTEGER REFERENCES Parent(Id));
@@ -430,26 +430,171 @@ public sealed class DbaQueryExecutionExceptionTests
         Assert.DoesNotContain("private SQLite file path", exception.ToString());
     }
 
+    [Fact]
+    public void SqliteSchemaFailure_ShowsServerMessageByDefault()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"dbaclientx-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var sqlite = new SQLite();
+            sqlite.ExecuteNonQuery(path, "CREATE TABLE Rows (Id INTEGER)");
+
+            var exception = Assert.Throws<DbaQueryExecutionException>(() => sqlite.ExecuteNonQuery(path, "SELECT missing_column FROM Rows"));
+
+            DbaProviderMessage message = Assert.Single(exception.ProviderMessages);
+            Assert.Equal(1, message.Number);
+            Assert.Contains("no such column: missing_column", message.Message, StringComparison.Ordinal);
+            Assert.Contains("no such column: missing_column", exception.Message, StringComparison.Ordinal);
+            Assert.Contains("category: MissingColumn", exception.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("The requested column was not found.", exception.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void PostgreSqlServerError_KeepsMessageDetailHintAndPosition()
+    {
+        using var provider = new PostgreSqlExceptionFactory(redactProviderMessages: false);
+        var native = new PostgresException(
+            "column \"nme\" does not exist",
+            "ERROR",
+            "ERROR",
+            PostgresErrorCodes.UndefinedColumn,
+            detail: "The table has no such column.",
+            hint: "Perhaps you meant to reference the column \"name\".",
+            position: 8);
+
+        var exception = provider.Wrap(native);
+
+        DbaProviderMessage message = Assert.Single(exception.ProviderMessages);
+        Assert.Equal("ERROR", message.Severity);
+        Assert.Equal(PostgresErrorCodes.UndefinedColumn, message.SqlState);
+        Assert.Equal(8, message.Position);
+        Assert.Equal(
+            string.Join(Environment.NewLine,
+                "ERROR 42703",
+                "column \"nme\" does not exist",
+                "DETAIL: The table has no such column.",
+                "HINT: Perhaps you meant to reference the column \"name\".",
+                "POSITION: 8"),
+            message.ToString());
+        Assert.Contains("column \"nme\" does not exist", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MySqlServerError_UsesMySqlClientHeading()
+    {
+        using var provider = new MySqlExceptionFactory(redactProviderMessages: false);
+        var native = ProviderRetryTests.CreateMySqlException(MySqlErrorCode.BadFieldError, message: "Unknown column 'nme' in 'field list'", sqlState: "42S22");
+
+        var exception = provider.Wrap(native);
+
+        DbaProviderMessage message = Assert.Single(exception.ProviderMessages);
+        Assert.Equal((int)MySqlErrorCode.BadFieldError, message.Number);
+        Assert.Equal("ERROR 1054 (42S22)" + Environment.NewLine + "Unknown column 'nme' in 'field list'", message.ToString());
+        Assert.Contains("Unknown column 'nme' in 'field list'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OracleError_KeepsOraMessageWithoutSeparateHeading()
+    {
+        using var provider = new OracleExceptionFactory(redactProviderMessages: false);
+        var ctor = typeof(Oracle.ManagedDataAccess.Client.OracleException).GetConstructor(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
+            null, new[] { typeof(int), typeof(string), typeof(string), typeof(string), typeof(int) }, null)!;
+        var native = (Oracle.ManagedDataAccess.Client.OracleException)ctor.Invoke(new object?[] { 942, string.Empty, string.Empty, "ORA-00942: table or view does not exist", 0 });
+
+        var exception = provider.Wrap(native);
+
+        DbaProviderMessage message = Assert.Single(exception.ProviderMessages);
+        Assert.Null(message.Header);
+        Assert.Equal(942, message.Number);
+        Assert.StartsWith("ORA-00942: table or view does not exist", message.Message, StringComparison.Ordinal);
+        Assert.Contains("ORA-00942: table or view does not exist", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExplicitEmptyMessages_DoNotInheritWrappedServerMessages()
+    {
+        var inner = new DbaQueryExecutionException(
+            "Failed to execute query.",
+            null,
+            null,
+            2627,
+            null,
+            DbaProviderErrorKind.UniqueViolation,
+            new[] { new DbaProviderMessage("The duplicate key value is (private-key).") });
+
+        var inherited = new DbaQueryExecutionException("Outer.", null, inner, null, null, DbaProviderErrorKind.Unknown, null);
+        var redacted = new DbaQueryExecutionException("Outer.", null, inner, null, null, DbaProviderErrorKind.Unknown, Array.Empty<DbaProviderMessage>());
+
+        Assert.Single(inherited.ProviderMessages);
+        Assert.Empty(redacted.ProviderMessages);
+        Assert.DoesNotContain("private-key", redacted.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RedactedClient_DropsMessagesOfWrappedFailures()
+    {
+        using var provider = new SqliteExceptionFactory(redactProviderMessages: true);
+        var inner = new DbaQueryExecutionException(
+            "Failed to execute query.", null, null, 19, null, DbaProviderErrorKind.UniqueViolation,
+            new[] { new DbaProviderMessage("UNIQUE constraint failed: private_table.private_column") });
+
+        var exception = provider.Wrap(inner);
+
+        Assert.Empty(exception.ProviderMessages);
+        Assert.DoesNotContain("private_column", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RedactedClient_KeepsCodesButDropsServerMessages()
+    {
+        using var provider = new MySqlExceptionFactory(redactProviderMessages: true);
+        var native = ProviderRetryTests.CreateMySqlException(MySqlErrorCode.DuplicateKeyEntry, message: "Duplicate entry 'private-key' for key 'PRIMARY'", sqlState: "23000");
+
+        var exception = provider.Wrap(native);
+
+        Assert.Empty(exception.ProviderMessages);
+        Assert.Equal((int)MySqlErrorCode.DuplicateKeyEntry, exception.ProviderErrorCode);
+        Assert.Contains("The operation would create a duplicate key.", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-key", exception.ToString(), StringComparison.Ordinal);
+    }
+
     private sealed class SqliteExceptionFactory : SQLite
     {
+        // Most tests cover the portable diagnosis that remains when server messages are redacted.
+        internal SqliteExceptionFactory(bool redactProviderMessages = true) => RedactProviderMessages = redactProviderMessages;
+
         internal DbaQueryExecutionException Wrap(Exception exception)
             => CreateQueryExecutionException("Failed to execute query.", "SELECT 1", exception);
     }
 
     private sealed class PostgreSqlExceptionFactory : PostgreSql
     {
+        // Most tests cover the portable diagnosis that remains when server messages are redacted.
+        internal PostgreSqlExceptionFactory(bool redactProviderMessages = true) => RedactProviderMessages = redactProviderMessages;
+
         internal DbaQueryExecutionException Wrap(Exception exception)
             => CreateQueryExecutionException("Failed to execute stored procedure.", "secret_procedure", exception);
     }
 
     private sealed class MySqlExceptionFactory : MySql
     {
+        // Most tests cover the portable diagnosis that remains when server messages are redacted.
+        internal MySqlExceptionFactory(bool redactProviderMessages = true) => RedactProviderMessages = redactProviderMessages;
+
         internal DbaQueryExecutionException Wrap(Exception exception)
             => CreateQueryExecutionException("Failed to execute query.", "SELECT 1", exception);
     }
 
     private sealed class OracleExceptionFactory : DBAClientX.Oracle
     {
+        // Most tests cover the portable diagnosis that remains when server messages are redacted.
+        internal OracleExceptionFactory(bool redactProviderMessages = true) => RedactProviderMessages = redactProviderMessages;
+
         internal DbaQueryExecutionException Wrap(Exception exception)
             => CreateQueryExecutionException("Failed to execute query.", "SELECT 1", exception);
     }
