@@ -1,16 +1,10 @@
-# DbaClientX.SQLite
+# DBAClientX.SQLite
 
-SQLite provider for DbaClientX (Microsoft.Data.Sqlite). Supports non-query, scalar, queries, streaming, transactions, bulk insert.
-Also includes SQLite maintenance helpers for online database backup, WAL checkpointing, `PRAGMA optimize`, and graceful shutdown preparation.
+SQLite client for .NET: queries, typed streaming, transactions, sessions with prepared commands, online backups, integrity checks and maintenance, built on Microsoft.Data.Sqlite.
 
-- Target Frameworks: `net472` (win-x64), `net8.0`, `net10.0`
-- NuGet: `DBAClientX.SQLite`
+[![NuGet](https://img.shields.io/nuget/v/DBAClientX.SQLite)](https://www.nuget.org/packages/DBAClientX.SQLite) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.SQLite)](https://www.nuget.org/packages/DBAClientX.SQLite)
 
-On Windows, long database paths use extended-length filenames and the locking-capable `win32-longpath` VFS so SQLite can also open journal and WAL files. This applies to path, connection-string, session, backup, diagnostics and table-copy entrypoints. An explicit connection-string or file-URI `vfs` choice takes precedence. File URIs retain mode, cache and native options such as `immutable=1`. Escaped URI names and ordinary named-memory targets keep distinct shared-memory databases isolated; extended and ordinary drive/UNC aliases share the same destructive-copy and backup guards.
-
-Use SQLite's case-sensitive URI spelling: lowercase `file:`, option names such as `mode`, `cache` and `vfs`, and values such as `memory` or `shared`. `FILE:items.db` is an ordinary filename on POSIX. Repeated options follow native order: `mode=memory&mode=rwc` selects a disk database, while `mode=ro&mode=rwc` is rejected. Explicit connection-string settings override URI options.
-
-Copy guards retain URI-decoded filename spaces and follow the provider's `DataDirectory` behavior. POSIX maintenance checks use the same native directory-link and `..` resolution as the database connection. Diagnostics `FullPath` and backup result paths report the resolved POSIX filesystem target; aliases such as macOS `/var` may appear as `/private/var`. Diagnostics `Database` retains the caller's input.
+Part of the DbaClientX family. It depends on `DBAClientX.Core`, `Microsoft.Data.Sqlite` and `SQLitePCLRaw.bundle_e_sqlite3`, which ships the native SQLite library, and targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows and restores the `win-x64` native library). The `net8.0` and `net10.0` builds are marked AOT-compatible. Source and issues: https://github.com/EvotecIT/DbaClientX
 
 ## Install
 
@@ -18,55 +12,45 @@ Copy guards retain URI-decoded filename spaces and follow the provider's `DataDi
 dotnet add package DBAClientX.SQLite
 ```
 
-## Quick examples
-
-Native shared-library hosts on .NET 8 or later can load SQLite from their own deployment directory before opening a connection:
+## Quick start
 
 ```csharp
-DBAClientX.SQLite.InitializeNativeLibraryDirectory(absoluteDeploymentDirectory);
-```
+using DBAClientX;
+using DBAClientX.Mapping;
 
-Deploy the platform's bundled native library (`e_sqlite3.dll`, `libe_sqlite3.so`, or `libe_sqlite3.dylib`) in that trusted directory. This is useful when the host library is deployed separately from the application's executable. The method requires an absolute directory, allows repeated calls for that directory, and rejects switching directories afterward. The loaded library remains available until the process exits; the method does not change the process DLL search path. Ordinary managed applications use the provider's default native-asset resolution.
+using var sqlite = new SQLite();
 
-Query table:
+await sqlite.ExecuteNonQueryAsync("app.db",
+    "CREATE TABLE IF NOT EXISTS Users (Id INTEGER PRIMARY KEY, Name TEXT NOT NULL)");
+await sqlite.ExecuteNonQueryAsync("app.db",
+    "INSERT INTO Users (Name) VALUES (@name)",
+    new Dictionary<string, object?> { ["@name"] = "Alice" });
 
-```csharp
-var sq = new DBAClientX.SQLite();
-var result = sq.Query(
-    database: "app.db",
-    query: "SELECT Id, Name FROM Users ORDER BY Id"
-);
-```
+var users = await sqlite.QueryAsListAsync("app.db",
+    "SELECT Id, Name FROM Users ORDER BY Id",
+    DbaRecordMapper.For<UserRow>());
 
-Stream query (net8.0+):
-
-```csharp
-await foreach (DataRow row in sq.QueryStreamAsync(
-    database: "app.db",
-    query: "SELECT Id, Name FROM Users ORDER BY Id",
-    cancellationToken: ct))
+foreach (var user in users)
 {
-    // consume row
+    Console.WriteLine($"{user.Id} {user.Name}");
+}
+
+public sealed class UserRow
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
 }
 ```
 
-Typed mapped query:
+`DbaRecordMapper.For<T>()` matches columns to properties by name, ignoring case, and converts SQLite's text dates, enums and GUIDs. A hand-written `Func<IDataRecord, T>` that reads by ordinal is faster for hot paths.
+
+## Connect
+
+Methods take a database path (`app.db`, a full path or a `file:` URI) and create the file when it does not exist. Methods ending in `WithConnectionString` take a full Microsoft.Data.Sqlite connection string instead and keep its mode, cache, pooling, timeout, password, foreign-key, trigger and VFS settings:
 
 ```csharp
-var rows = await sq.QueryAsListAsync(
-    database: "app.db",
-    query: "SELECT Id, Name FROM Users ORDER BY Id",
-    map: row => new UserRow(
-        Id: row.GetInt32(row.GetOrdinal("Id")),
-        Name: row.GetString(row.GetOrdinal("Name"))),
-    cancellationToken: ct);
-```
+using Microsoft.Data.Sqlite;
 
-For larger result sets, use `QueryStreamAsync<T>` with the same mapper shape to avoid buffering all rows.
-
-Execute against a full connection string without losing provider options:
-
-```csharp
 var connectionString = new SqliteConnectionStringBuilder
 {
     DataSource = "app.db",
@@ -76,19 +60,133 @@ var connectionString = new SqliteConnectionStringBuilder
     DefaultTimeout = 15
 }.ConnectionString;
 
-await sq.ExecuteNonQueryWithConnectionStringAsync(
+await sqlite.ExecuteNonQueryWithConnectionStringAsync(
     connectionString,
     "UPDATE Users SET Name = @name WHERE Id = @id",
-    new Dictionary<string, object?> { ["@name"] = "Alice", ["@id"] = 1 },
-    cancellationToken: ct);
+    new Dictionary<string, object?> { ["@name"] = "Alice", ["@id"] = 1 });
 ```
 
-`SQLiteGeneric.GenericExecutors.ExecuteSqlAsync` accepts either a path or a full connection string. Full connection strings preserve mode, cache, pooling, timeout, password, foreign-key, trigger, and VFS settings unless an explicit client profile or timeout overrides them. File paths containing `=` remain valid paths.
+- `SQLite.BuildConnectionString(database)` disables pooling, so file and `:memory:` databases do not outlive the operation. `BuildReadOnlyConnectionString(database)` opens the file read-only.
+- Operational connections wait up to `BusyTimeoutMs` (5000 ms by default) for a lock. Set it to `0` to keep the provider default.
+- `Ping` and `PingAsync` run a trivial query and return `false` instead of throwing.
 
-Use a connection profile to apply the same settings to commands, sessions, transactions, bulk operations and diagnostics:
+## Run commands
 
 ```csharp
-var sq = new DBAClientX.SQLite
+using System.Data;
+
+using var sqlite = new SQLite { ReturnType = ReturnType.DataTable };
+
+var table = (DataTable?)await sqlite.QueryAsync("app.db", "SELECT Id, Name FROM Users");
+var count = await sqlite.ExecuteScalarAsync("app.db", "SELECT COUNT(*) FROM Users");
+```
+
+`Query`/`QueryAsync` return a `DataSet` unless `ReturnType` says otherwise (`DataTable`, `DataRow`, `PSObject` or `SingleValue`). Every command has a synchronous counterpart. Pass `parameterTypes` with `SqliteType` values when a value needs an explicit storage class.
+
+Microsoft.Data.Sqlite runs a started statement to completion even when its token is canceled. DbaClientX interrupts the running statement instead (`sqlite3_interrupt`) when an async command, query or stream owns its connection. It does not interrupt inside the client's own transaction, or on a connection where SQL `BEGIN` or `SAVEPOINT` opened one, because SQLite can roll back earlier writes when it interrupts; there cancellation waits for the statement to finish.
+
+## Stream rows
+
+The streaming APIs are available on `net8.0` and `net10.0`.
+
+```csharp
+await foreach (var user in sqlite.QueryStreamAsync(
+    "app.db",
+    "SELECT Id, Name FROM Users ORDER BY Id",
+    DbaRecordMapper.For<UserRow>(),
+    cancellationToken: cancellationToken))
+{
+    // One row in memory at a time.
+}
+```
+
+- `QueryStreamAsync<T>` maps each row and keeps only the current one in memory. `QueryStreamWithConnectionStringAsync<T>` does the same for a connection string, such as a shared in-memory database.
+- `QueryStreamAsync` without a mapper yields detached `DataRow` objects. SQLite columns can mix storage classes, so when a later row needs a wider column type the stream continues with rows from a new `DataTable`; don't assume every row shares the first row's `Table`.
+- `QueryReadOnlyStreamAsync<T>` streams from a read-only connection (see [Read-only access](https://github.com/EvotecIT/DbaClientX/blob/master/DbaClientX.SQLite/README.md#read-only-access)).
+- `QueryReaderAsync` returns an owned, forward-only `DbaDataReader`. Disposing it closes the reader, the command and the connection the client opened.
+
+## Read errors
+
+A failed query, scalar or non-query call throws `DBAClientX.DbaQueryExecutionException`:
+
+- `ProviderMessages` holds SQLite's error message, and `ProviderErrorCode` its result code.
+- `ProviderErrorKind` classifies the failure the same way on every provider. SQLite adds `DatabaseBusy` (`SQLITE_BUSY`), `StaleSnapshot` (`SQLITE_BUSY_SNAPSHOT`), `DatabaseLocked` (`SQLITE_LOCKED`), `ReadOnlyDatabase` (`SQLITE_READONLY`) and `StorageFull` (`SQLITE_FULL`).
+- Set `RedactProviderMessages = true` on the client to keep message text out of exceptions that end up in logs; the code and classification are kept. This covers `DbaQueryExecutionException` only; the provider exceptions that streams throw are not changed.
+
+The SQLite client does not raise `ProviderMessageReceived`. The streaming APIs (`QueryStreamAsync`, its typed variants and `QueryReadOnlyStreamAsync`) throw `SqliteException` instead of `DbaQueryExecutionException`, and report cancellation, including an interrupted statement, as `OperationCanceledException`.
+
+## Transactions
+
+```csharp
+await sqlite.RunInTransactionAsync("app.db", async (client, token) =>
+{
+    await client.ExecuteNonQueryAsync("app.db",
+        "UPDATE Accounts SET Balance = Balance - 10 WHERE Id = 1",
+        useTransaction: true, cancellationToken: token);
+    await client.ExecuteNonQueryAsync("app.db",
+        "UPDATE Accounts SET Balance = Balance + 10 WHERE Id = 2",
+        useTransaction: true, cancellationToken: token);
+});
+```
+
+`RunInTransaction` and `RunInTransactionAsync` commit when the delegate returns and roll back when it throws. For manual control use `BeginTransactionAsync`, `CommitAsync` and `RollbackAsync`. A client holds one transaction at a time; commands join it with `useTransaction: true` and the same database. For many writes on one connection, [sessions and prepared commands](https://github.com/EvotecIT/DbaClientX/blob/master/DbaClientX.SQLite/README.md#sessions-and-prepared-commands) are faster.
+
+Code that manages its own connection can call `OpenDbConnection(database)` and `BeginDbTransaction(connection, mode)`. `SQLiteTransactionMode.Immediate` (the default) reserves the writer slot at the start; `Deferred` waits until the first command, so a read snapshot does not block writers. Commands must set their `Transaction` to the returned transaction.
+
+## Bulk insert
+
+```csharp
+await sqlite.BulkInsertAsync("app.db", table, "UsersImport", batchSize: 500);
+```
+
+`BulkInsert` and `BulkInsertAsync` write a `DataTable` in one transaction with prepared multi-row `INSERT` statements; `batchSize` sets the rows per statement. Columns are matched by the `DataTable` column names. Pass `useTransaction: true` to write inside the client's transaction, or use `BulkInsertWithConnectionStringAsync` for a connection string.
+
+## Copy tables
+
+`SQLiteTableCopyAdapter` is the SQLite source and destination for the provider-neutral `DbaTableCopyEngine`, which copies in keyset pages and can verify content and commit checkpoints with each page. It accepts a database path or a connection string. Checkpoints are stored in `DbaClientX_TableCopyCheckpoints`.
+
+`ReadConsistency = DbaTableCopyReadConsistency.Snapshot` reads the source in one deferred read transaction; use WAL mode when writers must continue during the copy. `Serializable` begins an immediate transaction instead. Configure each adapter like a client, so schema preflight, snapshot reads and checkpoint commits get the same settings and registered functions:
+
+```csharp
+var adapter = new SQLiteTableCopyAdapter("app.db")
+{
+    CommandTimeout = 15,
+    ConnectionOptions = sqlite.ConnectionOptions,
+    ConfigureConnection = SQLiteUnicodeText.Register
+};
+```
+
+## Read metadata
+
+`GetDatabases`, `GetTables`, `GetColumns`, `GetIndexes`, `GetForeignKeys` and `GetRoutines` take a database path and an optional schema or table filter, and return the same provider-neutral types as the other DbaClientX providers. Each has a `WithConnectionString` variant.
+
+## Retry transient failures
+
+Commands, including result-returning batches and prepared scalars, run once by default. Set `CommandRetryMode = CommandRetryMode.ReplaySafe` on a dedicated client only when every command and callback is safe to repeat after partial success; the client then retries `SQLITE_BUSY`, `SQLITE_LOCKED` and `SQLITE_IOERR` up to `MaxRetryAttempts` with exponential backoff from `RetryDelay`. Commands inside a transaction, including one opened with SQL `BEGIN` or `SAVEPOINT`, are never replayed.
+
+`SqliteTransientRetry.Run` and `RunAsync` apply the same classification to your own code, and report each attempt with its SQLite error code. The [Core README](https://github.com/EvotecIT/DbaClientX/blob/master/DbaClientX.Core/README.md) describes the retry policy in full.
+
+## Estimated query plans
+
+`ExplainQueryPlanAsync` returns the plan SQLite chooses for one statement (`EXPLAIN QUERY PLAN`) as `DbaQueryPlan` steps, without running it. `QueryPlanAssert` checks it in any test framework:
+
+```csharp
+using DBAClientX.QueryPlans;
+
+var plan = await sqlite.ExplainQueryPlanAsync("app.db",
+    "SELECT Id FROM Users WHERE Name = @name",
+    new Dictionary<string, object?> { ["@name"] = "Alice" });
+QueryPlanAssert.NoFullScan(plan, "Users");
+```
+
+The database is opened read-only, and connections run `ConfigureConnection`, so statements that use registered functions or collations can be explained. Every named parameter needs a value. Plans depend on data and statistics: `ReadPlannerStatisticsAsync` reads `sqlite_stat1` from a production-sized database and `WritePlannerStatisticsAsync` seeds a small test database with it, so the test plans like production. `GetQueryColumns(database, query)` returns the column names and declared types of a statement's first result without running it. SQLite 3.24 or later is required; the bundled library is newer.
+
+## Connection profiles
+
+`ConnectionOptions` applies the same pragmas and pooling to commands, sessions, transactions, bulk operations and diagnostics. `ConfigureConnection` runs on every connection after those pragmas and before the first command, for example to register functions and collations:
+
+```csharp
+var sqlite = new SQLite
 {
     CommandTimeout = 15,
     ConnectionOptions = new SQLiteConnectionOptions
@@ -103,143 +201,159 @@ var sq = new DBAClientX.SQLite
 };
 ```
 
-Profiles are copied when assigned or retrieved. Configure a client before starting operations; to change future connections, modify a copy and assign it back. A null profile retains ordinary command defaults. `OpenDbConnection` retains its managed defaults when neither a profile nor explicit options are provided; explicit options on that method take precedence over the profile. Read-only profiles require a file-backed database and skip journal, synchronous and checkpoint write pragmas. Pooling remains controlled by the connection string when the profile's `Pooling` is null.
+- Profiles are copied when assigned or read. Configure a client before starting operations; to change future connections, change a copy and assign it back. A null profile keeps the ordinary command defaults, and a null `Pooling` keeps the connection string's choice.
+- A busy timeout passed to a method wins over the profile's `BusyTimeoutMs`, which wins over the client's `BusyTimeoutMs`. A connection-string timeout is kept when neither the method nor the profile sets one.
+- `CommandTimeout` is in seconds and applies to statements and provider-created transaction commands; `0` disables it, and `ResetCommandTimeout()` restores the provider, connection-string or callback default. SQLite lock waits can still block for the busy-timeout interval, so choose one that fits the application's response budget.
+- Register functions or collations used by expression indexes, views or triggers on every connection that touches them, including other tools. The callback must be thread-safe when the client opens connections concurrently.
+- Native backups keep their own backup options and unpooled connections.
 
-An explicit method busy timeout takes precedence over the profile's `BusyTimeoutMs`, which takes precedence over the client's legacy `BusyTimeoutMs`. A connection-string timeout is retained when neither the method nor the profile supplies a busy timeout. `CommandTimeout` applies in seconds to statements and provider-created transaction commands; zero disables it, and `ResetCommandTimeout()` restores provider, connection-string or callback-configured defaults, including on retained sessions and client transactions. An explicit client timeout takes precedence over a callback's connection default. SQLite lock waits can still block synchronously for a native busy-timeout interval, so choose a busy timeout appropriate to the application's response budget. Native database backups retain their dedicated backup options and unpooled connections.
+## Read-only access
 
-For table copies, configure both the source and destination adapter as needed. Every adapter connection receives the profile and callback, including schema preflight, snapshot reads and atomic checkpoint commits:
+`QueryReadOnlyAsync`, `QueryReadOnlyAsListAsync` and `QueryReadOnlyStreamAsync<T>` open the file with `Mode=ReadOnly`: a missing file is reported instead of created, and a statement that writes fails with `SQLITE_READONLY`. They do not take a write connection, so they suit reporting next to a writing service.
 
 ```csharp
-var adapter = new SQLiteTableCopyAdapter("app.db")
+await foreach (var row in sqlite.QueryReadOnlyStreamAsync(
+    "app.db", "SELECT Id, Name FROM Users", DbaRecordMapper.Values(), cancellationToken: cancellationToken))
 {
-    CommandTimeout = 15,
-    ConnectionOptions = sq.ConnectionOptions,
-    ConfigureConnection = SQLiteUnicodeText.Register
-};
+    // row is object?[], with DBNull replaced by null
+}
 ```
 
-Register functions or collations used by expression indexes, views or triggers on every connection that accesses them, including external tools. The callback runs after operational pragmas and before the first caller command; it must be thread-safe if the client or adapter opens connections concurrently.
+A profile with `ReadOnly = true` applies the same mode to every connection; it requires a file-backed database and skips the journal, synchronous and checkpoint write pragmas.
 
-`SQLiteUnicodeText.Register` also installs `SQLiteUnicodeText.OrdinalCollation` (`DBX_ORDINAL`), which compares raw text
-with .NET UTF-16 ordinal semantics, preserving case and whitespace. Its provider-managed callback can allocate.
-Use it for both ordering and seek predicates when raw category tokens break ties after a bound
-[`SqlValueRank` declaration](../docs/dotnet-guide.md#declared-category-order-on-sqlite). SQLite's UTF-8 `BINARY` order differs for
-supplementary/BMP character pairs. The rank APIs and ordinal collation are included in all the target frameworks
-listed above; rank compilation is SQLite-only. Keyset keys remain non-null, and rank values use SQLite's `long` type.
+## File URIs and long paths
 
-Sessions reuse one connection. A session and its prepared commands execute sequentially; do not run them concurrently or dispose the session during execution. Canceling an async session or prepared command interrupts its running statement outside an explicit transaction. The cancellation registration ends before the connection can be reused. Inside a transaction, SQLite interruption can roll back earlier writes, so cancellation is cooperative and may wait for the provider statement to finish. This includes transactions opened with SQL `BEGIN` or `SAVEPOINT`, and batches that start one.
+On Windows, long database paths use extended-length filenames and the locking-capable `win32-longpath` VFS, so SQLite can also open the journal and WAL files. This applies to path, connection-string, session, backup, diagnostics and table-copy methods. An explicit `vfs` in the connection string or URI takes precedence.
 
-Commands, including result-returning batches and prepared scalars, execute once by default. Set `CommandRetryMode = CommandRetryMode.ReplaySafe` on a dedicated client only when every command and callback is safe to repeat after partial success. Individual commands inside transactions are never replayed. See [Core retry behavior](../DbaClientX.Core/README.md#retry-behavior).
+- Use SQLite's case-sensitive URI spelling: lowercase `file:`, option names such as `mode`, `cache` and `vfs`, and values such as `memory` or `shared`. `FILE:items.db` is an ordinary filename on POSIX.
+- URI authorities must be empty or exactly `localhost`; pass Windows network shares as ordinary UNC filenames.
+- File URIs keep `mode`, `cache` and native options such as `immutable=1`. Repeated options follow SQLite's order: `mode=memory&mode=rwc` selects a disk database, and `mode=ro&mode=rwc` is rejected. Explicit connection-string settings override URI options.
+- Escaped URI names and named in-memory targets keep separate shared-memory databases apart. Copy and backup guards resolve file and directory links, `..` and drive or UNC aliases before changing a destination, and follow the provider's `DataDirectory` behavior.
+- Diagnostics `FullPath` and backup result paths report the resolved filesystem target (on macOS `/var` may appear as `/private/var`); diagnostics `Database` keeps the caller's input.
 
-Writing many rows in one transaction with a prepared command (the statement is parsed once; each call rebinds values by position):
+## Sessions and prepared commands
+
+A session keeps one connection open for related commands. Prepared commands are parsed once, and each call only rebinds values by position, which is the fastest way to write many rows:
 
 ```csharp
-var sq = new DBAClientX.SQLite();
-using var session = sq.OpenSession("app.db");
+using var session = sqlite.OpenSession("app.db");
 session.RunInTransaction(tx =>
 {
     using var insert = tx.PrepareInsert("Users", "Id", "Name", "Status");
-    foreach (var user in users)
+    foreach (var user in newUsers)
     {
         insert.ExecuteNonQuery(user.Id, user.Name, user.Status); // null -> NULL, enum -> integer
     }
 });
 
-// Any statement with named parameters, e.g. an insert that returns the new key:
+// Any statement with named parameters, for example an insert that returns the new key:
 using var addRun = session.Prepare("INSERT INTO Runs (RunId) VALUES ($runId); SELECT last_insert_rowid();", "$runId");
 long runKey = (long)addRun.ExecuteScalar("run-42")!;
 ```
 
-Graceful shutdown maintenance:
+`OpenSessionAsync` returns the async equivalent. A session and its prepared commands run one at a time: don't execute them concurrently or dispose the session while a command runs. Canceling an async session command interrupts the running statement outside a transaction; inside one, cancellation waits for the statement, because an interrupt can roll back earlier writes.
+
+## Back up a database
 
 ```csharp
-var sq = new DBAClientX.SQLite();
-await sq.PrepareForShutdownAsync(
-    database: "app.db",
-    options: new SqliteShutdownMaintenanceOptions
-    {
-        CheckpointMode = SqliteCheckpointMode.Truncate,
-        OptimizeAfterCheckpoint = true
-    });
-```
-
-Backup before maintenance:
-
-```csharp
-var sq = new DBAClientX.SQLite();
-sq.BackupDatabase("app.db", "backups/app.db");
-```
-
-Backup of a database that may be written meanwhile (a service's live store), with progress and cancellation:
-
-```csharp
-var sq = new DBAClientX.SQLite();
-SqliteBackupResult result = await sq.BackupDatabaseAsync(
+SqliteBackupResult result = await sqlite.BackupDatabaseAsync(
     "app.db",
     "backups/app.db",
     SqliteBackupMethod.Auto,
     new SqliteBackupOptions { OverwriteDestination = true, PagesPerStep = 4096 },
-    progress: new Progress<SqliteBackupProgress>(p => Console.WriteLine($"{p.PercentComplete:F0}%")),
+    new Progress<SqliteBackupProgress>(p => Console.WriteLine($"{p.PercentComplete:F0}%")),
     cancellationToken);
 // result.Method is Snapshot for a WAL database and Incremental otherwise.
 ```
 
-`BackupDatabase` and `BackupDatabaseAsync` with `SqliteBackupMethod.Auto` copy a WAL database as a snapshot
-(`BackupDatabaseSnapshotAsync`) and any other database step-wise (`BackupDatabaseIncrementalAsync`), reading the journal
-mode through SQLite's `PRAGMA journal_mode`, respecting cancellation and the busy deadline. The snapshot copy holds the database as it was when the backup started and
-completes while other connections write. While it runs, the WAL keeps what is written meanwhile, and a `FULL`,
-`RESTART` or `TRUNCATE` checkpoint waits for it (for the checkpointing connection's busy timeout, with writers waiting
-behind the checkpoint). The step-wise copy releases the source between steps, but every change by another connection
-restarts it: it suits a database in rollback-journal mode (where a snapshot is a shared lock that keeps writers from
-committing until the copy ends), writes that pause long enough for a whole copy, or a database that is not being
-written. Pass `SqliteBackupMethod.Snapshot` or `Incremental` to choose. A rollback-journal database that is written
-continuously needs WAL mode to be backed up online.
+`BackupDatabase` and `BackupDatabaseAsync` use SQLite's online backup API. With `SqliteBackupMethod.Auto` they read the journal mode through `PRAGMA journal_mode` and choose:
 
-PowerShell: `Invoke-DbaXSQLiteMaintenance -Database app.db -Action Backup -Destination backups\app.db` uses the same
-choice (`-BackupMethod Auto|Snapshot|Incremental`), shows progress and stops the copy on Ctrl+C.
+- **Snapshot** (`BackupDatabaseSnapshotAsync`) for a WAL database. The copy holds the database as it was when the backup started and completes while other connections write. Meanwhile the WAL keeps what is written, and a `FULL`, `RESTART` or `TRUNCATE` checkpoint waits for the backup (for the checkpointing connection's busy timeout, with writers waiting behind it).
+- **Incremental** (`BackupDatabaseIncrementalAsync`) for any other database. It releases the source between steps, but every change by another connection restarts it, so it suits a rollback-journal database (where a snapshot would keep writers from committing until the copy ends), writes that pause long enough for a whole copy, or a database that is not being written.
 
-Unicode case-insensitive search and sort (SQLite's own `lower()`, `LIKE` and `NOCASE` fold ASCII only):
+Pass `Snapshot` or `Incremental` to choose explicitly. A rollback-journal database that is written continuously needs WAL mode to be backed up online. An existing destination is refused unless `OverwriteDestination` is set, and a failed copy deletes its partial destination by default (`DeleteDestinationOnFailure`).
+
+## Maintenance
 
 ```csharp
-var sq = new DBAClientX.SQLite { ConfigureConnection = SQLiteUnicodeText.Register };
-var rows = await sq.QueryReadOnlyAsListAsync(
+await sqlite.PrepareForShutdownAsync("app.db", new SqliteShutdownMaintenanceOptions
+{
+    CheckpointMode = SqliteCheckpointMode.Truncate,
+    OptimizeAfterCheckpoint = true
+});
+```
+
+`CheckpointAsync` runs `PRAGMA wal_checkpoint` in the chosen mode, `OptimizeAsync` runs `PRAGMA optimize`, and `PrepareForShutdownAsync` does both as best-effort work for a graceful application shutdown.
+
+## Integrity checks and diagnostics
+
+```csharp
+var check = await sqlite.CheckIntegrityAsync("app.db", fullCheck: true, cancellationToken: cancellationToken);
+if (!check.IsHealthy)
+{
+    foreach (var issue in check.Issues) Console.WriteLine(issue);
+}
+```
+
+`CheckIntegrityAsync` runs `PRAGMA quick_check`, or `PRAGMA integrity_check` with `fullCheck: true`, on a dedicated thread so the synchronous provider call cannot block an async caller, and cancellation interrupts it. A full check looks up every index entry for every row, so its connection gets a larger page cache: `IntegrityCheckCacheKibibytes`, 256 MiB by default, allocated only as pages are read and released when the check ends. Set it to `0` to keep the connection's own cache size.
+
+`CollectDiagnosticsAsync` opens the file read-only and returns a `SqliteDatabaseDiagnostics` snapshot: SQLite version, journal, synchronous, locking and auto-vacuum modes, page and freelist counts, schema and user versions, database, WAL and shared-memory file sizes, and the results of both `integrity_check` and `quick_check`. Because it runs a full integrity check, it reads the whole database.
+
+## Unicode text and collations
+
+SQLite's own `lower()`, `LIKE` and `NOCASE` fold ASCII only. `SQLiteUnicodeText.Register` adds invariant-culture `dbx_lower` and `dbx_upper` functions, a `DBX_NOCASE` collation and a `DBX_ORDINAL` collation:
+
+```csharp
+var sqlite = new SQLite { ConfigureConnection = SQLiteUnicodeText.Register };
+var names = await sqlite.QueryReadOnlyAsListAsync(
     "app.db",
     "SELECT Name FROM Hosts WHERE dbx_lower(Name) = dbx_lower(@name) ORDER BY Name COLLATE DBX_NOCASE",
     reader => reader.GetString(0),
     new Dictionary<string, object?> { ["@name"] = "ŻÓŁW" });
 ```
 
-Indexed substring search for large, rarely written tables (FTS5 trigram index kept current by triggers):
+`DBX_ORDINAL` (`SQLiteUnicodeText.OrdinalCollation`) compares raw text in .NET UTF-16 ordinal order, keeping case and whitespace. SQLite's UTF-8 `BINARY` order differs for pairs of supplementary and BMP characters. The callback uses provider-managed strings and can allocate.
+
+## Search substrings with a trigram index
+
+For large tables that are searched far more often than written, `CreateTrigramIndexAsync` builds an FTS5 trigram index that triggers keep current:
 
 ```csharp
-await sq.CreateTrigramIndexAsync("app.db", "HostsSearch", "Hosts", "Id", new[] { "Name", "Owner" });
+using DBAClientX.QueryBuilder;
+
+await sqlite.CreateTrigramIndexAsync("app.db", "HostsSearch", "Hosts", "Id", new[] { "Name", "Owner" });
+
 var query = new Query().Select("Id", "Name").From("Hosts");
 if (SQLiteTrigramSearch.CanMatch(text))
     query.WhereInRaw(SqlIdentifier.Quote(SqlDialect.SQLite, "Id"), SQLiteTrigramSearch.MatchingKeys("HostsSearch", text));
 else
-    query.WhereContains("Name", text, TextFolding.Invariant); // needs SQLiteUnicodeText registered, as above
+    query.WhereContains("Name", text, TextFolding.Invariant); // needs SQLiteUnicodeText registered
 ```
 
-Read-only streaming, with the running statement interrupted when the token is canceled:
+The key column must be the table's `INTEGER PRIMARY KEY` (or `rowid`), and searches need at least three characters. The index stores a copy of the indexed text and slows inserts noticeably, so measure before using it on write-heavy tables. After renaming the table or an indexed column, call `RebuildTrigramIndexAsync`; `DropTrigramIndexAsync` removes the index and its `_ai`, `_ad` and `_au` triggers.
+
+## Declared category order
+
+`SqlValueRank` sorts text categories in a declared order (for example `validation-failed`, `act`, `confirm`) without putting the values into SQL, and works in projections, offset ordering and keyset keys. Rank compilation is SQLite-only; other dialects throw `NotSupportedException`. When raw category text breaks ties after the rank, order and seek it under `DBX_ORDINAL` with `SQLiteUnicodeText` registered. Keyset keys stay non-null, and ranks are SQLite `long` values. The [.NET guide](https://github.com/EvotecIT/DbaClientX/blob/master/docs/dotnet-guide.md#declared-category-order-on-sqlite) has a full example.
+
+## Measure write-lock contention
+
+`SqliteWriteLockMetrics` publishes, through the `DbaClientX.SQLite` meter, how long immediate transactions wait for SQLite's single writer slot (`dbaclientx.sqlite.write_lock.wait`), how long they hold it (`dbaclientx.sqlite.write_lock.hold`) and how often they stay locked out (`dbaclientx.sqlite.write_lock.busy`). Measurements are tagged `db.name` with the file name only, and nothing is recorded unless a `MeterListener` or OpenTelemetry exporter listens.
+
+## Load the native library from a custom directory
+
+A host deployed as a native shared library on .NET 8 or later can load SQLite from its own directory before the first connection:
 
 ```csharp
-await foreach (var row in sq.QueryReadOnlyStreamAsync("app.db", "SELECT Id, Name FROM Hosts", DbaRecordMapper.Values(), cancellationToken: ct))
-{
-    // one row at a time
-}
+SQLite.InitializeNativeLibraryDirectory(absoluteDeploymentDirectory);
 ```
 
-Prepared column names and declared types, without binding parameter values or evaluating result rows:
-
-```csharp
-using var sqlite = new DBAClientX.SQLite();
-var columns = sqlite.GetQueryColumns("app.db", "SELECT Name, Amount FROM Orders LIMIT @count");
-foreach (var column in columns)
-    Console.WriteLine($"{column.Name}: {column.DeclaredTypeName}");
-```
-
-`GetQueryColumns` inspects only the first SQL statement and never steps it. Labels retain their order and can be duplicated. Expressions without a declared SQLite type have an empty `DeclaredTypeName`; their runtime types require execution. Normal connection configuration still runs, and connections and prepared statements are released before the method returns.
+Deploy the platform's bundled library (`e_sqlite3.dll`, `libe_sqlite3.so` or `libe_sqlite3.dylib`) in that trusted directory. The directory must be absolute; repeated calls with the same directory are allowed and a different one is rejected. The library stays loaded until the process exits, and the process DLL search path is not changed. Ordinary applications don't need this.
 
 ## See also
 
-- Core mapping + invoker: `DBAClientX.Core`
+- [.NET guide](https://github.com/EvotecIT/DbaClientX/blob/master/docs/dotnet-guide.md): querying, streaming, the query builder and paging
+- [Verified and resumable table copies](https://github.com/EvotecIT/DbaClientX/blob/master/docs/table-copy.md)
+- [Data movement](https://github.com/EvotecIT/DbaClientX/blob/master/docs/data-movement.md)
+- [DBAClientX.Core](https://github.com/EvotecIT/DbaClientX/blob/master/DbaClientX.Core/README.md): mapping, errors, retries, diagnostics and the query plan guard
+- [DbaClientX repository](https://github.com/EvotecIT/DbaClientX)

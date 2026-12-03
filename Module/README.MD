@@ -1,5 +1,11 @@
 # DbaClientX PowerShell Module
 
+Query, stream and move data in SQL Server, PostgreSQL, MySQL, Oracle, SQLite and Azure Tables, and look after SQL
+Server, from Windows PowerShell 5.1 and PowerShell 7.
+
+[![PowerShell Gallery version](https://img.shields.io/powershellgallery/v/DbaClientX.svg)](https://www.powershellgallery.com/packages/DbaClientX)
+[![PowerShell Gallery downloads](https://img.shields.io/powershellgallery/dt/DbaClientX.svg)](https://www.powershellgallery.com/packages/DbaClientX)
+
 Install the module, import it, and use the cmdlets from regular scripts, scheduled jobs, or migration tools.
 
 ```powershell
@@ -22,6 +28,27 @@ Invoke-DbaXQuery -Server $sql -Query 'SELECT COUNT(*) FROM dbo.Users' -As Single
 'sql01', 'sql02' | Invoke-DbaXQuery -Database 'App' -InputFile '.\Reports\Sessions.sql' -AppendServerInstance
 Start-DbaXAgentJob -Server $sql -Name 'Nightly ETL' -Wait
 ```
+
+## Look After SQL Server
+
+```powershell
+# Back up to new, verified files, restore as a new database and run CHECKDB on it.
+Backup-DbaXDatabase -Server 'sql01' -Database 'App' -Path 'D:\Backups' -CopyOnly |
+    Restore-DbaXDatabase -DatabaseName 'App_Verify' -DestinationDirectory 'D:\Data' |
+    Test-DbaXDatabaseIntegrity
+
+# Start the backup jobs on two servers and wait for each outcome.
+Get-DbaXAgentJob -Server 'sql01', 'sql02' -Name 'DatabaseBackup*' | Start-DbaXAgentJob -Wait
+
+# Review sign-in and permissions.
+Get-DbaXLogin -Server 'sql01' | Where-Object IsDisabled
+Get-DbaXDatabaseUser -Server 'sql01' -Database 'App'
+Get-DbaXPermission -Server 'sql01' -Database 'App' -Principal 'app_reader'
+Get-DbaXSpConfigure -Server 'sql01'
+```
+
+Backups never overwrite a file and restores never replace a database. Paths are resolved by the SQL Server service on
+its own host.
 
 ## Run Several SQL Server Commands In One Transaction
 
@@ -125,3 +152,10 @@ Import-OfficeExcel .\Users.xlsx -As DataTable |
 For full workflow proof, run `Module/Examples/Example.CsvRoundTrip.ps1`, `Module/Examples/Example.ExcelRoundTrip.ps1`, or `Module/Examples/Benchmark.OfficeFileRoundTrip.ps1`.
 
 The scripts in `Module/Examples` are runnable how-to examples. They use `Import-Module DbaClientX` and public cmdlet parameters, not local build-output paths.
+
+## More
+
+- [Command help](Docs/Readme.md) for every cmdlet, also available through `Get-Help`
+- [Coming from dbatools](../docs/coming-from-dbatools.md)
+- [PowerShell guide](../docs/powershell-guide.md) and [data movement](../docs/data-movement.md)
+- [Repository README](../README.md), with benchmarks and the .NET packages

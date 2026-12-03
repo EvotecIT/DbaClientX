@@ -17,6 +17,7 @@ Query, stream and move data in SQL Server, PostgreSQL, MySQL, Oracle, SQLite and
 [![DBAClientX.SQLite](https://img.shields.io/nuget/v/DBAClientX.SQLite?label=SQLite)](https://www.nuget.org/packages/DBAClientX.SQLite)
 [![DBAClientX.Oracle](https://img.shields.io/nuget/v/DBAClientX.Oracle?label=Oracle)](https://www.nuget.org/packages/DBAClientX.Oracle)
 [![DbaClientX.AzureTables](https://img.shields.io/nuget/v/DbaClientX.AzureTables?label=Azure%20Tables)](https://www.nuget.org/packages/DbaClientX.AzureTables)
+[![DBAClientX.Dbf](https://img.shields.io/nuget/v/DBAClientX.Dbf?label=DBF)](https://www.nuget.org/packages/DBAClientX.Dbf)
 
 [![Blog](https://img.shields.io/badge/Blog-evotec.xyz-2A6496.svg)](https://evotec.xyz/hub)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-pklys-0077B5.svg?logo=LinkedIn)](https://www.linkedin.com/in/pklys)
@@ -159,7 +160,7 @@ public sealed class UserRow
 }
 ```
 
-A failed query, scalar or non-query call throws `DbaQueryExecutionException`; streams such as the one above throw the provider's own exception, for example `SqlException`. `DbaQueryExecutionException.ProviderMessages` hold what the server reported (number, severity, state, line and text, plus detail, hint and position on PostgreSQL) and `ProviderErrorKind` classifies the failure the same way on every provider. Set `RedactProviderMessages = true` on the client to leave server messages out of exceptions that are logged, and subscribe to `ProviderMessageReceived` for informational messages such as `PRINT` output.
+A failed query, scalar or non-query call throws `DbaQueryExecutionException`; streams such as the one above throw the provider's own exception, for example `SqlException`. `DbaQueryExecutionException.ProviderMessages` hold what the server reported (number, severity, state, line and text, plus detail, hint and position on PostgreSQL) and `ProviderErrorKind` classifies the failure the same way on every provider. Set `RedactProviderMessages = true` on the client to leave server messages out of those exceptions (stream exceptions are not changed), and subscribe to `ProviderMessageReceived` for informational messages such as `PRINT` output.
 
 The [.NET guide](docs/dotnet-guide.md) covers buffered and streamed queries, bulk inserts, connection strings, the query builder, keyset paging and Apache Arrow export. Each provider package has its own README with provider-specific features.
 
@@ -174,7 +175,33 @@ The [.NET guide](docs/dotnet-guide.md) covers buffered and streamed queries, bul
 | SQLite | [DBAClientX.SQLite](https://www.nuget.org/packages/DBAClientX.SQLite) | `Invoke-DbaXSQLite`, `Invoke-DbaXSQLiteNonQuery`, `Invoke-DbaXSQLiteScalar` | `Write-DbaXTableData -Provider SQLite` | `Invoke-DbaXSQLiteTransaction` |
 | Azure Storage Tables and Cosmos DB Table API | [DbaClientX.AzureTables](https://www.nuget.org/packages/DbaClientX.AzureTables) | `Get-DbaXAzureTableEntity` | `Write-DbaXAzureTableEntity` | Same-partition batches |
 
-DBF and xBase files are read by [DbaClientX.Dbf](DbaClientX.Dbf), a .NET-only package with no SQL provider.
+Each package has its own README with examples, shown on nuget.org:
+[Core](DbaClientX.Core), [SQL Server](DbaClientX.SqlServer), [PostgreSQL](DbaClientX.PostgreSql),
+[MySQL](DbaClientX.MySql), [Oracle](DbaClientX.Oracle), [SQLite](DbaClientX.SQLite),
+[Azure Tables](DbaClientX.AzureTables) and [DBF](DbaClientX.Dbf). `DBAClientX.Dbf` reads DBF and xBase files with
+their memo files and has no SQL provider. The [module README](Module/README.MD) collects longer PowerShell recipes.
+
+## All commands
+
+Every command has a help page with its parameters and examples, also available through `Get-Help`.
+
+| Task | Commands |
+| --- | --- |
+| Connect and check | [`New-DbaXConnection`](Module/Docs/New-DbaXConnection.md), [`New-DbaXConnectionString`](Module/Docs/New-DbaXConnectionString.md), [`Test-DbaXConnection`](Module/Docs/Test-DbaXConnection.md), [`Get-DbaXProviderCapability`](Module/Docs/Get-DbaXProviderCapability.md) |
+| Query SQL Server | [`Invoke-DbaXQuery`](Module/Docs/Invoke-DbaXQuery.md), [`Invoke-DbaXNonQuery`](Module/Docs/Invoke-DbaXNonQuery.md), [`Invoke-DbaXTransaction`](Module/Docs/Invoke-DbaXTransaction.md) |
+| Query any provider | [`Invoke-DbaXQueryStream`](Module/Docs/Invoke-DbaXQueryStream.md), [`Invoke-DbaXStoredProcedure`](Module/Docs/Invoke-DbaXStoredProcedure.md) |
+| Query PostgreSQL | [`Invoke-DbaXPostgreSql`](Module/Docs/Invoke-DbaXPostgreSql.md), [`Invoke-DbaXPostgreSqlNonQuery`](Module/Docs/Invoke-DbaXPostgreSqlNonQuery.md), [`Invoke-DbaXPostgreSqlScalar`](Module/Docs/Invoke-DbaXPostgreSqlScalar.md), [`Invoke-DbaXPostgreSqlTransaction`](Module/Docs/Invoke-DbaXPostgreSqlTransaction.md) |
+| Query MySQL | [`Invoke-DbaXMySql`](Module/Docs/Invoke-DbaXMySql.md), [`Invoke-DbaXMySqlNonQuery`](Module/Docs/Invoke-DbaXMySqlNonQuery.md), [`Invoke-DbaXMySqlScalar`](Module/Docs/Invoke-DbaXMySqlScalar.md), [`Invoke-DbaXMySqlTransaction`](Module/Docs/Invoke-DbaXMySqlTransaction.md) |
+| Query Oracle | [`Invoke-DbaXOracle`](Module/Docs/Invoke-DbaXOracle.md), [`Invoke-DbaXOracleNonQuery`](Module/Docs/Invoke-DbaXOracleNonQuery.md), [`Invoke-DbaXOracleScalar`](Module/Docs/Invoke-DbaXOracleScalar.md), [`Invoke-DbaXOracleTransaction`](Module/Docs/Invoke-DbaXOracleTransaction.md) |
+| Query SQLite | [`Invoke-DbaXSQLite`](Module/Docs/Invoke-DbaXSQLite.md), [`Invoke-DbaXSQLiteNonQuery`](Module/Docs/Invoke-DbaXSQLiteNonQuery.md), [`Invoke-DbaXSQLiteScalar`](Module/Docs/Invoke-DbaXSQLiteScalar.md), [`Invoke-DbaXSQLiteTransaction`](Module/Docs/Invoke-DbaXSQLiteTransaction.md) |
+| Build SQL and parameters | [`New-DbaXQuery`](Module/Docs/New-DbaXQuery.md), [`ConvertTo-DbaXParameterMap`](Module/Docs/ConvertTo-DbaXParameterMap.md) |
+| Explore schemas | [`Get-DbaXMetadata`](Module/Docs/Get-DbaXMetadata.md), [`Get-DbaXSqlServerManagement`](Module/Docs/Get-DbaXSqlServerManagement.md) |
+| Back up, restore and check | [`Backup-DbaXDatabase`](Module/Docs/Backup-DbaXDatabase.md), [`Test-DbaXBackup`](Module/Docs/Test-DbaXBackup.md), [`Restore-DbaXDatabase`](Module/Docs/Restore-DbaXDatabase.md), [`Test-DbaXDatabaseIntegrity`](Module/Docs/Test-DbaXDatabaseIntegrity.md) |
+| SQL Server Agent | [`Get-DbaXAgentJob`](Module/Docs/Get-DbaXAgentJob.md), [`Start-DbaXAgentJob`](Module/Docs/Start-DbaXAgentJob.md) |
+| Security and configuration | [`Get-DbaXLogin`](Module/Docs/Get-DbaXLogin.md), [`Get-DbaXDatabaseUser`](Module/Docs/Get-DbaXDatabaseUser.md), [`Get-DbaXPermission`](Module/Docs/Get-DbaXPermission.md), [`Get-DbaXSpConfigure`](Module/Docs/Get-DbaXSpConfigure.md) |
+| Monitor | [`Get-DbaXSqlServerMonitoring`](Module/Docs/Get-DbaXSqlServerMonitoring.md), [`Get-DbaXSQLiteDiagnostics`](Module/Docs/Get-DbaXSQLiteDiagnostics.md), [`Invoke-DbaXSQLiteMaintenance`](Module/Docs/Invoke-DbaXSQLiteMaintenance.md) |
+| Write and copy tables | [`Write-DbaXTableData`](Module/Docs/Write-DbaXTableData.md), [`Invoke-DbaXBulkInsert`](Module/Docs/Invoke-DbaXBulkInsert.md), [`Copy-DbaXTableData`](Module/Docs/Copy-DbaXTableData.md), [`New-DbaXTableCopyDefinition`](Module/Docs/New-DbaXTableCopyDefinition.md), [`New-DbaXTableCopyPlan`](Module/Docs/New-DbaXTableCopyPlan.md), [`Get-DbaXTableCopyPlan`](Module/Docs/Get-DbaXTableCopyPlan.md) |
+| Azure Tables | [`Get-DbaXAzureTableEntity`](Module/Docs/Get-DbaXAzureTableEntity.md), [`Write-DbaXAzureTableEntity`](Module/Docs/Write-DbaXAzureTableEntity.md), [`Copy-DbaXAzureTableData`](Module/Docs/Copy-DbaXAzureTableData.md) |
 
 ## Performance
 
@@ -291,9 +318,38 @@ A 25,000-row SQL Server to XLSX to SQL Server round trip took 107 ms with DbaCli
 
 ## FabricClientX
 
-This repository also builds [FabricClientX](Module-FabricClientX), a separate module and set of packages for
-Microsoft Fabric and Power BI automation. It has its own version and release, and never depends on a database
-provider. [The architecture decision](docs/architecture-decision.md) explains the split.
+This repository also builds FabricClientX, a separate PowerShell module and set of .NET packages for Microsoft Fabric
+and Power BI automation, with its own version and releases.
+
+[![FabricClientX](https://img.shields.io/powershellgallery/v/FabricClientX.svg?label=FabricClientX)](https://www.powershellgallery.com/packages/FabricClientX)
+[![FabricClientX.Core](https://img.shields.io/nuget/v/FabricClientX.Core?label=FabricClientX.Core)](https://www.nuget.org/packages/FabricClientX.Core)
+[![FabricClientX.PowerBI](https://img.shields.io/nuget/v/FabricClientX.PowerBI?label=FabricClientX.PowerBI)](https://www.nuget.org/packages/FabricClientX.PowerBI)
+[![FabricClientX.OfficeIMO](https://img.shields.io/nuget/v/FabricClientX.OfficeIMO?label=FabricClientX.OfficeIMO)](https://www.nuget.org/packages/FabricClientX.OfficeIMO)
+
+```powershell
+Install-Module FabricClientX -Scope CurrentUser
+
+$token = Get-AzAccessToken -ResourceUrl 'https://api.fabric.microsoft.com' -AsSecureString
+$fabric = New-FabricXTokenProvider -AccessToken $token.Token -ExpiresOn $token.ExpiresOn
+Get-FabricXWorkspace -TokenProvider $fabric | ForEach-Object { Get-FabricXItem -TokenProvider $fabric -WorkspaceId $_.Id }
+```
+
+| Task | Commands |
+| --- | --- |
+| Sign in with a token you acquired | [`New-FabricXTokenProvider`](Module-FabricClientX/Docs/New-FabricXTokenProvider.md), [`New-FabricXWarehouseConnectionOptions`](Module-FabricClientX/Docs/New-FabricXWarehouseConnectionOptions.md) |
+| Find workspaces and items | [`Get-FabricXWorkspace`](Module-FabricClientX/Docs/Get-FabricXWorkspace.md), [`Get-FabricXItem`](Module-FabricClientX/Docs/Get-FabricXItem.md) |
+| Refresh Power BI semantic models | [`Get-FabricXPowerBISemanticModel`](Module-FabricClientX/Docs/Get-FabricXPowerBISemanticModel.md), [`Invoke-FabricXPowerBIRefresh`](Module-FabricClientX/Docs/Invoke-FabricXPowerBIRefresh.md), [`Stop-FabricXPowerBIRefresh`](Module-FabricClientX/Docs/Stop-FabricXPowerBIRefresh.md) |
+| Load a CSV into Fabric Warehouse, then refresh | [`Invoke-FabricXCsvWorkflow`](Module-FabricClientX/Docs/Invoke-FabricXCsvWorkflow.md) |
+
+| Package | For |
+| --- | --- |
+| [FabricClientX.Core](FabricClientX.Core) | Fabric REST transport, workspaces and items. Depends on `DBAClientX.Core` but on no database provider |
+| [FabricClientX.PowerBI](FabricClientX.PowerBI) | Power BI semantic models and refreshes |
+| [FabricClientX.OfficeIMO](FabricClientX.OfficeIMO) | CSV to Fabric Warehouse through `DBAClientX.SqlServer`, with an optional Power BI refresh |
+
+FabricClientX never acquires or stores credentials: pass it a token you got from `Get-AzAccessToken` or your own
+identity code. The [module README](Module-FabricClientX/README.md) has more examples, and
+[the architecture decision](docs/architecture-decision.md) explains why the two families share this repository.
 
 ## Build and test
 
@@ -305,7 +361,8 @@ dotnet test DbaClientX.sln -c Release --no-build
 ```
 
 Live database tests run only when their connection variable is set, for example
-`DBACLIENTX_SQLSERVER_TEST_CONNECTION` or `DBACLIENTX_POSTGRESQL_TEST_CONNECTION`.
+`DBACLIENTX_SQLSERVER_TEST_CONNECTION` or `DBACLIENTX_POSTGRESQL_TEST_CONNECTION`. [Running the live database tests](docs/testing.md)
+lists them all and the destructive SQL Server probes.
 
 Build the module, or regenerate command help from the cmdlet documentation:
 
