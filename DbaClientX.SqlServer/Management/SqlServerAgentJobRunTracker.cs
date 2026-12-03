@@ -59,8 +59,14 @@ internal sealed class SqlServerAgentJobRunTracker
     internal bool HasStopped(SqlServerAgentJobActivity? activity)
         => activity is { } row
             && (_sessionId is null || row.SessionId == _sessionId)
-            && row.RunRequestedAt >= _run.RequestedAt
+            && row.RunRequestedAt >= RequestedSecond
             && row.FinishedAt is not null;
+
+    /// <summary>
+    /// The start request to the whole second. Agent records <c>run_requested_date</c> and job history without
+    /// fractions of a second, so a run requested in the same second must still match.
+    /// </summary>
+    private DateTime RequestedSecond => _run.RequestedAt.AddTicks(-(_run.RequestedAt.Ticks % TimeSpan.TicksPerSecond));
 
     /// <summary>
     /// Reads one poll. Returns <see langword="true"/> when the run's outcome is settled and written to the run.
@@ -121,7 +127,7 @@ internal sealed class SqlServerAgentJobRunTracker
     /// request. History keeps whole seconds, so the request time is compared to the second.
     /// </summary>
     internal bool StartedSinceRequest(DateTime historyStart)
-        => historyStart >= _run.RequestedAt.AddTicks(-(_run.RequestedAt.Ticks % TimeSpan.TicksPerSecond));
+        => historyStart >= RequestedSecond;
 
     private bool Settle(SqlServerAgentJobActivity? row, int? status, string? message)
     {

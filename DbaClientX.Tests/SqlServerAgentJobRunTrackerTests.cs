@@ -28,6 +28,20 @@ public class SqlServerAgentJobRunTrackerTests
     }
 
     [Fact]
+    public void RunRequestedInTheSameWholeSecond_IsFollowed()
+    {
+        // Agent stores run_requested_date without milliseconds, so the row reads earlier than the request.
+        var run = NewRun();
+        var tracker = new SqlServerAgentJobRunTracker(run, sessionAtStart: 7);
+        var wholeSecond = new DateTime(2026, 12, 3, 10, 0, 0);
+        var finished = Row(session: 7, requested: wholeSecond, finished: wholeSecond.AddSeconds(8), status: 1, message: "The job succeeded.");
+
+        Assert.True(tracker.HasStopped(finished));
+        Assert.True(tracker.Observe(finished, OneSuccess));
+        Assert.Equal(SqlServerAgentJobOutcome.Succeeded, run.Outcome);
+    }
+
+    [Fact]
     public void RunFinishedBeforeTheFirstCheck_IsReported()
     {
         var run = NewRun();
