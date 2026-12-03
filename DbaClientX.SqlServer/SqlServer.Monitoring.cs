@@ -112,7 +112,7 @@ public partial class SqlServer
         SqlConnection? connection = null;
         try
         {
-            connection = CreateConnection(connectionString);
+            connection = CreateMonitoringConnection(target, connectionString);
             var connect = Stopwatch.StartNew();
             await AwaitWithCallerCancellationAsync(
                 () => OpenConnectionAsync(connection, cancellationToken),
@@ -222,7 +222,7 @@ public partial class SqlServer
         var results = new List<SqlServerCheckDbFreshness>(databases.Count);
         var connectionString = BuildMonitoringConnectionString(target);
 
-        using SqlConnection connection = CreateConnection(connectionString);
+        using SqlConnection connection = CreateMonitoringConnection(target, connectionString);
         await AwaitWithCallerCancellationAsync(
             () => OpenConnectionAsync(connection, cancellationToken),
             cancellationToken).ConfigureAwait(false);
@@ -330,7 +330,7 @@ public partial class SqlServer
         ValidateMonitoringTarget(target);
         var connectionString = BuildMonitoringConnectionString(target);
         var rows = new List<T>();
-        using SqlConnection connection = CreateConnection(connectionString);
+        using SqlConnection connection = CreateMonitoringConnection(target, connectionString);
         await AwaitWithCallerCancellationAsync(
             () => OpenConnectionAsync(connection, cancellationToken),
             cancellationToken).ConfigureAwait(false);
@@ -401,12 +401,10 @@ public partial class SqlServer
         errors.Add($"{section}: {ClassifySqlMonitoringError(ex)}: {ex.Message}");
     }
 
-    private string BuildMonitoringConnectionString(SqlServerMonitoringTarget target)
+    private static string BuildMonitoringConnectionString(SqlServerMonitoringTarget target)
     {
         if (target.Connection is not null)
         {
-            // A token sign-in carries no credentials in the connection string; the callback opens the connection.
-            target.Connection.ApplyTo(this);
             return target.Connection.BuildConnectionString();
         }
 
@@ -421,6 +419,21 @@ public partial class SqlServer
             trustServerCertificate: target.TrustServerCertificate,
             connectTimeoutSeconds: target.ConnectTimeoutSeconds,
             applicationName: target.ApplicationName);
+    }
+
+    /// <summary>
+    /// Creates a connection for one target. A target with <see cref="SqlServerMonitoringTarget.Connection"/> signs in
+    /// with its own token callback, or none, so one client can collect from targets that sign in differently.
+    /// </summary>
+    private SqlConnection CreateMonitoringConnection(SqlServerMonitoringTarget target, string connectionString)
+    {
+        var connection = CreateConnection(connectionString);
+        if (target.Connection is not null)
+        {
+            connection.AccessTokenCallback = target.Connection.AccessTokenCallback;
+        }
+
+        return connection;
     }
 
     private static void ValidateMonitoringTarget(SqlServerMonitoringTarget? target)

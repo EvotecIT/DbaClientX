@@ -244,8 +244,8 @@ public sealed class SqlServerConnectionSettings
     }
 
     /// <summary>
-    /// Configures a client to connect with these settings: it sets the token callback when one is used. Returns the
-    /// same client.
+    /// Configures a client to connect with these settings: it sets the token callback when one is used, and clears a
+    /// callback left by other settings when not. Returns the same client.
     /// </summary>
     public T ApplyTo<T>(T client) where T : SqlServer
     {
@@ -254,12 +254,20 @@ public sealed class SqlServerConnectionSettings
             throw new ArgumentNullException(nameof(client));
         }
 
-        if (AccessTokenCallback is not null)
+        var current = client.ConnectionOptions;
+        if (ReferenceEquals(current?.AccessTokenCallback, AccessTokenCallback))
         {
-            client.ConnectionOptions ??= new SqlServerConnectionOptions();
-            client.ConnectionOptions.AccessTokenCallback = AccessTokenCallback;
+            return client;
         }
 
+        // Options can be shared by several clients, so the client gets its own copy. A client reused for settings
+        // that sign in another way does not keep an earlier token.
+        client.ConnectionOptions = new SqlServerConnectionOptions
+        {
+            AccessTokenCallback = AccessTokenCallback,
+            ConnectionFactory = current?.ConnectionFactory,
+            CompatibilityProfile = current?.CompatibilityProfile ?? default
+        };
         return client;
     }
 

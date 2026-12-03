@@ -171,18 +171,51 @@ public class SqlServerMonitoringTests
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             sqlServer.GetConnectionDiagnosticsAsync(target, cancellation.Token));
 
-        Assert.Same(connection.AccessTokenCallback, sqlServer.Callback);
+        Assert.Same(connection.AccessTokenCallback, Assert.Single(sqlServer.Callbacks));
     }
 
-    private sealed class CallbackCapturingSqlServer(CancellationTokenSource cancellationSource) : SqlServer
+    [Fact]
+    public async Task GetConnectionDiagnosticsAsync_AfterATokenTarget_OpensTheNextTargetWithoutTheToken()
     {
-        internal object? Callback { get; private set; }
+        using var sqlServer = new CallbackCapturingSqlServer(cancellationSource: null);
+        var tokenTarget = new SqlServerMonitoringTarget
+        {
+            ServerOrInstance = "sql01",
+            Connection = new SqlServerConnectionSettings("sql01")
+            {
+                AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("token", DateTimeOffset.UtcNow.AddHours(1))
+            }
+        };
+        var loginTarget = new SqlServerMonitoringTarget
+        {
+            ServerOrInstance = "sql02",
+            Connection = new SqlServerConnectionSettings("sql02") { UserName = "reader" }
+        };
+        var windowsTarget = new SqlServerMonitoringTarget { ServerOrInstance = "sql03", Connection = new SqlServerConnectionSettings("sql03") };
+
+        foreach (var target in new[] { tokenTarget, loginTarget, windowsTarget })
+        {
+            await sqlServer.GetConnectionDiagnosticsAsync(target);
+        }
+
+        Assert.Equal(3, sqlServer.Callbacks.Count);
+        Assert.Same(tokenTarget.Connection.AccessTokenCallback, sqlServer.Callbacks[0]);
+        Assert.Null(sqlServer.Callbacks[1]);
+        Assert.Null(sqlServer.Callbacks[2]);
+        Assert.Null(sqlServer.ConnectionOptions.AccessTokenCallback);
+    }
+
+    private sealed class CallbackCapturingSqlServer(CancellationTokenSource? cancellationSource) : SqlServer
+    {
+        internal List<object?> Callbacks { get; } = new();
 
         protected override Task OpenConnectionAsync(SqlConnection connection, CancellationToken cancellationToken)
         {
-            Callback = connection.AccessTokenCallback;
-            cancellationSource.Cancel();
-            return Task.FromException(new OperationCanceledException());
+            Callbacks.Add(connection.AccessTokenCallback);
+            cancellationSource?.Cancel();
+            return Task.FromException(cancellationSource is null
+                ? new InvalidOperationException("No server in tests.")
+                : new OperationCanceledException());
         }
     }
 

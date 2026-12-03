@@ -195,6 +195,23 @@ public class SqlServerConnectionSettingsTests
         Assert.Equal("reader", builder.UserID);
     }
 
+    [Fact]
+    public void ApplyTo_ClearsAnEarlierTokenWithoutChangingSharedOptions()
+    {
+        var shared = new SqlServerConnectionOptions
+        {
+            AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("token", DateTimeOffset.UtcNow.AddHours(1)),
+            CompatibilityProfile = SqlServerCompatibilityProfile.FabricWarehouse
+        };
+        using var client = new SqlServer { ConnectionOptions = shared };
+
+        new SqlServerConnectionSettings("sql02").ApplyTo(client);
+
+        Assert.Null(client.ConnectionOptions.AccessTokenCallback);
+        Assert.Equal(SqlServerCompatibilityProfile.FabricWarehouse, client.ConnectionOptions.CompatibilityProfile);
+        Assert.NotNull(shared.AccessTokenCallback);
+    }
+
     private static SqlConnectionStringBuilder Build(SqlServerConnectionSettings settings)
         => new(settings.BuildConnectionString());
 

@@ -34,8 +34,8 @@ public sealed class SqlServerMonitoringTarget
 
     /// <summary>
     /// Complete connection settings. When set, they are used to connect instead of the values above, and
-    /// <see cref="ServerOrInstance"/> only names the target in results. Their access token callback, when set, is
-    /// applied to the client that collects from this target.
+    /// <see cref="ServerOrInstance"/> only names the target in results. Connections to this target use their access token callback,
+    /// or none, whatever callback the collecting client holds.
     /// </summary>
     public SqlServerConnectionSettings? Connection { get; set; }
 }
