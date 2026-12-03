@@ -41,7 +41,10 @@ public partial class SqlServer
     /// <param name="connectionString">SQL Server connection string.</param>
     /// <param name="jobName">Exact job name.</param>
     /// <param name="stepName">Optional step to start at instead of the job's start step.</param>
-    /// <param name="wait">Waits for the run to finish and reads its outcome from job history.</param>
+    /// <param name="wait">
+    /// Waits for the run to finish and reads its outcome from job history. The outcome is
+    /// <see cref="SqlServerAgentJobOutcome.Unknown"/> when Agent restarts or another run of the job starts before it is read.
+    /// </param>
     /// <param name="pollInterval">How often to check a run that is being waited for. Defaults to one second.</param>
     /// <param name="cancellationToken">
     /// Stops starting or waiting. Cancelling while waiting leaves the job running on the server.
@@ -87,6 +90,11 @@ public partial class SqlServer
             Outcome = SqlServerAgentJobOutcome.Started
         };
 
+        // The Agent session is read before the start, so a restart before the first check is still noticed.
+        var sessionAtStart = wait
+            ? (await ReadSqlServerAgentJobActivityAsync(connectionString, run.JobId, cancellationToken).ConfigureAwait(false))?.SessionId
+            : null;
+
         var startParameters = new Dictionary<string, object?> { ["@jobId"] = run.JobId };
         var start = "EXEC msdb.dbo.sp_start_job @job_id = @jobId";
         if (!string.IsNullOrWhiteSpace(stepName))
@@ -101,30 +109,60 @@ public partial class SqlServer
             return run;
         }
 
-        // sp_help_jobactivity is open to the SQL Agent roles that may start jobs; it returns the current Agent
-        // session's row for the job, with the outcome and message from history once the run has stopped.
-        var tracker = new SqlServerAgentJobRunTracker(run);
-        var activityParameters = new Dictionary<string, object?> { ["@jobId"] = run.JobId };
+        // sp_help_jobactivity and sp_help_jobhistory are open to the SQL Agent roles that may start jobs.
+        var tracker = new SqlServerAgentJobRunTracker(run, sessionAtStart);
         while (true)
         {
             await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
-            var activity = await QueryAsListAsync(
-                connectionString,
-                "EXEC msdb.dbo.sp_help_jobactivity @job_id = @jobId;",
-                static record => new SqlServerAgentJobActivity(
-                    Convert.ToInt32(record[record.GetOrdinal("session_id")]),
-                    ReadDateTime(record, "run_requested_date"),
-                    ReadDateTime(record, "start_execution_date"),
-                    ReadDateTime(record, "stop_execution_date"),
-                    record.IsDBNull(record.GetOrdinal("run_status")) ? null : Convert.ToInt32(record[record.GetOrdinal("run_status")]),
-                    record.IsDBNull(record.GetOrdinal("message")) ? null : record.GetString(record.GetOrdinal("message"))),
-                activityParameters,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (tracker.Observe(activity.Count == 0 ? null : activity[0]))
+            var activity = await ReadSqlServerAgentJobActivityAsync(connectionString, run.JobId, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<int>? runsSinceRequest = null;
+            if (tracker.HasStopped(activity))
+            {
+                var history = await QueryAsListAsync(
+                    connectionString,
+                    "EXEC msdb.dbo.sp_help_jobhistory @job_id = @jobId, @step_id = 0, @start_run_date = @startDate;",
+                    static record => (
+                        Status: Convert.ToInt32(record[record.GetOrdinal("run_status")]),
+                        Date: Convert.ToInt32(record[record.GetOrdinal("run_date")]),
+                        Time: Convert.ToInt32(record[record.GetOrdinal("run_time")])),
+                    new Dictionary<string, object?>
+                    {
+                        ["@jobId"] = run.JobId,
+                        ["@startDate"] = run.RequestedAt.Year * 10000 + run.RequestedAt.Month * 100 + run.RequestedAt.Day
+                    },
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                runsSinceRequest = history
+                    .Where(entry => tracker.StartedSinceRequest(SqlServerAgentJobRunTracker.ReadHistoryStart(entry.Date, entry.Time)))
+                    .Select(static entry => entry.Status)
+                    .ToList();
+            }
+
+            if (tracker.Observe(activity, runsSinceRequest))
             {
                 return run;
             }
         }
+    }
+
+    private async Task<SqlServerAgentJobActivity?> ReadSqlServerAgentJobActivityAsync(
+        string connectionString,
+        Guid jobId,
+        CancellationToken cancellationToken)
+    {
+        // The procedure returns the job's row in the current Agent session.
+        var activity = await QueryAsListAsync(
+            connectionString,
+            "EXEC msdb.dbo.sp_help_jobactivity @job_id = @jobId;",
+            static record => new SqlServerAgentJobActivity(
+                Convert.ToInt32(record[record.GetOrdinal("session_id")]),
+                ReadDateTime(record, "run_requested_date"),
+                ReadDateTime(record, "start_execution_date"),
+                ReadDateTime(record, "stop_execution_date"),
+                record.IsDBNull(record.GetOrdinal("run_status")) ? null : Convert.ToInt32(record[record.GetOrdinal("run_status")]),
+                record.IsDBNull(record.GetOrdinal("message")) ? null : record.GetString(record.GetOrdinal("message"))),
+            new Dictionary<string, object?> { ["@jobId"] = jobId },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return activity.Count == 0 ? null : activity[0];
     }
 
     private static DateTime? ReadDateTime(IDataRecord record, string column)

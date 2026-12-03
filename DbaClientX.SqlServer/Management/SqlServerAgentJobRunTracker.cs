@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace DBAClientX.SqlServerManagement;
 
@@ -29,8 +31,9 @@ internal readonly struct SqlServerAgentJobActivity
 }
 
 /// <summary>
-/// Follows one run accepted by <c>sp_start_job</c> through job activity: it pins the run by Agent session and
-/// request time on first sight, so a restart or a later run of the same job is reported instead of followed.
+/// Follows one run accepted by <c>sp_start_job</c>. Job activity shows only the job's latest run, so the outcome is
+/// read only when job history shows exactly one run since the start request; an Agent restart or a second run makes
+/// the outcome unknown rather than another run's.
 /// </summary>
 internal sealed class SqlServerAgentJobRunTracker
 {
@@ -39,56 +42,88 @@ internal sealed class SqlServerAgentJobRunTracker
 
     private readonly SqlServerAgentJobRun _run;
     private int? _sessionId;
-    private DateTime? _runRequestedAt;
     private int _historyChecks;
 
-    internal SqlServerAgentJobRunTracker(SqlServerAgentJobRun run)
-        => _run = run ?? throw new ArgumentNullException(nameof(run));
+    /// <param name="run">The run to complete.</param>
+    /// <param name="sessionAtStart">The Agent session read before the job was started, when there was one.</param>
+    internal SqlServerAgentJobRunTracker(SqlServerAgentJobRun run, int? sessionAtStart)
+    {
+        _run = run ?? throw new ArgumentNullException(nameof(run));
+        _sessionId = sessionAtStart;
+    }
+
+    /// <summary>
+    /// Whether job activity shows a run requested at or after the start request that has stopped, so job history
+    /// is needed to settle it.
+    /// </summary>
+    internal bool HasStopped(SqlServerAgentJobActivity? activity)
+        => activity is { } row
+            && (_sessionId is null || row.SessionId == _sessionId)
+            && row.RunRequestedAt >= _run.RequestedAt
+            && row.FinishedAt is not null;
 
     /// <summary>
     /// Reads one poll. Returns <see langword="true"/> when the run's outcome is settled and written to the run.
     /// </summary>
-    internal bool Observe(SqlServerAgentJobActivity? activity)
+    /// <param name="activity">The job's activity row, if any.</param>
+    /// <param name="runsSinceRequest">
+    /// Outcomes (<c>run_status</c>) of the job runs history records as started since the start request, read when
+    /// <see cref="HasStopped"/> is true; otherwise null.
+    /// </param>
+    internal bool Observe(SqlServerAgentJobActivity? activity, IReadOnlyList<int>? runsSinceRequest)
     {
         if (activity is not { } row)
         {
             return false;
         }
 
+        // The session is compared before anything else: after a restart the row may not name a request at all.
         if (_sessionId is null)
         {
-            // Not seen yet: only a run requested at or after our start request can be ours.
-            if (row.RunRequestedAt is null || row.RunRequestedAt < _run.RequestedAt)
-            {
-                return false;
-            }
-
             _sessionId = row.SessionId;
-            _runRequestedAt = row.RunRequestedAt;
         }
         else if (row.SessionId != _sessionId)
         {
-            return Settle(row: null, "SQL Server Agent restarted before the run finished.");
-        }
-        else if (row.RunRequestedAt != _runRequestedAt)
-        {
-            return Settle(row: null, "Another run of the job started before this run's outcome was read.");
+            return Settle(row: null, status: null, "SQL Server Agent restarted before the run finished.");
         }
 
-        if (row.FinishedAt is null)
+        if (!HasStopped(row) || runsSinceRequest is null)
         {
             return false;
         }
 
-        if (row.Status is null && ++_historyChecks < HistoryChecks)
+        if (runsSinceRequest.Count > 1)
         {
+            return Settle(row: null, status: null, "Another run of the job started before this run's outcome was read.");
+        }
+
+        var status = row.Status ?? runsSinceRequest.Cast<int?>().FirstOrDefault();
+        if ((runsSinceRequest.Count == 0 || status is null) && ++_historyChecks < HistoryChecks)
+        {
+            // History is written as the run stops; allow a few checks for it.
             return false;
         }
 
-        return Settle(row, row.Message);
+        return Settle(row, runsSinceRequest.Count == 1 ? status : null, row.Message);
     }
 
-    private bool Settle(SqlServerAgentJobActivity? row, string? message)
+    /// <summary>
+    /// Reads the start time job history records as <c>run_date</c> (yyyymmdd) and <c>run_time</c> (hhmmss).
+    /// </summary>
+    internal static DateTime ReadHistoryStart(int runDate, int runTime)
+        => new DateTime(runDate / 10000, runDate / 100 % 100, runDate % 100)
+            .AddHours(runTime / 10000)
+            .AddMinutes(runTime / 100 % 100)
+            .AddSeconds(runTime % 100);
+
+    /// <summary>
+    /// Whether a run history records as started at <paramref name="historyStart"/> began at or after the start
+    /// request. History keeps whole seconds, so the request time is compared to the second.
+    /// </summary>
+    internal bool StartedSinceRequest(DateTime historyStart)
+        => historyStart >= _run.RequestedAt.AddTicks(-(_run.RequestedAt.Ticks % TimeSpan.TicksPerSecond));
+
+    private bool Settle(SqlServerAgentJobActivity? row, int? status, string? message)
     {
         if (row is { } finished)
         {
@@ -97,7 +132,7 @@ internal sealed class SqlServerAgentJobRunTracker
         }
 
         _run.Message = message;
-        _run.Outcome = row?.Status switch
+        _run.Outcome = status switch
         {
             0 => SqlServerAgentJobOutcome.Failed,
             1 => SqlServerAgentJobOutcome.Succeeded,

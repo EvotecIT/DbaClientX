@@ -20,7 +20,10 @@ public enum SqlServerAgentJobOutcome
     /// <summary>The job was cancelled.</summary>
     Canceled,
 
-    /// <summary>The job finished, but its history row could not be read.</summary>
+    /// <summary>
+    /// The run's outcome could not be read: its history row did not appear, SQL Server Agent restarted, or another run
+    /// of the job started before the outcome was read.
+    /// </summary>
     Unknown
 }
 
