@@ -159,7 +159,7 @@ public sealed class UserRow
 }
 ```
 
-A failed query, scalar or non-query call throws `DbaQueryExecutionException`; streams such as the one above throw the provider's own exception, for example `SqlException`. The exception's `ProviderMessages` hold what the server reported (number, severity, state, line and text, plus detail, hint and position on PostgreSQL) and `ProviderErrorKind` classifies the failure the same way on every provider. Set `RedactProviderMessages = true` on the client to leave server messages out of exceptions that are logged, and subscribe to `ProviderMessageReceived` for informational messages such as `PRINT` output.
+A failed query, scalar or non-query call throws `DbaQueryExecutionException`; streams such as the one above throw the provider's own exception, for example `SqlException`. `DbaQueryExecutionException.ProviderMessages` hold what the server reported (number, severity, state, line and text, plus detail, hint and position on PostgreSQL) and `ProviderErrorKind` classifies the failure the same way on every provider. Set `RedactProviderMessages = true` on the client to leave server messages out of exceptions that are logged, and subscribe to `ProviderMessageReceived` for informational messages such as `PRINT` output.
 
 The [.NET guide](docs/dotnet-guide.md) covers buffered and streamed queries, bulk inserts, connection strings, the query builder, keyset paging and Apache Arrow export. Each provider package has its own README with provider-specific features.
 
