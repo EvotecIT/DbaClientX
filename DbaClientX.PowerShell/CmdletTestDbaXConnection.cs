@@ -91,12 +91,25 @@ public sealed class CmdletTestDbaXConnection : DbaXSqlServerConnectionCmdlet
             throw new PSArgumentException("Sign-in and connection parameters apply to SQL Server only. Put them in the connection string for other providers.");
         }
 
-        var resolved = ResolveConnection(ConnectionString);
-        Test(Provider, resolved.BuildConnectionString(), resolved);
+        SqlServerConnectionSettings resolved;
+        string resolvedConnectionString;
+        try
+        {
+            resolved = ResolveConnection(ConnectionString);
+            resolvedConnectionString = resolved.BuildConnectionString();
+        }
+        catch (ArgumentException ex)
+        {
+            // Settings that cannot form a connection string fail validation, as a malformed string does.
+            Test(Provider, ConnectionString, connection: null, constructionError: ex.Message);
+            return Task.CompletedTask;
+        }
+
+        Test(Provider, resolvedConnectionString, resolved);
         return Task.CompletedTask;
     }
 
-    private void Test(DbaXProvider provider, string connectionString, SqlServerConnectionSettings? connection)
+    private void Test(DbaXProvider provider, string connectionString, SqlServerConnectionSettings? connection, string? constructionError = null)
     {
         var alias = DbaXProviderHelpers.GetAlias(provider);
         var validationConnectionString = provider == DbaXProvider.SQLite
@@ -108,6 +121,12 @@ public sealed class CmdletTestDbaXConnection : DbaXSqlServerConnectionCmdlet
         string? providerParseError = null;
         var providerParsed = validation.ShapeValid
             && DbaXProviderHelpers.TryParseConnectionString(provider, validationConnectionString, out providerParseError);
+        if (constructionError is not null)
+        {
+            providerParsed = false;
+            providerParseError = constructionError;
+        }
+
         var connectionStringValid = validation.PolicyValid && providerParsed;
 
         var pingSucceeded = false;

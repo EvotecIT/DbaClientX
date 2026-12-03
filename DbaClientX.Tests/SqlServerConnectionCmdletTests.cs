@@ -117,6 +117,24 @@ public class SqlServerConnectionCmdletTests
         Assert.Equal(1, powerShell.Runspace.SessionStateProxy.GetVariable("failedCount"));
     }
 
+    [Fact]
+    public void TestConnection_ReturnsFalseWhenOverridesCannotFormAConnectionString()
+    {
+        using var powerShell = PowerShell.Create(CreateState());
+        powerShell.AddScript(
+            "Test-DbaXConnection -Provider SqlServer -ConnectionString 'Database=App' -TrustServerCertificate -SkipPing; " +
+            "Test-DbaXConnection -Provider SqlServer -ConnectionString 'Database=App' -TrustServerCertificate -SkipPing -Detailed");
+
+        var results = powerShell.Invoke();
+
+        Assert.False(powerShell.HadErrors, string.Join(Environment.NewLine, powerShell.Streams.Error.Select(e => e.ToString())));
+        Assert.Equal(2, results.Count);
+        Assert.Equal(false, results[0].BaseObject);
+        Assert.Equal(false, results[1].Properties["Succeeded"].Value);
+        Assert.Equal(false, results[1].Properties["PingAttempted"].Value);
+        Assert.Contains("server", (string)results[1].Properties["ValidationMessage"].Value, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static Capture RunQuery(string script)
     {
         var capture = new Capture();
@@ -140,6 +158,7 @@ public class SqlServerConnectionCmdletTests
         var state = InitialSessionState.CreateDefault();
         state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQuery", typeof(CmdletIInvokeDbaXQuery), null));
         state.Commands.Add(new SessionStateCmdletEntry("New-DbaXConnection", typeof(CmdletNewDbaXConnection), null));
+        state.Commands.Add(new SessionStateCmdletEntry("Test-DbaXConnection", typeof(CmdletTestDbaXConnection), null));
         return state;
     }
 
