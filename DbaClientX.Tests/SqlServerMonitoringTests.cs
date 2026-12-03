@@ -205,6 +205,20 @@ public class SqlServerMonitoringTests
         Assert.Null(sqlServer.ConnectionOptions.AccessTokenCallback);
     }
 
+    [Fact]
+    public async Task GetConnectionDiagnosticsAsync_ClientWithAToken_OpensAWindowsTargetWithoutIt()
+    {
+        using var sqlServer = new CallbackCapturingSqlServer(cancellationSource: null);
+        sqlServer.ConnectionOptions.AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("token", DateTimeOffset.UtcNow.AddHours(1));
+        var windowsTarget = new SqlServerMonitoringTarget { ServerOrInstance = "sql03", Connection = new SqlServerConnectionSettings("sql03") };
+
+        var diagnostics = await sqlServer.GetConnectionDiagnosticsAsync(windowsTarget);
+
+        // SqlClient refuses a token callback on an integrated-security connection, so reaching Open shows none was set.
+        Assert.Null(Assert.Single(sqlServer.Callbacks));
+        Assert.False(diagnostics.Connected);
+    }
+
     private sealed class CallbackCapturingSqlServer(CancellationTokenSource? cancellationSource) : SqlServer
     {
         internal List<object?> Callbacks { get; } = new();

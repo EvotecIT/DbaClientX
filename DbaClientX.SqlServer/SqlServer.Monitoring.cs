@@ -426,15 +426,9 @@ public partial class SqlServer
     /// with its own token callback, or none, so one client can collect from targets that sign in differently.
     /// </summary>
     private SqlConnection CreateMonitoringConnection(SqlServerMonitoringTarget target, string connectionString)
-    {
-        var connection = CreateConnection(connectionString);
-        if (target.Connection is not null)
-        {
-            connection.AccessTokenCallback = target.Connection.AccessTokenCallback;
-        }
-
-        return connection;
-    }
+        => target.Connection is null
+            ? CreateConnection(connectionString)
+            : CreateConnection(connectionString, target.Connection.AccessTokenCallback);
 
     private static void ValidateMonitoringTarget(SqlServerMonitoringTarget? target)
     {

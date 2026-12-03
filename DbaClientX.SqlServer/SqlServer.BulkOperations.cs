@@ -382,6 +382,17 @@ public partial class SqlServer
     /// <param name="connectionString">Connection string used to construct the connection.</param>
     /// <returns>An unopened <see cref="SqlConnection"/> instance.</returns>
     protected virtual SqlConnection CreateConnection(string connectionString)
+        => CreateConnection(
+            connectionString,
+            (ConnectionOptions ?? throw new InvalidOperationException("ConnectionOptions cannot be null.")).AccessTokenCallback);
+
+    /// <summary>
+    /// Creates a connection that signs in with <paramref name="accessTokenCallback"/>, or without a token when it is
+    /// null, whatever callback the client's options hold.
+    /// </summary>
+    private protected SqlConnection CreateConnection(
+        string connectionString,
+        Func<SqlAuthenticationParameters, CancellationToken, Task<SqlAuthenticationToken>>? accessTokenCallback)
     {
         var connectionOptions = ConnectionOptions
             ?? throw new InvalidOperationException("ConnectionOptions cannot be null.");
@@ -389,7 +400,7 @@ public partial class SqlServer
         {
             FabricWarehouseProfile.ValidateConnectionString(
                 connectionString,
-                usesAccessTokenCallback: connectionOptions.AccessTokenCallback != null);
+                usesAccessTokenCallback: accessTokenCallback != null);
         }
 
         var connection = connectionOptions.ConnectionFactory == null
@@ -397,9 +408,9 @@ public partial class SqlServer
             : connectionOptions.ConnectionFactory(connectionString)
                 ?? throw new InvalidOperationException("The SQL Server connection factory returned null.");
 
-        if (connectionOptions.AccessTokenCallback != null)
+        if (accessTokenCallback != null)
         {
-            connection.AccessTokenCallback = connectionOptions.AccessTokenCallback;
+            connection.AccessTokenCallback = accessTokenCallback;
         }
 
         connection.InfoMessage += OnSqlInfoMessage;
