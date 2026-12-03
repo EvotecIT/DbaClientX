@@ -230,7 +230,7 @@ using DBAClientX.DataMovement;
 var result = await new DbaTableCopyEngine().CopyAsync(
     sourceAdapter,
     destinationAdapter,
-    new[] { new DbaTableCopyDefinition("SourceRows", "dbo.ArchiveRows", new[] { "Id" }) },
+    new[] { new DbaTableCopyDefinition("SourceRows", "dbo.ArchiveRows", new[] { "Id" }) { UseKeysetPagination = true } },
     new DbaTableCopyOptions
     {
         VerifyContent = true,
@@ -247,7 +247,7 @@ foreach (var phase in result.Performance!.Phases)
 }
 ```
 
-- `VerifyRowCounts` is on by default. `VerifyContent` compares row counts and a SHA-256 checksum over the copied columns.
+- `VerifyRowCounts` is on by default. `VerifyContent` compares row counts and a SHA-256 checksum over the copied columns, and needs keyset pagination on every definition.
 - `CheckpointId` and `Resume` commit each page together with a checkpoint in the destination database, so an interrupted copy can continue. `MaxPageBytes` bounds the estimated payload of a page.
 - `ClearDestination` discards destination rows first and is off by default.
 - `Progress` reports elapsed time, rows per second and the estimated time left in the current table and phase (omitted when the row count is unknown). On resume, `RowsCopied` includes rows already committed while `RowsProcessedThisPass` counts only this run.
