@@ -1,9 +1,10 @@
-# DbaClientX.MySql
+# DBAClientX.MySql
 
-MySQL provider for DbaClientX (MySqlConnector). Supports non-query, scalar, queries, streaming, transactions, bulk insert.
+MySQL and MariaDB client for .NET: queries, typed streaming, bulk inserts, transactions, table copies and estimated plans, built on MySqlConnector.
 
-- Target Frameworks: `net8.0`, `net472`
-- NuGet: `DBAClientX.MySql`
+[![NuGet](https://img.shields.io/nuget/v/DBAClientX.MySql)](https://www.nuget.org/packages/DBAClientX.MySql) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.MySql)](https://www.nuget.org/packages/DBAClientX.MySql)
+
+Part of the DbaClientX family. It depends on `DBAClientX.Core` and `MySqlConnector`, and targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
 
 ## Install
 
@@ -11,108 +12,178 @@ MySQL provider for DbaClientX (MySqlConnector). Supports non-query, scalar, quer
 dotnet add package DBAClientX.MySql
 ```
 
-## Quick examples
-
-Execute scalar:
+## Quick start
 
 ```csharp
-var my = new DBAClientX.MySql();
-var count = my.ExecuteScalar(
-    host: "localhost", database: "app", username: "user", password: "p@ss",
-    query: "SELECT COUNT(*) FROM users WHERE is_active=1"
-);
-```
+using DBAClientX;
+using DBAClientX.Mapping;
 
-Stream stored procedure results (netstandard2.1+/net8.0):
+using var mysql = new MySql();
+var connectionString = MySql.BuildConnectionString(
+    "mysql01", "app", "app_reader", Environment.GetEnvironmentVariable("APP_DB_PASSWORD") ?? "");
 
-```csharp
-await foreach (DataRow row in my.ExecuteStoredProcedureStreamAsync(
-    host: "localhost", database: "app", username: "user", password: "p@ss",
-    procedure: "get_recent_users",
-    cancellationToken: ct))
+var users = await mysql.QueryAsListAsync(
+    connectionString,
+    "SELECT id, name FROM users WHERE active = @active ORDER BY id",
+    DbaRecordMapper.For<UserRow>(),
+    new Dictionary<string, object?> { ["@active"] = true });
+
+foreach (var user in users)
 {
-    // consume row
+    Console.WriteLine($"{user.Id} {user.Name}");
+}
+
+public sealed class UserRow
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
 }
 ```
 
-Typed mapped query:
+`DbaRecordMapper.For<T>()` matches columns to properties by name, ignoring case. A hand-written `Func<IDataRecord, T>` that reads by ordinal is faster for hot paths.
+
+## Connect
+
+Most methods have two overloads: one that takes `host`, `database`, `username` and `password`, and one that takes a full MySqlConnector connection string.
+
+- `MySql.BuildConnectionString(host, database, username, password, port, ssl)` enables pooling and sets `SslMode=Required`. Passing `ssl: false` throws.
+- Connection strings must require TLS: `SslMode` has to be `Required`, `VerifyCA` or `VerifyFull`. A connection string without it is rejected with `ArgumentException` before anything is sent.
+- `Use Procedure Bodies` is always rejected, and `AllowLoadLocalInfile` is accepted only by the bulk insert methods.
+- `Ping` and `PingAsync` run `SELECT 1` and return `false` instead of throwing.
+
+## Run commands
 
 ```csharp
-var rows = await my.QueryAsListAsync(
-    connectionString: "Server=localhost;Database=app;User ID=user;Password=p@ss;SslMode=Required",
-    query: "SELECT id, name FROM users ORDER BY id",
-    map: row => new UserRow(
-        Id: row.GetInt32(row.GetOrdinal("id")),
-        Name: row.GetString(row.GetOrdinal("name"))),
-    cancellationToken: ct);
+using System.Data;
+
+using var mysql = new MySql { ReturnType = ReturnType.DataTable };
+
+var table = (DataTable?)await mysql.QueryAsync(connectionString, "SELECT id, name FROM users");
+var count = await mysql.ExecuteScalarAsync(connectionString, "SELECT COUNT(*) FROM users");
+await mysql.ExecuteNonQueryAsync(
+    connectionString,
+    "UPDATE users SET last_seen = UTC_TIMESTAMP() WHERE id = @id",
+    new Dictionary<string, object?> { ["@id"] = 42 });
 ```
 
-For larger result sets, use `QueryStreamAsync<T>` with the same mapper shape to avoid buffering all rows.
+`Query`/`QueryAsync` return a `DataSet` unless `ReturnType` says otherwise (`DataTable`, `DataRow`, `PSObject` or `SingleValue`). Every command has a synchronous counterpart (`Query`, `ExecuteScalar`, `ExecuteNonQuery`). Pass `parameterTypes` with `MySqlDbType` values when a value needs an explicit type, for example a typed null.
 
-Non-query from a full connection string:
+## Stream rows
+
+The streaming APIs are available on `net8.0` and `net10.0`.
 
 ```csharp
-await my.ExecuteNonQueryAsync(
-    connectionString: "Server=localhost;Database=app;User ID=user;Password=p@ss;SslMode=Required",
-    query: "UPDATE users SET last_seen=UTC_TIMESTAMP() WHERE id=@id",
-    parameters: new Dictionary<string, object?> { ["@id"] = 1 },
-    cancellationToken: ct);
+await foreach (var user in mysql.QueryStreamAsync(
+    connectionString,
+    "SELECT id, name FROM users ORDER BY id",
+    DbaRecordMapper.For<UserRow>(),
+    cancellationToken: cancellationToken))
+{
+    // One row in memory at a time.
+}
 ```
 
-Scalar from a full connection string:
+- `QueryStreamAsync<T>` maps each row and keeps only the current one in memory. `QueryStreamAsync` without a mapper yields detached `DataRow` objects.
+- `QueryReaderAsync` returns an owned, forward-only `DbaDataReader`. Disposing it closes the reader, the command and the connection the client opened. Use it for full reader control or to feed OfficeIMO.Data.Arrow.
+- `ExecuteStoredProcedureStreamAsync` streams the rows a stored procedure returns.
+
+## Stored procedures
 
 ```csharp
-var count = await my.ExecuteScalarAsync(
-    connectionString: "Server=localhost;Database=app;User ID=user;Password=p@ss;SslMode=Required",
-    query: "SELECT COUNT(*) FROM users",
-    cancellationToken: ct);
+var result = await mysql.ExecuteStoredProcedureAsync(
+    connectionString,
+    "get_recent_users",
+    new Dictionary<string, object?> { ["p_limit"] = 100 });
 ```
 
-Stored procedure from a full connection string:
+The command runs with `CommandType.StoredProcedure`, and every result set is read into the configured `ReturnType`. Pass `parameterDirections` for `Output` or `InputOutput` parameters; their values are written back into the parameters dictionary after the call.
+
+## Read errors
+
+A failed query, scalar or non-query call throws `DBAClientX.DbaQueryExecutionException`:
+
+- `ProviderMessages` holds what the server reported: the error number, SQLSTATE and text, with the same `ERROR 1054 (42S22)` heading the mysql client prints.
+- `ProviderErrorKind` classifies the failure the same way on every provider, for example `AuthenticationFailed`, `DatabaseUnavailable` or `ValueTooLong`. `ProviderErrorCode` and `ProviderSqlState` carry the native values.
+- Set `RedactProviderMessages = true` on the client to keep server text out of exceptions that end up in logs; the error code, SQLSTATE and classification are kept. This covers `DbaQueryExecutionException` only; the provider exceptions that streams throw are not changed.
+
+The MySQL client does not raise `ProviderMessageReceived`. The streaming APIs (`QueryStreamAsync` and its typed variant) throw MySqlConnector's own exception, such as `MySqlException`, instead of `DbaQueryExecutionException`, and report cancellation as `OperationCanceledException`.
+
+## Transactions
 
 ```csharp
-var result = await my.ExecuteStoredProcedureAsync(
-    connectionString: "Server=localhost;Database=app;User ID=user;Password=p@ss;SslMode=Required",
-    procedure: "get_recent_users",
-    parameters: new Dictionary<string, object?> { ["p_limit"] = 100 },
-    cancellationToken: ct);
+await mysql.RunInTransactionAsync(connectionString, async (client, token) =>
+{
+    await client.ExecuteNonQueryAsync(connectionString,
+        "UPDATE accounts SET balance = balance - 10 WHERE id = 1",
+        useTransaction: true, cancellationToken: token);
+    await client.ExecuteNonQueryAsync(connectionString,
+        "UPDATE accounts SET balance = balance + 10 WHERE id = 2",
+        useTransaction: true, cancellationToken: token);
+});
 ```
+
+`RunInTransaction` and `RunInTransactionAsync` commit when the delegate returns and roll back when it throws. The default isolation level is `ReadCommitted`. For manual control use `BeginTransactionAsync`, `CommitAsync` and `RollbackAsync`. A client holds one transaction at a time; commands join it with `useTransaction: true` and the same connection details, and a different connection string throws `DbaTransactionException`.
+
+## Bulk insert
+
+```csharp
+await mysql.BulkInsertAsync(
+    connectionString + ";AllowLoadLocalInfile=true", table, "app.users_import", batchSize: 5000);
+```
+
+`BulkInsert` and `BulkInsertAsync` write a `DataTable` with `MySqlBulkCopy`, which uses `LOAD DATA LOCAL INFILE`:
+
+- The connection string must allow it with `AllowLoadLocalInfile=true` (the host/database overloads add it), and the server must permit `local_infile`.
+- The destination is `table` or `database.table` and must use InnoDB. The write always runs in a transaction (its own, or the client's with `useTransaction: true`), and conversion warnings fail the insert instead of committing coerced values.
+- Columns are matched by the `DataTable` column names. `bulkCopyTimeout` is in seconds, and the default is no timeout.
+
+## Copy tables
+
+`MySqlTableCopyAdapter` is the MySQL source and destination for the provider-neutral `DbaTableCopyEngine`, which copies in keyset pages and can verify content and commit checkpoints with each page. Checkpoints are stored in `DbaClientX_TableCopyCheckpoints` in the current database. Atomic checkpoints require InnoDB for both the destination and the checkpoint table, and nontransactional destinations are rejected before any row is cleared or written. `ReadConsistency = DbaTableCopyReadConsistency.Snapshot` reads the source in one repeatable-read transaction.
+
+`DECIMAL` values beyond `System.Decimal` precision, up to MySQL's 65 digits, are carried losslessly to compatible native destinations. Explicit auto-increment values at or above the destination's next value are rejected in a clearing copy, because even a rolled-back insert advances that counter.
+
+## Read metadata
+
+`GetDatabases`, `GetTables`, `GetColumns`, `GetIndexes`, `GetForeignKeys` and `GetRoutines` take a connection string and an optional schema or table filter, and return the same provider-neutral types as the other DbaClientX providers.
+
+## Retry transient failures
+
+Commands run once by default. With `CommandRetryMode = CommandRetryMode.ReplaySafe`, the client retries deadlocks, lock wait timeouts, too many connections and failed host connections, up to `MaxRetryAttempts` with exponential backoff from `RetryDelay`. Commands inside a transaction are never replayed. The [Core README](https://github.com/EvotecIT/DbaClientX/blob/master/DbaClientX.Core/README.md) describes the retry policy in full.
 
 ## Estimated query plans
 
-Capture a native SELECT/WITH plan without executing the explained statement:
+`ExplainQueryPlan` and `ExplainQueryPlanAsync` capture a native `SELECT` or `WITH` plan without running the statement:
 
 ```csharp
 using DBAClientX.QueryPlans;
 using MySqlConnector;
 
-var plan = await my.ExplainQueryPlanAsync(connectionString,
-    "SELECT u.id FROM users AS u WHERE u.id=@id",
+var plan = await mysql.ExplainQueryPlanAsync(
+    connectionString,
+    "SELECT u.id FROM users AS u WHERE u.id = @id",
     new Dictionary<string, object?> { ["id"] = 42 },
     new Dictionary<string, MySqlDbType> { ["id"] = MySqlDbType.Int32 },
-    cancellationToken: ct);
+    cancellationToken);
 
 foreach (var step in plan.Steps)
+{
     Console.WriteLine($"{step.Detail}: native name={step.Table}, rows examined={step.Estimates?.RowsRead}");
+}
 ```
 
-The synchronous method has the same contract. Named `@name` and `?name` parameters use the existing MySqlConnector binding, including typed nulls. Scripts, executable comments, positional parameters and EXPLAIN/ANALYZE controls are rejected. Capture uses a separate TLS connection and read-only transaction, with pooling and automatic enlistment disabled. It preserves active client transactions, never replays native commands, and checks cancellation after cleanup before delivering a plan. Native transaction startup/disposal defaults to five seconds; rollback has its own five-second deadline and native cancellation uses two seconds. The client's `CommandTimeout` controls capture; when unset, the supplied connection's native command timeout applies.
+- Named `@name` and `?name` parameters use the normal MySqlConnector binding, including typed nulls. Scripts, executable comments, positional parameters and `EXPLAIN`/`ANALYZE` controls are rejected.
+- Capture uses a separate, unpooled TLS connection in a read-only transaction. It leaves the client's own transaction alone and never replays the command. `CommandTimeout` controls capture, falling back to the connection string's command timeout; starting and closing the transaction each have a five-second deadline, and native cancellation two seconds.
+- MySQL and MariaDB reject `EXPLAIN` of writes in read-only transactions, so only `SELECT`/`WITH` is supported. Sessions with `NO_BACKSLASH_ESCAPES` or `ANSI_QUOTES` are rejected because those modes change how the statement is read. `EXPLAIN` can still take metadata locks and call optimizer functions.
 
-MySQL and MariaDB reject EXPLAIN of writes in read-only transactions. Capture therefore supports SELECT/WITH permitted by that transaction, and does not offer a writable mode. Session `NO_BACKSLASH_ESCAPES` and `ANSI_QUOTES` are rejected before EXPLAIN because they change lexical interpretation. Native EXPLAIN may acquire metadata locks and invoke optimizer functions. A read-only transaction constrains persistent table writes, not external function effects. Use appropriate permissions for the statements being planned.
+`MySqlQueryPlanParser.Parse(sql, explainJson, format)` imports a plan offline; pass `MySqlQueryPlanFormat.MySqlJsonV1` or `MySqlQueryPlanFormat.MariaDbJson`. The reader handles nested loops, materialized subqueries, unions, ordering and window groups, and rejects other JSON versions, runtime `ANALYZE` counters, duplicate properties and unknown wrappers. Documents are limited to 16,777,216 characters, 128 nesting levels and 4096 operators. IDs are assigned in preorder, not taken from `select_id`.
 
-Offline import explicitly selects the native format:
-
-```csharp
-var imported = MySqlQueryPlanParser.Parse(sql, explainJson,
-    MySqlQueryPlanFormat.MySqlJsonV1); // Or MariaDbJson
-```
-
-The reader supports MySQL JSON v1 and MariaDB estimated JSON, including nested loops, materialized subqueries, unions, ordering and window groups. Other JSON versions, runtime ANALYZE counters, duplicate properties and unknown wrappers containing operators are rejected. Documents are limited to 16,777,216 characters, 128 JSON nesting levels and 4096 operators. IDs are assigned by the reader in preorder, not taken from native `select_id`.
-
-Native `table_name` may be an alias or a synthesized name such as `<derived2>`; the reader preserves it without guessing the base table, schema, database or separate alias from SQL. MySQL `rows_examined_per_scan` and MariaDB `rows` populate `RowsRead`. `OutputRows` and `TableRows` remain unknown. MySQL `rows_produced_per_join` and `prefix_cost` describe a cumulative join prefix; they remain in `Detail` rather than becoming per-operator output or subtree estimates. Query-block `query_cost` populates `SubtreeCost` in native units. Scan/search labels describe access methods and cannot establish full traversal; native `FullScans` and `QueryPlanAssert` are unsupported.
-
-.NET Framework uses System.Text.Json for native JSON parsing; .NET 8 and .NET 10 use their in-box implementation. Existing provider and plan constructors are unchanged.
+Native `table_name` can be an alias or a generated name such as `<derived2>`; it is kept as is. MySQL `rows_examined_per_scan` and MariaDB `rows` populate `RowsRead`, and query-block `query_cost` populates `SubtreeCost`. `OutputRows` and `TableRows` stay unknown, because `rows_produced_per_join` and `prefix_cost` describe a cumulative join prefix; they remain in `Detail`. `FullScans` and `QueryPlanAssert` are SQLite-only and reject MySQL plans.
 
 ## See also
 
-- Core mapping + invoker: `DBAClientX.Core`
+- [.NET guide](https://github.com/EvotecIT/DbaClientX/blob/master/docs/dotnet-guide.md): querying, streaming, the query builder and paging
+- [Verified and resumable table copies](https://github.com/EvotecIT/DbaClientX/blob/master/docs/table-copy.md)
+- [Data movement](https://github.com/EvotecIT/DbaClientX/blob/master/docs/data-movement.md)
+- [DBAClientX.Core](https://github.com/EvotecIT/DbaClientX/blob/master/DbaClientX.Core/README.md): mapping, errors, retries and diagnostics
+- [DbaClientX repository](https://github.com/EvotecIT/DbaClientX)

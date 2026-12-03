@@ -10,6 +10,20 @@ Pick the flow that matches the job:
 - Table-to-table migrations between provider connections, such as SQLite history stores moving into SQL Server.
 - .NET services that should reference provider packages through DbaClientX instead of repeating provider-specific connection and bulk-copy code.
 
+## Which command
+
+| You need to... | Use this | Notes |
+| --- | --- | --- |
+| Write PowerShell objects, `DataTable`, `DataView`, `IDataReader`, or Excel-imported rows to a table | `Write-DbaXTableData` | Uses provider-native database writes |
+| Load a SQL Server staging table and let the command create the table, map columns, lock the table, preserve identities/nulls, fire triggers, check constraints, or report progress | `Write-DbaXTableData -Provider SqlServer` | SQL Server-specific knobs map to `SqlServerBulkInsertOptions` |
+| Copy one or more tables between database providers | `Copy-DbaXTableData` | Uses reusable copy definitions plus provider adapters |
+| Stream Azure Table entities between accounts or Table API endpoints | `Copy-DbaXAzureTableData` | Preserves native continuation tokens and keeps each write transaction inside one partition |
+| Query or upsert Azure Table entities from PowerShell | `Get-DbaXAzureTableEntity` / `Write-DbaXAzureTableEntity` | Requires `PartitionKey` and `RowKey`; transaction batches are capped at 100 entities and the service payload limit |
+| Export SQL rows to CSV, compressed CSV, or Excel | `Invoke-DbaXQuery -AsDataReader` or `-ReturnType DataTable` plus PSWriteOffice `Export-OfficeCsv` / `Export-OfficeExcel` | Streams or buffers database rows into the file writer |
+| Import CSV, compressed CSV, or Excel into SQL Server | PSWriteOffice `Import-OfficeCsv -As DataReader` / `Import-OfficeExcel -As DataReader` plus `Write-DbaXTableData` | Reads the file as tabular data, then bulk-writes it |
+| Stream a reader into SQL Server bulk copy | `Write-DbaXTableData -Provider SqlServer -InputObject (, $reader)` | Pass the reader as a single input object with `, $reader` |
+| Stream database rows into Apache Arrow | Provider `QueryReaderAsync` plus OfficeIMO.Data.Arrow `ReadArrowBatchesAsync`, see the [.NET guide](dotnet-guide.md#stream-database-rows-into-officeimodataarrow) | DbaClientX owns the connection/reader lifetime; OfficeIMO owns Arrow conversion and managed/C stream export |
+
 ## Prove SQL Server Writes On A Workstation
 
 Use `tempdb` first when validating a workstation or runner. The example creates a unique table, writes regular PowerShell objects through `Write-DbaXTableData`, verifies the row count, and drops the table.
@@ -72,7 +86,7 @@ finally {
 
 Prefer a real tabular input. `Write-DbaXTableData` accepts `DataTable`, `DataView`, `IDataReader`, `DataRow`, hashtables, and regular objects.
 
-The file examples need PSWriteOffice 3.6.2 or later. Its CSV defaults keep dates, times, numbers and binary values exact, except that a zero-length binary value loads back as NULL; Excel keeps dates and times to the millisecond. [Write Table Data](../README.md#write-table-data) in the README lists what a CSV or Excel round trip keeps and when to pass `-NullValue '\N'`, `-EscapeCharacter` or `-QuoteCharacter`.
+The file examples need PSWriteOffice 3.6.2 or later. Its CSV defaults keep dates, times, numbers and binary values exact, except that a zero-length binary value loads back as NULL; Excel keeps dates and times to the millisecond. [Write Table Data](powershell-guide.md#write-table-data) in the PowerShell guide lists what a CSV or Excel round trip keeps and when to pass `-NullValue '\N'`, `-EscapeCharacter` or `-QuoteCharacter`.
 
 CSV and compressed CSV:
 

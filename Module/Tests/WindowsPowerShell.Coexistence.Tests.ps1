@@ -47,7 +47,7 @@ $moduleLibrary = [IO.Path]::GetDirectoryName((Get-Command Invoke-DbaXSQLite).Imp
 $failures = foreach ($assembly in [AppDomain]::CurrentDomain.GetAssemblies()) {
     if ($assembly.IsDynamic -or -not $assembly.Location -or [IO.Path]::GetDirectoryName($assembly.Location) -ne $moduleLibrary) { continue }
     # The Azure SDK and Npgsql, and the providers over them, reference the AsyncInterfaces and ValueTask copies dbatools
-    # ships; they still fail to load in a session with dbatools, which the changelog records.
+    # ships; they still fail to load in a session with dbatools, as docs/coming-from-dbatools.md says.
     if ($assembly.GetName().Name -match '^(Azure\.|System\.ClientModel$|Npgsql$|DbaClientX\.(AzureTables|PostgreSql)$)') { continue }
     try {
         $null = $assembly.GetTypes()
