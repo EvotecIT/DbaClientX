@@ -58,3 +58,10 @@ PostgreSQL, MySQL and Oracle ones, take `-Server` as a parameter only.
   the rest, unless `-ErrorAction Stop` is set.
 - **`GO` scripts share a connection.** Every batch in a script runs on the same connection for each server, so temp
   tables and `SET` options carry over, and a failing batch stops the rest of that script on that server.
+
+## Using both modules
+
+DbaClientX and dbatools can be imported into the same session in any order, on Windows PowerShell 5.1 and
+PowerShell 7. One exception remains on Windows PowerShell 5.1: when dbatools was imported first, the Azure Tables
+and PostgreSQL commands can fail to load, because their .NET Framework builds need newer copies of assemblies that
+dbatools has already loaded. Import DbaClientX first, or use a separate session, for those commands.

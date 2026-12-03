@@ -123,7 +123,7 @@ Register functions or collations used by expression indexes, views or triggers o
 `SQLiteUnicodeText.Register` also installs `SQLiteUnicodeText.OrdinalCollation` (`DBX_ORDINAL`), which compares raw text
 with .NET UTF-16 ordinal semantics, preserving case and whitespace. Its provider-managed callback can allocate.
 Use it for both ordering and seek predicates when raw category tokens break ties after a bound
-[`SqlValueRank` declaration](../README.md#declared-category-order-on-sqlite). SQLite's UTF-8 `BINARY` order differs for
+[`SqlValueRank` declaration](../docs/dotnet-guide.md#declared-category-order-on-sqlite). SQLite's UTF-8 `BINARY` order differs for
 supplementary/BMP character pairs. The rank APIs and ordinal collation are included in all the target frameworks
 listed above; rank compilation is SQLite-only. Keyset keys remain non-null, and rank values use SQLite's `long` type.
 

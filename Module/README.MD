@@ -7,6 +7,22 @@ Install-Module DbaClientX -Scope CurrentUser
 Import-Module DbaClientX
 ```
 
+Every command has a help page in [Docs](Docs/Readme.md), and `Get-Help <command> -Examples` shows the same examples.
+The [repository README](../README.md) gives a short tour, and [Coming from dbatools](../docs/coming-from-dbatools.md)
+maps dbatools parameters and commands to DbaClientX.
+
+## Connect Once
+
+The SQL Server query, management, monitoring and backup commands take a server name, a `New-DbaXConnection` result or
+pipeline input, with the same sign-in parameters, including `-AccessToken` for Microsoft Entra ID:
+
+```powershell
+$sql = New-DbaXConnection -Server 'sql01' -Database 'App' -SqlCredential (Get-Credential) -TrustServerCertificate
+Invoke-DbaXQuery -Server $sql -Query 'SELECT COUNT(*) FROM dbo.Users' -As SingleValue
+'sql01', 'sql02' | Invoke-DbaXQuery -Database 'App' -InputFile '.\Reports\Sessions.sql' -AppendServerInstance
+Start-DbaXAgentJob -Server $sql -Name 'Nightly ETL' -Wait
+```
+
 ## Run Several SQL Server Commands In One Transaction
 
 Use `Invoke-DbaXTransaction` when the script block should commit only after every command succeeds. If an exception is thrown while the transaction is still active, DbaClientX rolls it back and disposes the client.
