@@ -7,8 +7,9 @@ namespace DBAClientX.SqlServerManagement;
 /// <summary>One row of <c>msdb.dbo.sp_help_jobactivity</c> for a job, reduced to what a waited run needs.</summary>
 internal readonly struct SqlServerAgentJobActivity
 {
-    internal SqlServerAgentJobActivity(int sessionId, DateTime? runRequestedAt, DateTime? startedAt, DateTime? finishedAt, int? status, string? message)
+    internal SqlServerAgentJobActivity(int sessionId, DateTime? runRequestedAt, DateTime? startedAt, DateTime? finishedAt, int? status, string? message, int? jobHistoryId = null)
     {
+        JobHistoryId = jobHistoryId;
         SessionId = sessionId;
         RunRequestedAt = runRequestedAt;
         StartedAt = startedAt;
@@ -28,6 +29,9 @@ internal readonly struct SqlServerAgentJobActivity
     internal int? Status { get; }
 
     internal string? Message { get; }
+
+    /// <summary>The job history entry (<c>instance_id</c>) of the run's outcome, once it is written.</summary>
+    internal int? JobHistoryId { get; }
 }
 
 /// <summary>
@@ -41,15 +45,21 @@ internal sealed class SqlServerAgentJobRunTracker
     internal const int HistoryChecks = 5;
 
     private readonly SqlServerAgentJobRun _run;
+    private readonly int? _historyIdAtStart;
     private int? _sessionId;
     private int _historyChecks;
 
     /// <param name="run">The run to complete.</param>
     /// <param name="sessionAtStart">The Agent session read before the job was started, when there was one.</param>
-    internal SqlServerAgentJobRunTracker(SqlServerAgentJobRun run, int? sessionAtStart)
+    /// <param name="historyIdAtStart">
+    /// The history entry of the job's latest finished run, read before the job was started. That run is never this one,
+    /// even when it was requested in the same second.
+    /// </param>
+    internal SqlServerAgentJobRunTracker(SqlServerAgentJobRun run, int? sessionAtStart, int? historyIdAtStart = null)
     {
         _run = run ?? throw new ArgumentNullException(nameof(run));
         _sessionId = sessionAtStart;
+        _historyIdAtStart = historyIdAtStart;
     }
 
     /// <summary>
@@ -60,7 +70,8 @@ internal sealed class SqlServerAgentJobRunTracker
         => activity is { } row
             && (_sessionId is null || row.SessionId == _sessionId)
             && row.RunRequestedAt >= RequestedSecond
-            && row.FinishedAt is not null;
+            && row.FinishedAt is not null
+            && !IsRunBeforeStart(row.JobHistoryId);
 
     /// <summary>
     /// The start request to the whole second. Agent records <c>run_requested_date</c> and job history without
@@ -123,11 +134,15 @@ internal sealed class SqlServerAgentJobRunTracker
             .AddSeconds(runTime % 100);
 
     /// <summary>
-    /// Whether a run history records as started at <paramref name="historyStart"/> began at or after the start
-    /// request. History keeps whole seconds, so the request time is compared to the second.
+    /// Whether the history entry <paramref name="instanceId"/>, recorded as started at <paramref name="historyStart"/>,
+    /// is a run since the start request. History keeps whole seconds, so the request time is compared to the second,
+    /// and the run that had finished before the start is left out by its entry.
     /// </summary>
-    internal bool StartedSinceRequest(DateTime historyStart)
-        => historyStart >= RequestedSecond;
+    internal bool IsRunSinceRequest(int instanceId, DateTime historyStart)
+        => historyStart >= RequestedSecond && !IsRunBeforeStart(instanceId);
+
+    private bool IsRunBeforeStart(int? historyId)
+        => historyId is not null && _historyIdAtStart is not null && historyId <= _historyIdAtStart;
 
     private bool Settle(SqlServerAgentJobActivity? row, int? status, string? message)
     {
