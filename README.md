@@ -27,7 +27,7 @@ Query, stream and move data in SQL Server, PostgreSQL, MySQL, Oracle, SQLite and
 - **One module for six data stores.** The same commands and the same .NET API shape for SQL Server, PostgreSQL, MySQL, Oracle, SQLite and Azure Tables.
 - **Fast data movement.** Provider-native bulk writes, streaming reads and table copies between providers, usually ahead of dbatools in the [benchmarks](#performance) below.
 - **Errors you can read.** Failures show what the server reported, the way SQL Server Management Studio, psql and the mysql client show it, with a recommendation when the failure is a known one.
-- **Light to load.** No SMO dependency. Runs on Windows PowerShell 5.1 and PowerShell 7 on Windows, Linux and macOS, and loads next to dbatools, PSPublishModule and PSWriteOffice.
+- **Light to load.** No SMO dependency. Runs on Windows PowerShell 5.1 and PowerShell 7 on Windows, Linux and macOS, and loads next to dbatools, PSPublishModule and PSWriteOffice. On Windows PowerShell 5.1, import DbaClientX before dbatools to use the Azure Tables and PostgreSQL commands ([details](docs/coming-from-dbatools.md#using-both-modules)).
 - **Safe SQL Server operations.** Backups never overwrite a file, restores never replace a database, and changes honor `-WhatIf` and `-Confirm`.
 
 Coming from dbatools? [Coming from dbatools](docs/coming-from-dbatools.md) maps the parameters and commands.
@@ -159,7 +159,7 @@ public sealed class UserRow
 }
 ```
 
-A failed command throws `DbaQueryExecutionException`. Its `ProviderMessages` hold what the server reported (number, severity, state, line and text, plus detail, hint and position on PostgreSQL) and `ProviderErrorKind` classifies the failure the same way on every provider. Set `RedactProviderMessages = true` on the client to leave server messages out of exceptions that are logged, and subscribe to `ProviderMessageReceived` for informational messages such as `PRINT` output.
+A failed query, scalar or non-query call throws `DbaQueryExecutionException`; streams such as the one above throw the provider's own exception, for example `SqlException`. The exception's `ProviderMessages` hold what the server reported (number, severity, state, line and text, plus detail, hint and position on PostgreSQL) and `ProviderErrorKind` classifies the failure the same way on every provider. Set `RedactProviderMessages = true` on the client to leave server messages out of exceptions that are logged, and subscribe to `ProviderMessageReceived` for informational messages such as `PRINT` output.
 
 The [.NET guide](docs/dotnet-guide.md) covers buffered and streamed queries, bulk inserts, connection strings, the query builder, keyset paging and Apache Arrow export. Each provider package has its own README with provider-specific features.
 

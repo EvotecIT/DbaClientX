@@ -27,7 +27,7 @@ if (result is DataTable table) {
 
 ## Handle Query Errors
 
-A failed command throws `DbaQueryExecutionException`. `ProviderMessages` holds what the server reported: number, severity, state, line and text, plus detail, hint and position on PostgreSQL. `ProviderErrorKind` classifies the failure the same way across providers. Set `RedactProviderMessages = true` on the client to leave server messages out of exceptions that are logged. Subscribe to `ProviderMessageReceived` for informational messages such as SQL Server `PRINT` output.
+A failed command throws `DbaQueryExecutionException`. `ProviderMessages` holds what the server reported: number, severity, state, line and text, plus detail, hint and position on PostgreSQL. `ProviderErrorKind` classifies the failure the same way across providers. The streaming APIs (`QueryStreamAsync` and its typed and read-only variants) throw the provider's own exception instead, for example `SqlException` or `SqliteException`, and report cancellation as `OperationCanceledException`. Set `RedactProviderMessages = true` on the client to leave server messages out of exceptions that are logged. Subscribe to `ProviderMessageReceived` for informational messages such as SQL Server `PRINT` output.
 
 ## Stream Typed Rows
 
@@ -58,7 +58,7 @@ await foreach (var chunk in sqlite.QueryStreamAsync("monitoring.db", "SELECT Id,
 }
 ```
 
-`DbaRecordMapper.Values()` maps each row to an `object?[]`, with `DBNull` replaced by `null`, for columnar consumers. Mappers must copy what they need, because the record is reused for the next row. The typed streams are available on .NET Standard 2.1, .NET 8 and later for SQL Server, PostgreSQL, MySQL, Oracle and SQLite; SQLite also has `QueryReadOnlyStreamAsync<T>` for a read-only stream of a database file and `QueryStreamWithConnectionStringAsync<T>` for other connection options. Canceling a SQLite stream interrupts the statement that is running.
+`DbaRecordMapper.Values()` maps each row to an `object?[]`, with `DBNull` replaced by `null`, for columnar consumers. Mappers must copy what they need, because the record is reused for the next row. The typed streams are available on .NET Standard 2.1, .NET 8 and later for SQL Server, PostgreSQL, MySQL, Oracle and SQLite; SQLite also has `QueryReadOnlyStreamAsync<T>` for a read-only stream of a database file and `QueryStreamWithConnectionStringAsync<T>` for other connection options. Canceling a SQLite stream interrupts the statement that is running, unless the stream runs inside the client's transaction.
 
 `DbaRecordMapper.Bind<T>(schema)` resolves column ordinals once per result. It uses the same conversions and null handling as `For<T>()`, without checking every column name on every row. Bind before reading values, and bind again after `NextResult()` or any change to the column layout. The delegate retains column metadata and can be reused with independent readers that have that same layout. Use `For<T>()` when one delegate must automatically adapt to different layouts.
 
