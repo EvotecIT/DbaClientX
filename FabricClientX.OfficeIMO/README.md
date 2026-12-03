@@ -27,7 +27,8 @@ using OfficeIMO.CSV;
 // Acquire both tokens with your own identity code.
 string sqlToken = "<token for FabricWarehouseProfile.SqlAccessTokenScope>";
 string powerBiToken = "<token for PowerBiClient.DefaultScope>";
-DateTimeOffset expiresOn = DateTimeOffset.UtcNow.AddMinutes(50);
+// Pass the expiry that came with the token: FixedFabricTokenProvider trusts it and returns the token until then.
+DateTimeOffset expiresOn = DateTimeOffset.Parse("<expiry returned with the token>");
 Guid workspaceId = Guid.Parse("00000000-0000-0000-0000-000000000001");
 Guid semanticModelId = Guid.Parse("00000000-0000-0000-0000-000000000002");
 

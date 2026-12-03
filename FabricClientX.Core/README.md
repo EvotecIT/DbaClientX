@@ -21,7 +21,8 @@ using FabricClientX;
 
 // Acquire the token with your own identity code for the https://api.fabric.microsoft.com/.default scope.
 string accessToken = "<access token>";
-DateTimeOffset expiresOn = DateTimeOffset.UtcNow.AddMinutes(50);
+// Pass the expiry that came with the token: FixedFabricTokenProvider trusts it and returns the token until then.
+DateTimeOffset expiresOn = DateTimeOffset.Parse("<expiry returned with the token>");
 
 using var httpClient = new HttpClient();
 var options = new FabricClientOptions(httpClient, new FixedFabricTokenProvider(accessToken, expiresOn));

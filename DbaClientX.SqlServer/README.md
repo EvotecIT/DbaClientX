@@ -40,10 +40,10 @@ Every command has an overload that takes `serverOrInstance`, `database` and `int
 ```csharp
 var cs = SqlServer.BuildConnectionString("sql01", "App", integratedSecurity: false,
     username: "app_reader", password: password, port: 1433,
-    trustServerCertificate: true, connectTimeoutSeconds: 15, applicationName: "Reports");
+    connectTimeoutSeconds: 15, applicationName: "Reports");
 ```
 
-Connections are always encrypted: passing `ssl: false` throws. The seven-argument overload is kept for binary compatibility.
+Connections are always encrypted: passing `ssl: false` throws. `trustServerCertificate: true` skips validating the server certificate, so keep it for test servers with self-signed certificates. The seven-argument overload is kept for binary compatibility.
 
 `SqlServerConnectionSettings` describes one server (name, database, sign-in, `ApplicationIntent`, `MultiSubnetFailover`, timeouts) without holding a connection, so one value can be reused across commands and servers. It also accepts a full connection string. For Microsoft Entra ID, give it a token callback and apply it to the client:
 

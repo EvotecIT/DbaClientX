@@ -55,11 +55,12 @@ $powerBi = New-FabricXTokenProvider -AccessToken $token.Token -ExpiresOn $token.
 
 Get-FabricXPowerBISemanticModel -TokenProvider $powerBi -WorkspaceId $workspaceId | Where-Object IsRefreshable
 
-$refresh = Invoke-FabricXPowerBIRefresh -TokenProvider $powerBi -WorkspaceId $workspaceId -SemanticModelId $modelId -Wait -TimeoutMinutes 30
+Invoke-FabricXPowerBIRefresh -TokenProvider $powerBi -WorkspaceId $workspaceId -SemanticModelId $modelId -Wait -TimeoutMinutes 30
 ```
 
-Without `-Wait` the command returns as soon as Power BI accepts the refresh. Pass that result to
-`Stop-FabricXPowerBIRefresh` to cancel it; nothing else cancels a refresh, including a wait that times out.
+With `-Wait`, a refresh that does not finish in time ends the command with an error and keeps running in Power BI;
+nothing cancels it for you. To be able to cancel, start the refresh without `-Wait`, which returns as soon as Power BI
+accepts it, and pass that result to `Stop-FabricXPowerBIRefresh`.
 
 ```powershell
 $refresh = Invoke-FabricXPowerBIRefresh -TokenProvider $powerBi -WorkspaceId $workspaceId -SemanticModelId $modelId

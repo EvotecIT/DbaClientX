@@ -22,7 +22,8 @@ using FabricClientX.PowerBI;
 
 // Acquire the token with your own identity code for PowerBiClient.DefaultScope.
 string accessToken = "<access token>";
-DateTimeOffset expiresOn = DateTimeOffset.UtcNow.AddMinutes(50);
+// Pass the expiry that came with the token: FixedFabricTokenProvider trusts it and returns the token until then.
+DateTimeOffset expiresOn = DateTimeOffset.Parse("<expiry returned with the token>");
 Guid workspaceId = Guid.Parse("00000000-0000-0000-0000-000000000001");
 
 using var httpClient = new HttpClient();

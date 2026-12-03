@@ -9,8 +9,14 @@ Set a connection string to run each provider's live tests, for example `DBACLIEN
 `DBACLIENTX_POSTGRESQL_TEST_CONNECTION`, `DBACLIENTX_MYSQL_TEST_CONNECTION` and `DBACLIENTX_ORACLE_TEST_CONNECTION`.
 CI runs PostgreSQL and MySQL in service containers.
 
-The SQL Server suites below change, damage or fill databases. Point them only at a disposable local instance, never at
-a server that matters.
+Point every one of these variables at an isolated, disposable database. The table-copy, bulk and keyset tests create,
+fill and drop tables, and the SQL Server suites below also damage or fill whole databases, so never use a database or
+server that matters.
+
+The SQL Server table-copy and table-transfer reliability tests read under snapshot isolation, so enable
+`ALLOW_SNAPSHOT_ISOLATION` on the `DBACLIENTX_SQLSERVER_TEST_CONNECTION` database. The tests that check how a copy
+refuses a source without snapshot isolation also need `DBACLIENTX_SQLSERVER_OTHER_TEST_CONNECTION`, pointing at a
+second isolated database on the same server with `ALLOW_SNAPSHOT_ISOLATION` off.
 
 ## SQL Server export plans
 

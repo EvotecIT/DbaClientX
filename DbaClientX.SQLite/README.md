@@ -325,10 +325,12 @@ await sqlite.CreateTrigramIndexAsync("app.db", "HostsSearch", "Hosts", "Id", new
 
 var query = new Query().Select("Id", "Name").From("Hosts");
 if (SQLiteTrigramSearch.CanMatch(text))
-    query.WhereInRaw(SqlIdentifier.Quote(SqlDialect.SQLite, "Id"), SQLiteTrigramSearch.MatchingKeys("HostsSearch", text));
+    query.WhereInRaw(SqlIdentifier.Quote(SqlDialect.SQLite, "Id"), SQLiteTrigramSearch.MatchingKeys("HostsSearch", text, "Name"));
 else
     query.WhereContains("Name", text, TextFolding.Invariant); // needs SQLiteUnicodeText registered
 ```
+
+Pass the same columns to `MatchingKeys` as the fallback searches; without a column list it searches every indexed column.
 
 The key column must be the table's `INTEGER PRIMARY KEY` (or `rowid`), and searches need at least three characters. The index stores a copy of the indexed text and slows inserts noticeably, so measure before using it on write-heavy tables. After renaming the table or an indexed column, call `RebuildTrigramIndexAsync`; `DropTrigramIndexAsync` removes the index and its `_ai`, `_ad` and `_au` triggers.
 
