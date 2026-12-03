@@ -24,18 +24,32 @@ namespace DBAClientX.PowerShell;
 /// $plan.OrderedScripts | Select-Object Id, ContentFingerprint</code>
 /// <para>Captures immutable scripts and database permission metadata. Requires database VIEW DEFINITION and SELECT on sys.sql_expression_dependencies; review issues and limitations before using scripts. Does not execute DDL or create a complete migration or security deployment.</para>
 /// </example>
-[Cmdlet(VerbsCommon.Get, "DbaXSqlServerManagement")]
+[Cmdlet(VerbsCommon.Get, "DbaXSqlServerManagement", DefaultParameterSetName = "ConnectionString")]
 [CmdletBinding()]
-public sealed class CmdletGetDbaXSqlServerManagement : AsyncPSCmdlet
+public sealed class CmdletGetDbaXSqlServerManagement : DbaXSqlServerConnectionCmdlet
 {
     /// <summary>Selects the SQL Server management metadata type to return.</summary>
     [Parameter(Mandatory = true, Position = 0)]
     public DbaXSqlServerManagementType Type { get; set; }
 
     /// <summary>Specifies a SQL Server connection string.</summary>
-    [Parameter(Mandatory = true, Position = 1)]
+    [Parameter(Mandatory = true, Position = 1, ParameterSetName = "ConnectionString")]
     [ValidateNotNullOrEmpty]
     public string ConnectionString { get; set; } = string.Empty;
+
+    /// <summary>
+    /// One or more SQL Server instances: names, connection strings, or connections from New-DbaXConnection. Results
+    /// carry a SqlInstance property naming their server.
+    /// </summary>
+    [Parameter(Mandatory = true, Position = 1, ParameterSetName = "Server", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
+    [Alias("SqlInstance", "Instance", "DBServer")]
+    [ValidateNotNullOrEmpty]
+    public SqlServerConnectionSettings[] Server { get; set; } = Array.Empty<SqlServerConnectionSettings>();
+
+    /// <summary>Database to read database-level metadata from. When omitted, the connection's database is used.</summary>
+    [Parameter(ParameterSetName = "Server")]
+    [ValidateNotNullOrEmpty]
+    public string? Database { get; set; }
 
     /// <summary>Optional name filter used by Agent jobs, principals, instance properties, and configurations.</summary>
     [Parameter(Mandatory = false)]
@@ -85,34 +99,47 @@ public sealed class CmdletGetDbaXSqlServerManagement : AsyncPSCmdlet
     protected override async Task ProcessRecordAsync()
     {
         await Task.Yield();
-        using var client = new DBAClientX.SqlServer();
-        object result = Type switch
+        if (ParameterSetName == "ConnectionString")
         {
-            DbaXSqlServerManagementType.AgentJob => client.GetSqlServerAgentJobs(ConnectionString, Name, IncludeDisabled.IsPresent),
-            DbaXSqlServerManagementType.AgentJobStep => client.GetSqlServerAgentJobSteps(ConnectionString, Name),
-            DbaXSqlServerManagementType.AgentSchedule => client.GetSqlServerAgentSchedules(ConnectionString, Name, IncludeDisabled.IsPresent),
-            DbaXSqlServerManagementType.ServerPrincipal => client.GetSqlServerServerPrincipals(ConnectionString, Name, IncludeSystem.IsPresent),
-            DbaXSqlServerManagementType.DatabasePrincipal => client.GetSqlServerDatabasePrincipals(ConnectionString, Name, IncludeSystem.IsPresent),
-            DbaXSqlServerManagementType.RoleMembership => client.GetSqlServerRoleMemberships(ConnectionString, RoleName, MemberName),
-            DbaXSqlServerManagementType.Permission => client.GetSqlServerPermissions(ConnectionString, PrincipalName),
-            DbaXSqlServerManagementType.InstanceProperty => client.GetSqlServerInstanceProperties(ConnectionString, Name),
-            DbaXSqlServerManagementType.Configuration => client.GetSqlServerConfigurations(ConnectionString, Name, IncludeAdvanced.IsPresent),
-            DbaXSqlServerManagementType.Dependency => client.GetSqlServerDependencies(ConnectionString, Schema, Name),
-            DbaXSqlServerManagementType.ModuleScript => client.GetSqlServerModuleScripts(ConnectionString, Schema, Name),
-            DbaXSqlServerManagementType.TableScript => client.GetSqlServerTableScripts(ConnectionString, Schema, Name),
-            DbaXSqlServerManagementType.TableCopyPlan => GetTableCopyPlan(client),
-            DbaXSqlServerManagementType.Inventory => client.GetSqlServerInventory(ConnectionString, IncludeSystem.IsPresent, IncludeAdvanced.IsPresent, IncludeDisabled.IsPresent),
-            DbaXSqlServerManagementType.ExportPlan => client.GetSqlServerExportPlan(ConnectionString, Schema, Name),
-            _ => throw new NotSupportedException($"SQL Server management type '{Type}' is not supported.")
-        };
+            using var client = CreateClient(ConnectionString, out var connectionString);
+            WriteObject(GetMetadata(client, connectionString), enumerateCollection: true);
+            return;
+        }
 
-        WriteObject(result, enumerateCollection: true);
+        await ForEachServerAsync(Server, Database, "GetDbaXSqlServerManagement", (client, connection, connectionString) =>
+        {
+            WriteLabeled(connection, GetMetadata(client, connectionString));
+            return Task.CompletedTask;
+        }).ConfigureAwait(false);
     }
 
-    private SqlServerTableCopyPlan GetTableCopyPlan(DBAClientX.SqlServer client)
+    private object GetMetadata(DBAClientX.SqlServer client, string connectionString)
+    {
+        return Type switch
+        {
+            DbaXSqlServerManagementType.AgentJob => client.GetSqlServerAgentJobs(connectionString, Name, IncludeDisabled.IsPresent),
+            DbaXSqlServerManagementType.AgentJobStep => client.GetSqlServerAgentJobSteps(connectionString, Name),
+            DbaXSqlServerManagementType.AgentSchedule => client.GetSqlServerAgentSchedules(connectionString, Name, IncludeDisabled.IsPresent),
+            DbaXSqlServerManagementType.ServerPrincipal => client.GetSqlServerServerPrincipals(connectionString, Name, IncludeSystem.IsPresent),
+            DbaXSqlServerManagementType.DatabasePrincipal => client.GetSqlServerDatabasePrincipals(connectionString, Name, IncludeSystem.IsPresent),
+            DbaXSqlServerManagementType.RoleMembership => client.GetSqlServerRoleMemberships(connectionString, RoleName, MemberName),
+            DbaXSqlServerManagementType.Permission => client.GetSqlServerPermissions(connectionString, PrincipalName),
+            DbaXSqlServerManagementType.InstanceProperty => client.GetSqlServerInstanceProperties(connectionString, Name),
+            DbaXSqlServerManagementType.Configuration => client.GetSqlServerConfigurations(connectionString, Name, IncludeAdvanced.IsPresent),
+            DbaXSqlServerManagementType.Dependency => client.GetSqlServerDependencies(connectionString, Schema, Name),
+            DbaXSqlServerManagementType.ModuleScript => client.GetSqlServerModuleScripts(connectionString, Schema, Name),
+            DbaXSqlServerManagementType.TableScript => client.GetSqlServerTableScripts(connectionString, Schema, Name),
+            DbaXSqlServerManagementType.TableCopyPlan => GetTableCopyPlan(client, connectionString),
+            DbaXSqlServerManagementType.Inventory => client.GetSqlServerInventory(connectionString, IncludeSystem.IsPresent, IncludeAdvanced.IsPresent, IncludeDisabled.IsPresent),
+            DbaXSqlServerManagementType.ExportPlan => client.GetSqlServerExportPlan(connectionString, Schema, Name),
+            _ => throw new NotSupportedException($"SQL Server management type '{Type}' is not supported.")
+        };
+    }
+
+    private SqlServerTableCopyPlan GetTableCopyPlan(DBAClientX.SqlServer client, string connectionString)
     {
         string schema = Schema ?? "dbo";
         string table = Table ?? Name ?? throw new PSArgumentException("Table or Name is required for TableCopyPlan.", nameof(Table));
-        return client.GetSqlServerTableCopyPlan(ConnectionString, schema, table, DestinationSchema, DestinationTable);
+        return client.GetSqlServerTableCopyPlan(connectionString, schema, table, DestinationSchema, DestinationTable);
     }
 }

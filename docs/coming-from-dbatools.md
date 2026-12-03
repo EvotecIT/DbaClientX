@@ -4,8 +4,8 @@ DbaClientX covers the query, data movement and recovery checks that most dbatool
 same for PostgreSQL, MySQL, Oracle and SQLite. It has no SMO dependency and runs on Windows PowerShell 5.1 and
 PowerShell 7 on Windows, macOS and Linux.
 
-It does not try to manage every SQL Server feature. Instance configuration, logins, Agent job authoring,
-availability groups and migrations remain dbatools territory, and both modules can be loaded side by side.
+It does not try to manage every SQL Server feature. Changing instance configuration, creating logins, authoring Agent
+jobs, availability groups and migrations remain dbatools territory, and both modules can be loaded side by side.
 
 ## Parameters
 
@@ -16,10 +16,14 @@ availability groups and migrations remain dbatools territory, and both modules c
 | `-As DataRow`, `-As PSObject` | `-ReturnType`, with `-As` as an alias |
 | `-File` | `-InputFile`, with `-File` and `-FilePath` as aliases |
 | `-AppendServerInstance` | `-AppendServerInstance` |
+| `Connect-DbaInstance` | `New-DbaXConnection`, whose result every SQL Server command takes as `-Server` |
+| `-As SingleValue` | `-As SingleValue` |
 
-The SQL Server query, script, backup, restore and integrity commands also take the server from the pipeline, either
-as a plain name or as an object with a `SqlInstance` property, so dbatools output can be piped straight in. Other
-commands, including the PostgreSQL, MySQL and Oracle ones, take `-Server` as a parameter only.
+The SQL Server query, script, management, metadata, monitoring, backup, restore and integrity commands take the
+server from the pipeline, as a plain name, a `New-DbaXConnection` result or an object with a `SqlInstance` property,
+so dbatools output can be piped straight in. They share the same sign-in and connection parameters, including
+`-AccessToken` for Microsoft Entra ID, `-ApplicationIntent` and `-MultiSubnetFailover`. Other commands, including the
+PostgreSQL, MySQL and Oracle ones, take `-Server` as a parameter only.
 
 ## Commands
 
@@ -35,7 +39,12 @@ commands, including the PostgreSQL, MySQL and Oracle ones, take `-Server` as a p
 | Verify a backup file | `Test-DbaLastBackup -VerifyOnly` | `Test-DbaXBackup` |
 | Restore as a new database | `Restore-DbaDatabase -DatabaseName` | `Restore-DbaXDatabase` |
 | Run CHECKDB | No direct command; `Get-DbaLastGoodCheckDb` reports the last run | `Test-DbaXDatabaseIntegrity` |
-| List Agent jobs, logins, permissions | `Get-DbaAgentJob`, `Get-DbaLogin`, `Get-DbaPermission` | `Get-DbaXSqlServerManagement -Type AgentJob`, `ServerPrincipal`, `Permission` |
+| List Agent jobs | `Get-DbaAgentJob` | `Get-DbaXAgentJob` |
+| Start an Agent job | `Start-DbaAgentJob -Wait` | `Start-DbaXAgentJob -Wait` |
+| List logins, database users, permissions | `Get-DbaLogin`, `Get-DbaDbUser`, `Get-DbaPermission` | `Get-DbaXLogin`, `Get-DbaXDatabaseUser`, `Get-DbaXPermission` |
+| Read sp_configure values | `Get-DbaSpConfigure` | `Get-DbaXSpConfigure` |
+| Find a procedure or column | `Find-DbaStoredProcedure` | `Get-DbaXMetadata -Type Routine -Pattern`, `-Type Column -Pattern` |
+| Other management metadata | | `Get-DbaXSqlServerManagement -Type` |
 | Waits, backup and CHECKDB freshness | `Get-DbaWaitStatistic`, `Get-DbaLastBackup`, `Get-DbaLastGoodCheckDb` | `Get-DbaXSqlServerMonitoring -Scope WaitStatistics, BackupFreshness, CheckDbFreshness` |
 
 ## Behaviour that differs

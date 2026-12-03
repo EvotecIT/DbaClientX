@@ -37,19 +37,23 @@ namespace DBAClientX.PowerShell;
 /// <seealso href="https://github.com/EvotecIT/DbaClientX">Project documentation</seealso>
 [Cmdlet(VerbsLifecycle.Invoke, "DbaXNonQuery", DefaultParameterSetName = "DefaultCredentials", SupportsShouldProcess = true)]
 [CmdletBinding()]
-public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
+public sealed class CmdletIInvokeDbaXNonQuery : DbaXSqlServerConnectionCmdlet {
     internal static Func<DBAClientX.SqlServer> SqlServerFactory { get; set; } = () => new DBAClientX.SqlServer();
     internal static ScriptBlock? NonQueryOverride { get; set; }
-    /// <summary>Specifies the SQL Server instance.</summary>
+    /// <summary>
+    /// Specifies one or more SQL Server instances: names, connection strings, or connections from New-DbaXConnection.
+    /// </summary>
     [Parameter(Mandatory = true, ParameterSetName = "DefaultCredentials", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
     [Parameter(Mandatory = true, ParameterSetName = "File", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
     [Alias("DBServer", "SqlInstance", "Instance")]
     [ValidateNotNullOrEmpty]
-    public string[] Server { get; set; } = Array.Empty<string>();
+    public SqlServerConnectionSettings[] Server { get; set; } = Array.Empty<SqlServerConnectionSettings>();
 
-    /// <summary>Defines the target database.</summary>
-    [Parameter(Mandatory = true, ParameterSetName = "DefaultCredentials")]
-    [Parameter(Mandatory = true, ParameterSetName = "File")]
+    /// <summary>
+    /// Database to run in. When omitted, the connection's database is used, or master.
+    /// </summary>
+    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
     [ValidateNotNullOrEmpty]
     public string Database { get; set; } = string.Empty;
 
@@ -78,66 +82,44 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "File")]
     public Hashtable? Parameters { get; set; }
 
-    /// <summary>Optional user name for SQL authentication.</summary>
-    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
-    [Parameter(Mandatory = false, ParameterSetName = "File")]
-    public string Username { get; set; } = string.Empty;
-
-    /// <summary>Optional password for SQL authentication.</summary>
-    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
-    [Parameter(Mandatory = false, ParameterSetName = "File")]
-    public string Password { get; set; } = string.Empty;
-
-    /// <summary>Optional SQL authentication credential.</summary>
-    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
-    [Parameter(Mandatory = false, ParameterSetName = "File")]
-    [Alias("SqlCredential")]
-    [Credential]
-    public PSCredential? Credential { get; set; }
-
-    /// <summary>Trusts the SQL Server TLS certificate without validating the certificate chain.</summary>
-    [Parameter(Mandatory = false, ParameterSetName = "DefaultCredentials")]
-    [Parameter(Mandatory = false, ParameterSetName = "File")]
-    public SwitchParameter TrustServerCertificate { get; set; }
-
     private ActionPreference ErrorAction;
     private const string ErrorIdPrefix = "InvokeDbaXNonQuery";
 
     /// <summary>
     /// Initializes cmdlet state before pipeline execution begins.
     /// </summary>
-    protected override void BeginProcessing() {
+    protected override Task BeginProcessingAsync() {
         ErrorAction = this.ResolveErrorAction();
+        return Task.CompletedTask;
     }
 
     /// <summary>
     /// Processes input and performs the cmdlet's primary work.
     /// </summary>
-    protected override void ProcessRecord() {
+    protected override async Task ProcessRecordAsync() {
+        await Task.Yield();
         var batches = ParameterSetName == "File"
             ? SqlServerScriptRunner.ReadScriptFiles(InputFile.Select(file => SessionState.Path.GetUnresolvedProviderPathFromPSPath(file)))
             : DBAClientX.SqlServer.SplitBatches(Query);
-        var runner = new SqlServerScriptRunner(CreateSqlServer, BuildConnectionString) {
+        var targets = Server.Select(server => ResolveConnection(server, Database)).ToArray();
+        var runner = new SqlServerScriptRunner(CreateSqlServer) {
             ShareSession = !HasOverride(),
-            ConfirmScript = (server, count) => ShouldProcess($"{server}/{Database}", $"Execute SQL Server script ({count} batches)"),
+            ConfirmScript = (server, count) => ShouldProcess(DescribeTarget(server), $"Execute SQL Server script ({count} batches)"),
             ServerFailed = ReportServerFailure
         };
-        runner.Run(Server, batches, Execute);
+        await runner.RunAsync(targets, batches, ExecuteAsync, CancelToken).ConfigureAwait(false);
     }
 
     /// <summary>Runs one batch and writes the affected row count. Returns false when it failed.</summary>
-    private bool Execute(SqlServerScriptBatch batch) {
-        if (!batch.ScriptConfirmed && !ShouldProcess($"{batch.Server}/{Database}", "Execute SQL Server non-query")) {
+    private async Task<bool> ExecuteAsync(SqlServerScriptBatch batch) {
+        if (!batch.ScriptConfirmed && !ShouldProcess(DescribeTarget(batch.Server, batch.Connection.Database), "Execute SQL Server non-query")) {
             return true;
         }
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
             if (NonQueryOverride is not null)
             {
-                var result = PowerShellHelpers.InvokeOverrideAsync<object?>(NonQueryOverride, this, parameters)
-                    .ConfigureAwait(false)
-                    .GetAwaiter()
-                    .GetResult();
+                var result = await PowerShellHelpers.InvokeOverrideAsync<object?>(NonQueryOverride, this, parameters).ConfigureAwait(false);
                 if (result != null)
                 {
                     WriteObject(result);
@@ -145,16 +127,17 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
                 return true;
             }
 
-            var connectionString = BuildConnectionString(batch.Server);
+            var connectionString = batch.ConnectionString;
             if (!PowerShellHelpers.TryValidateConnection(this, "sqlserver", connectionString, ErrorAction))
             {
                 return false;
             }
 
-            var affected = batch.Client.ExecuteNonQuery(connectionString, batch.Text, parameters);
+            var affected = await batch.Client.ExecuteNonQueryAsync(connectionString, batch.Text, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             WriteObject(affected);
             return true;
-        } catch (Exception ex) when (ex is not PipelineStoppedException) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException
+            && !(ex is OperationCanceledException && CancelToken.IsCancellationRequested)) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, ErrorIdPrefix, Database, batch.Text);
             return false;
         }
@@ -169,15 +152,9 @@ public sealed class CmdletIInvokeDbaXNonQuery : PSCmdlet {
         PowerShellHelpers.ReportExecutionError(this, exception, ErrorAction, ErrorIdPrefix, server);
     }
 
-    private string BuildConnectionString(string server) {
-        var (resolvedUsername, resolvedPassword, integratedSecurity) = PowerShellHelpers.ResolveSqlServerCredential(Username, Password, Credential);
-        return DBAClientX.SqlServer.BuildConnectionString(
-            server,
-            Database,
-            integratedSecurity,
-            resolvedUsername,
-            resolvedPassword,
-            trustServerCertificate: TrustServerCertificate.IsPresent);
+    private string DescribeTarget(string server, string? database = null) {
+        database = string.IsNullOrEmpty(database) ? Database : database;
+        return string.IsNullOrEmpty(database) ? server : $"{server}/{database}";
     }
 
     private static bool HasOverride() => NonQueryOverride is not null;

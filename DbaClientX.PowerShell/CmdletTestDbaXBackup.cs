@@ -31,7 +31,7 @@ public sealed class CmdletTestDbaXBackup : DbaXSqlServerOperationCmdlet
                 continue;
             }
 
-            using var client = SqlServerFactory();
+            using var client = CreateClient(server);
             foreach (var path in Path)
             {
                 await RunAsync($"{server}: {path}", async () =>

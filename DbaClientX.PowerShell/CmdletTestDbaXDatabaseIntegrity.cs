@@ -56,7 +56,7 @@ public sealed class CmdletTestDbaXDatabaseIntegrity : DbaXSqlServerOperationCmdl
                 continue;
             }
 
-            using var client = SqlServerFactory();
+            using var client = CreateClient(server);
             foreach (var database in Database)
             {
                 await RunAsync($"{server}: {database}", async () =>

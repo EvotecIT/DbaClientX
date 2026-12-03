@@ -112,7 +112,7 @@ public partial class SqlServer
         SqlConnection? connection = null;
         try
         {
-            connection = CreateConnection(connectionString);
+            connection = CreateMonitoringConnection(target, connectionString);
             var connect = Stopwatch.StartNew();
             await AwaitWithCallerCancellationAsync(
                 () => OpenConnectionAsync(connection, cancellationToken),
@@ -222,7 +222,7 @@ public partial class SqlServer
         var results = new List<SqlServerCheckDbFreshness>(databases.Count);
         var connectionString = BuildMonitoringConnectionString(target);
 
-        using SqlConnection connection = CreateConnection(connectionString);
+        using SqlConnection connection = CreateMonitoringConnection(target, connectionString);
         await AwaitWithCallerCancellationAsync(
             () => OpenConnectionAsync(connection, cancellationToken),
             cancellationToken).ConfigureAwait(false);
@@ -330,7 +330,7 @@ public partial class SqlServer
         ValidateMonitoringTarget(target);
         var connectionString = BuildMonitoringConnectionString(target);
         var rows = new List<T>();
-        using SqlConnection connection = CreateConnection(connectionString);
+        using SqlConnection connection = CreateMonitoringConnection(target, connectionString);
         await AwaitWithCallerCancellationAsync(
             () => OpenConnectionAsync(connection, cancellationToken),
             cancellationToken).ConfigureAwait(false);
@@ -403,6 +403,11 @@ public partial class SqlServer
 
     private static string BuildMonitoringConnectionString(SqlServerMonitoringTarget target)
     {
+        if (target.Connection is not null)
+        {
+            return target.Connection.BuildConnectionString();
+        }
+
         return BuildConnectionString(
             target.ServerOrInstance,
             target.Database,
@@ -416,6 +421,15 @@ public partial class SqlServer
             applicationName: target.ApplicationName);
     }
 
+    /// <summary>
+    /// Creates a connection for one target. A target with <see cref="SqlServerMonitoringTarget.Connection"/> signs in
+    /// with its own token callback, or none, so one client can collect from targets that sign in differently.
+    /// </summary>
+    private SqlConnection CreateMonitoringConnection(SqlServerMonitoringTarget target, string connectionString)
+        => target.Connection is null
+            ? CreateConnection(connectionString)
+            : CreateConnection(connectionString, target.Connection.AccessTokenCallback);
+
     private static void ValidateMonitoringTarget(SqlServerMonitoringTarget? target)
     {
         if (target == null)
@@ -424,6 +438,11 @@ public partial class SqlServer
         }
 
         ValidateRequiredConnectionValue(target.ServerOrInstance, nameof(target.ServerOrInstance), "Server");
+        if (target.Connection is not null)
+        {
+            return;
+        }
+
         ValidateRequiredConnectionValue(target.Database, nameof(target.Database), "Database");
         if (!target.IntegratedSecurity)
         {

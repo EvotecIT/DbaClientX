@@ -69,7 +69,7 @@ public sealed class CmdletRestoreDbaXDatabase : DbaXSqlServerOperationCmdlet
                 continue;
             }
 
-            using var client = SqlServerFactory();
+            using var client = CreateClient(server);
             await RunAsync($"{server}: {DatabaseName}", async () =>
             {
                 // The provider checks the file against this identity before and during the restore.

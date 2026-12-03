@@ -47,6 +47,14 @@ public abstract partial class DatabaseClientBase
         {
             return dataSet;
         }
+        else if (returnType == ReturnType.SingleValue)
+        {
+            if (dataSet.Tables.Count > 0 && dataSet.Tables[0].Rows.Count > 0 && dataSet.Tables[0].Columns.Count > 0)
+            {
+                var value = dataSet.Tables[0].Rows[0][0];
+                return value is DBNull ? null : value;
+            }
+        }
         return null;
     }
 

@@ -9,9 +9,11 @@ namespace DBAClientX;
 /// <summary>One batch of a script, handed to the caller to run and present.</summary>
 public sealed class SqlServerScriptBatch
 {
-    internal SqlServerScriptBatch(string server, string text, int number, int count, SqlServer client, bool scriptConfirmed)
+    internal SqlServerScriptBatch(SqlServerConnectionSettings connection, string connectionString, string text, int number, int count, SqlServer client, bool scriptConfirmed)
     {
-        Server = server;
+        Connection = connection;
+        ConnectionString = connectionString;
+        Server = connection.ToString();
         Text = text;
         Number = number;
         Count = count;
@@ -21,6 +23,12 @@ public sealed class SqlServerScriptBatch
 
     /// <summary>Server the batch runs against.</summary>
     public string Server { get; }
+
+    /// <summary>Connection settings of the server the batch runs against.</summary>
+    public SqlServerConnectionSettings Connection { get; }
+
+    /// <summary>Connection string built from <see cref="Connection"/>.</summary>
+    public string ConnectionString { get; }
 
     /// <summary>Text of the batch, without its GO separator.</summary>
     public string Text { get; }
@@ -32,8 +40,8 @@ public sealed class SqlServerScriptBatch
     public int Count { get; }
 
     /// <summary>
-    /// Client to run the batch on. For a script with several batches it holds the server's session, so every batch
-    /// shares one connection. The runner disposes it.
+    /// Client to run the batch on, already configured for <see cref="Connection"/>. For a script with several batches
+    /// it holds the server's session, so every batch shares one connection. The runner disposes it.
     /// </summary>
     public SqlServer Client { get; }
 
@@ -58,15 +66,15 @@ public sealed class SqlServerScriptBatch
 public sealed class SqlServerScriptRunner
 {
     private readonly Func<SqlServer> _createClient;
-    private readonly Func<string, string> _connectionString;
 
     /// <summary>Creates a runner.</summary>
-    /// <param name="createClient">Creates a configured client. The runner disposes every client it creates.</param>
-    /// <param name="connectionString">Builds the connection string for a server.</param>
-    public SqlServerScriptRunner(Func<SqlServer> createClient, Func<string, string> connectionString)
+    /// <param name="createClient">
+    /// Creates a client with the caller's options, such as timeouts and message handlers. The runner applies each
+    /// server's connection settings to it and disposes every client it creates.
+    /// </param>
+    public SqlServerScriptRunner(Func<SqlServer> createClient)
     {
         _createClient = createClient ?? throw new ArgumentNullException(nameof(createClient));
-        _connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));
     }
 
     /// <summary>
@@ -110,12 +118,13 @@ public sealed class SqlServerScriptRunner
     /// <param name="servers">Servers to run the script against.</param>
     /// <param name="batches">Batches of the script.</param>
     /// <param name="runBatch">Runs one batch and returns false when it failed, which stops that server's script.</param>
-    public void Run(IEnumerable<string> servers, IReadOnlyList<string> batches, Func<SqlServerScriptBatch, bool> runBatch)
+    public void Run(IEnumerable<SqlServerConnectionSettings> servers, IReadOnlyList<string> batches, Func<SqlServerScriptBatch, bool> runBatch)
     {
         Validate(servers, batches, runBatch);
         foreach (var server in servers)
         {
-            if (!Confirm(server, batches.Count))
+            var name = server?.ToString() ?? string.Empty;
+            if (!Confirm(name, batches.Count))
             {
                 continue;
             }
@@ -123,14 +132,15 @@ public sealed class SqlServerScriptRunner
             SqlServer? session = null;
             try
             {
-                session = OpenSession(batches.Count);
-                session?.BeginSession(_connectionString(server));
+                var connectionString = BuildConnectionString(server);
+                session = OpenSession(server, batches.Count);
+                session?.BeginSession(connectionString);
                 for (var i = 0; i < batches.Count; i++)
                 {
-                    var client = session ?? _createClient();
+                    var client = session ?? CreateClient(server!);
                     try
                     {
-                        if (!runBatch(new SqlServerScriptBatch(server, batches[i], i + 1, batches.Count, client, batches.Count > 1)))
+                        if (!runBatch(new SqlServerScriptBatch(server!, connectionString, batches[i], i + 1, batches.Count, client, batches.Count > 1)))
                         {
                             break;
                         }
@@ -146,7 +156,7 @@ public sealed class SqlServerScriptRunner
             }
             catch (Exception ex) when (ServerFailed is not null)
             {
-                ServerFailed(server, ex);
+                ServerFailed(name, ex);
             }
             finally
             {
@@ -163,14 +173,15 @@ public sealed class SqlServerScriptRunner
     /// Token that stops the run between batches and while a session opens. Cancelling it ends the whole run with
     /// <see cref="OperationCanceledException"/>; it is not reported to <see cref="ServerFailed"/>.
     /// </param>
-    public async Task RunAsync(IEnumerable<string> servers, IReadOnlyList<string> batches,
+    public async Task RunAsync(IEnumerable<SqlServerConnectionSettings> servers, IReadOnlyList<string> batches,
         Func<SqlServerScriptBatch, Task<bool>> runBatch, CancellationToken cancellationToken = default)
     {
         Validate(servers, batches, runBatch);
         foreach (var server in servers)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!Confirm(server, batches.Count))
+            var name = server?.ToString() ?? string.Empty;
+            if (!Confirm(name, batches.Count))
             {
                 continue;
             }
@@ -178,19 +189,20 @@ public sealed class SqlServerScriptRunner
             SqlServer? session = null;
             try
             {
-                session = OpenSession(batches.Count);
+                var connectionString = BuildConnectionString(server);
+                session = OpenSession(server, batches.Count);
                 if (session is not null)
                 {
-                    await session.BeginSessionAsync(_connectionString(server), cancellationToken).ConfigureAwait(false);
+                    await session.BeginSessionAsync(connectionString, cancellationToken).ConfigureAwait(false);
                 }
 
                 for (var i = 0; i < batches.Count; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var client = session ?? _createClient();
+                    var client = session ?? CreateClient(server!);
                     try
                     {
-                        if (!await runBatch(new SqlServerScriptBatch(server, batches[i], i + 1, batches.Count, client, batches.Count > 1)).ConfigureAwait(false))
+                        if (!await runBatch(new SqlServerScriptBatch(server!, connectionString, batches[i], i + 1, batches.Count, client, batches.Count > 1)).ConfigureAwait(false))
                         {
                             break;
                         }
@@ -206,7 +218,7 @@ public sealed class SqlServerScriptRunner
             }
             catch (Exception ex) when (ServerFailed is not null && !IsCancellation(ex, cancellationToken))
             {
-                ServerFailed(server, ex);
+                ServerFailed(name, ex);
             }
             finally
             {
@@ -223,10 +235,16 @@ public sealed class SqlServerScriptRunner
         => batchCount < 2 || ConfirmScript is null || ConfirmScript(server, batchCount);
 
     /// <summary>Creates the client that will hold the session, or null when batches get their own clients.</summary>
-    private SqlServer? OpenSession(int batchCount)
-        => ShareSession && batchCount > 1 ? _createClient() : null;
+    private SqlServer? OpenSession(SqlServerConnectionSettings? server, int batchCount)
+        => ShareSession && batchCount > 1 ? CreateClient(server!) : null;
 
-    private static void Validate(IEnumerable<string> servers, IReadOnlyList<string> batches, object runBatch)
+    private SqlServer CreateClient(SqlServerConnectionSettings server)
+        => server.ApplyTo(_createClient() ?? throw new InvalidOperationException("The client factory returned null."));
+
+    private static string BuildConnectionString(SqlServerConnectionSettings? server)
+        => (server ?? throw new ArgumentException("The server list contains a null entry.", nameof(server))).BuildConnectionString();
+
+    private static void Validate(IEnumerable<SqlServerConnectionSettings> servers, IReadOnlyList<string> batches, object runBatch)
     {
         if (servers is null)
         {

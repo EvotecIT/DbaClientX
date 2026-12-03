@@ -46,11 +46,17 @@ namespace DBAClientX.PowerShell;
 /// }</code>
 /// <para>Returns one live <see cref="DbDataReader"/>. The caller must dispose it after the consuming API finishes reading.</para>
 /// </example>
+/// <example>
+/// <summary>Return a single value.</summary>
+/// <prefix>PS&gt; </prefix>
+/// <code>$count = Invoke-DbaXQuery -Server 'sql01' -Database 'app' -Query 'SELECT COUNT(*) FROM dbo.Users' -As SingleValue</code>
+/// <para>Returns the count itself rather than a row, like dbatools' -As SingleValue. An empty result or NULL returns nothing.</para>
+/// </example>
 /// <seealso href="https://learn.microsoft.com/dotnet/framework/data/adonet/using-sqlclient">Using SqlClient</seealso>
 /// <seealso href="https://github.com/EvotecIT/DbaClientX">Project documentation</seealso>
 [Cmdlet(VerbsLifecycle.Invoke, "DbaXQuery", DefaultParameterSetName = "Query", SupportsShouldProcess = true)]
 [CmdletBinding()]
-public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
+public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
     internal static Func<DBAClientX.SqlServer> SqlServerFactory { get; set; } = () => new DBAClientX.SqlServer();
     internal static ScriptBlock? QueryOverride { get; set; }
     internal static ScriptBlock? QueryStreamOverride { get; set; }
@@ -58,8 +64,8 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     internal static ScriptBlock? StoredProcedureStreamOverride { get; set; }
 
     /// <summary>
-    /// Specifies one or more SQL Server instances. Instance names, and objects with a SqlInstance property such as
-    /// dbatools output, can also come from the pipeline.
+    /// Specifies one or more SQL Server instances: names, connection strings, or connections from New-DbaXConnection.
+    /// Instance names, and objects with a SqlInstance property such as dbatools output, can also come from the pipeline.
     /// </summary>
     [Parameter(Mandatory = true, ParameterSetName = "Query", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
     [Parameter(Mandatory = true, ParameterSetName = "File", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
@@ -67,13 +73,15 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     [Parameter(Mandatory = true, ParameterSetName = "StoredProcedure", ValueFromPipeline = true, ValueFromPipelineByPropertyName = true)]
     [Alias("DBServer", "SqlInstance", "Instance")]
     [ValidateNotNullOrEmpty]
-    public string[] Server { get; set; } = Array.Empty<string>();
+    public SqlServerConnectionSettings[] Server { get; set; } = Array.Empty<SqlServerConnectionSettings>();
 
-    /// <summary>Defines the database name.</summary>
-    [Parameter(Mandatory = true, ParameterSetName = "Query")]
-    [Parameter(Mandatory = true, ParameterSetName = "File")]
-    [Parameter(Mandatory = true, ParameterSetName = "QueryReader")]
-    [Parameter(Mandatory = true, ParameterSetName = "StoredProcedure")]
+    /// <summary>
+    /// Database to run in. When omitted, the connection's database is used, or master.
+    /// </summary>
+    [Parameter(Mandatory = false, ParameterSetName = "Query")]
+    [Parameter(Mandatory = false, ParameterSetName = "File")]
+    [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
+    [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     [ValidateNotNullOrEmpty]
     public string Database { get; set; } = string.Empty;
 
@@ -105,7 +113,10 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     public SwitchParameter Stream { get; set; }
 
-    /// <summary>Selects the type of returned objects. Defaults to PSObject so an ordinary PowerShell query emits every row.</summary>
+    /// <summary>
+    /// Selects the type of returned objects. Defaults to PSObject so an ordinary PowerShell query emits every row.
+    /// SingleValue returns only the first column of the first row, such as a count, for each batch.
+    /// </summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
     [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
@@ -144,36 +155,6 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
     public Hashtable? Parameters { get; set; }
 
-    /// <summary>Optional user name for SQL authentication.</summary>
-    [Parameter(Mandatory = false, ParameterSetName = "Query")]
-    [Parameter(Mandatory = false, ParameterSetName = "File")]
-    [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
-    [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
-    public string Username { get; set; } = string.Empty;
-
-    /// <summary>Optional password for SQL authentication.</summary>
-    [Parameter(Mandatory = false, ParameterSetName = "Query")]
-    [Parameter(Mandatory = false, ParameterSetName = "File")]
-    [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
-    [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
-    public string Password { get; set; } = string.Empty;
-
-    /// <summary>Optional SQL authentication credential.</summary>
-    [Parameter(Mandatory = false, ParameterSetName = "Query")]
-    [Parameter(Mandatory = false, ParameterSetName = "File")]
-    [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
-    [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
-    [Alias("SqlCredential")]
-    [Credential]
-    public PSCredential? Credential { get; set; }
-
-    /// <summary>Trusts the SQL Server TLS certificate without validating the certificate chain.</summary>
-    [Parameter(Mandatory = false, ParameterSetName = "Query")]
-    [Parameter(Mandatory = false, ParameterSetName = "File")]
-    [Parameter(Mandatory = false, ParameterSetName = "QueryReader")]
-    [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
-    public SwitchParameter TrustServerCertificate { get; set; }
-
     private ActionPreference ErrorAction;
     private string _currentServer = string.Empty;
     private const string ErrorIdPrefix = "InvokeDbaXQuery";
@@ -207,7 +188,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 "AppendServerInstance labels rows, so it cannot be combined with AsDataReader.",
                 nameof(AppendServerInstance));
         }
-        if (AppendServerInstance.IsPresent && (ReturnType == ReturnType.DataTable || ReturnType == ReturnType.DataSet)) {
+        if (AppendServerInstance.IsPresent && (ReturnType == ReturnType.DataTable || ReturnType == ReturnType.DataSet || ReturnType == ReturnType.SingleValue)) {
             throw new ArgumentException(
                 "AppendServerInstance labels rows, so it needs -ReturnType PSObject or DataRow.",
                 nameof(AppendServerInstance));
@@ -229,12 +210,13 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 nameof(AsDataReader));
         }
 
-        var runner = new SqlServerScriptRunner(CreateSqlServer, BuildConnectionString) {
+        var targets = Server.Select(server => ResolveConnection(server, Database)).ToArray();
+        var runner = new SqlServerScriptRunner(CreateSqlServer) {
             ShareSession = !HasOverride(),
-            ConfirmScript = (server, count) => ShouldProcess($"{server}/{Database}", $"Execute SQL Server script ({count} batches)"),
+            ConfirmScript = (server, count) => ShouldProcess(DescribeTarget(server), $"Execute SQL Server script ({count} batches)"),
             ServerFailed = ReportServerFailure
         };
-        await runner.RunAsync(Server, batches, ExecuteAsync, CancelToken).ConfigureAwait(false);
+        await runner.RunAsync(targets, batches, ExecuteAsync, CancelToken).ConfigureAwait(false);
     }
 
     /// <summary>Reports a server whose script could not start, such as a session that would not open.</summary>
@@ -253,7 +235,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         _currentServer = server;
         var returnDataReader = AsDataReader.IsPresent;
         var action = !string.IsNullOrEmpty(StoredProcedure) ? "Execute SQL Server stored procedure" : "Execute SQL Server query";
-        if (!batch.ScriptConfirmed && !ShouldProcess($"{server}/{Database}", action)) {
+        if (!batch.ScriptConfirmed && !ShouldProcess(DescribeTarget(server, batch.Connection.Database), action)) {
             return true;
         }
         try {
@@ -321,7 +303,7 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                 }
             }
 
-            var connectionString = BuildConnectionString(server);
+            var connectionString = batch.ConnectionString;
             if (returnDataReader)
             {
                 await WriteDataReaderAsync(batch.Client, connectionString, query, parameters).ConfigureAwait(false);
@@ -443,7 +425,8 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
                     WriteObject(result);
                 }
             }
-        } catch (Exception ex) when (ex is not PipelineStoppedException) {
+        } catch (Exception ex) when (ex is not PipelineStoppedException
+            && !(ex is OperationCanceledException && CancelToken.IsCancellationRequested)) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXQuery", Database, query);
             return false;
         }
@@ -451,15 +434,9 @@ public sealed class CmdletIInvokeDbaXQuery : AsyncPSCmdlet {
         return true;
     }
 
-    private string BuildConnectionString(string server) {
-        var (resolvedUsername, resolvedPassword, integratedSecurity) = PowerShellHelpers.ResolveSqlServerCredential(Username, Password, Credential);
-        return DBAClientX.SqlServer.BuildConnectionString(
-            server,
-            Database,
-            integratedSecurity,
-            resolvedUsername,
-            resolvedPassword,
-            trustServerCertificate: TrustServerCertificate.IsPresent);
+    private string DescribeTarget(string server, string? database = null) {
+        database = string.IsNullOrEmpty(database) ? Database : database;
+        return string.IsNullOrEmpty(database) ? server : $"{server}/{database}";
     }
 
     private static bool HasOverride()

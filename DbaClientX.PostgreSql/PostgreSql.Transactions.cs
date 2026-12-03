@@ -28,7 +28,7 @@ public partial class PostgreSql
             NpgsqlTransaction? transaction = null;
             try
             {
-                connection = CreateConnection(connectionString);
+                connection = CreateMessagingConnection(connectionString);
                 OpenConnection(connection);
                 transaction = BeginDbTransaction(connection, isolationLevel);
                 StoreStartedTransaction(
@@ -94,7 +94,7 @@ public partial class PostgreSql
 
             var normalizedConnectionString = NormalizeConnectionString(connectionString);
 
-            connection = CreateConnection(connectionString);
+            connection = CreateMessagingConnection(connectionString);
             await AwaitWithCallerCancellationAsync(
                 () => OpenConnectionAsync(connection, cancellationToken),
                 cancellationToken).ConfigureAwait(false);

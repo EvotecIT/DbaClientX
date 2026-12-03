@@ -90,39 +90,7 @@ public sealed class CmdletInvokeDbaXOracleScalar : AsyncPSCmdlet {
                 using var oracle = CreateOracle();
                 result = await oracle.ExecuteScalarAsync(Server, Database, resolvedUsername, resolvedPassword, Query, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             }
-            switch (ReturnType) {
-                case ReturnType.DataTable:
-                    DataTable table = new DataTable();
-                    table.Columns.Add("Value", result?.GetType() ?? typeof(object));
-                    var tableRow = table.NewRow();
-                    tableRow[0] = result;
-                    table.Rows.Add(tableRow);
-                    WriteObject(table);
-                    break;
-                case ReturnType.DataSet:
-                    DataTable dataTable = new DataTable();
-                    dataTable.Columns.Add("Value", result?.GetType() ?? typeof(object));
-                    var dataRow = dataTable.NewRow();
-                    dataRow[0] = result;
-                    dataTable.Rows.Add(dataRow);
-                    DataSet set = new DataSet();
-                    set.Tables.Add(dataTable);
-                    WriteObject(set);
-                    break;
-                case ReturnType.PSObject:
-                    var psObj = new PSObject();
-                    psObj.Members.Add(new PSNoteProperty("Value", result));
-                    WriteObject(psObj);
-                    break;
-                default:
-                    DataTable dt = new DataTable();
-                    dt.Columns.Add("Value", result?.GetType() ?? typeof(object));
-                    var row = dt.NewRow();
-                    row[0] = result;
-                    dt.Rows.Add(row);
-                    WriteObject(row);
-                    break;
-            }
+            DbaXScalarWriter.Write(result, ReturnType, WriteObject);
         } catch (Exception ex) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracleScalar", Database, Query);
         }

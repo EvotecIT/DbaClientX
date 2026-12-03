@@ -157,6 +157,120 @@ public class SqlServerMonitoringTests
         Assert.Equal(default, providerException.CancellationToken);
     }
 
+    [Fact]
+    public async Task GetConnectionDiagnosticsAsync_WithTokenConnection_OpensWithTheTokenCallback()
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var sqlServer = new CallbackCapturingSqlServer(cancellation);
+        var connection = new SqlServerConnectionSettings("sql01")
+        {
+            AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("token", DateTimeOffset.UtcNow.AddHours(1))
+        };
+        var target = new SqlServerMonitoringTarget { ServerOrInstance = "sql01", Connection = connection };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            sqlServer.GetConnectionDiagnosticsAsync(target, cancellation.Token));
+
+        Assert.Same(connection.AccessTokenCallback, Assert.Single(sqlServer.Callbacks));
+    }
+
+    [Fact]
+    public async Task GetConnectionDiagnosticsAsync_AfterATokenTarget_OpensTheNextTargetWithoutTheToken()
+    {
+        using var sqlServer = new CallbackCapturingSqlServer(cancellationSource: null);
+        var tokenTarget = new SqlServerMonitoringTarget
+        {
+            ServerOrInstance = "sql01",
+            Connection = new SqlServerConnectionSettings("sql01")
+            {
+                AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("token", DateTimeOffset.UtcNow.AddHours(1))
+            }
+        };
+        var loginTarget = new SqlServerMonitoringTarget
+        {
+            ServerOrInstance = "sql02",
+            Connection = new SqlServerConnectionSettings("sql02") { UserName = "reader" }
+        };
+        var windowsTarget = new SqlServerMonitoringTarget { ServerOrInstance = "sql03", Connection = new SqlServerConnectionSettings("sql03") };
+
+        foreach (var target in new[] { tokenTarget, loginTarget, windowsTarget })
+        {
+            await sqlServer.GetConnectionDiagnosticsAsync(target);
+        }
+
+        Assert.Equal(3, sqlServer.Callbacks.Count);
+        Assert.Same(tokenTarget.Connection.AccessTokenCallback, sqlServer.Callbacks[0]);
+        Assert.Null(sqlServer.Callbacks[1]);
+        Assert.Null(sqlServer.Callbacks[2]);
+        Assert.Null(sqlServer.ConnectionOptions.AccessTokenCallback);
+    }
+
+    [Fact]
+    public async Task GetConnectionDiagnosticsAsync_ClientWithAToken_OpensAWindowsTargetWithoutIt()
+    {
+        using var sqlServer = new CallbackCapturingSqlServer(cancellationSource: null);
+        sqlServer.ConnectionOptions.AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("token", DateTimeOffset.UtcNow.AddHours(1));
+        var windowsTarget = new SqlServerMonitoringTarget { ServerOrInstance = "sql03", Connection = new SqlServerConnectionSettings("sql03") };
+
+        var diagnostics = await sqlServer.GetConnectionDiagnosticsAsync(windowsTarget);
+
+        // SqlClient refuses a token callback on an integrated-security connection, so reaching Open shows none was set.
+        Assert.Null(Assert.Single(sqlServer.Callbacks));
+        Assert.False(diagnostics.Connected);
+    }
+
+    [Fact]
+    public async Task GetConnectionDiagnosticsAsync_TargetWithConnection_UsesTheCreateConnectionOverride()
+    {
+        using var sqlServer = new OverridingSqlServer();
+        sqlServer.ConnectionOptions.AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("client", DateTimeOffset.UtcNow.AddHours(1));
+        var tokenTarget = new SqlServerMonitoringTarget
+        {
+            ServerOrInstance = "sql01",
+            Connection = new SqlServerConnectionSettings("sql01")
+            {
+                AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("target", DateTimeOffset.UtcNow.AddHours(1))
+            }
+        };
+        var windowsTarget = new SqlServerMonitoringTarget { ServerOrInstance = "sql02", Connection = new SqlServerConnectionSettings("sql02") };
+
+        await sqlServer.GetConnectionDiagnosticsAsync(tokenTarget);
+        await sqlServer.GetConnectionDiagnosticsAsync(windowsTarget);
+
+        Assert.Equal(2, sqlServer.Created.Count);
+        Assert.Same(tokenTarget.Connection.AccessTokenCallback, sqlServer.Created[0].AccessTokenCallback);
+        Assert.Null(sqlServer.Created[1].AccessTokenCallback);
+    }
+
+    private sealed class OverridingSqlServer : SqlServer
+    {
+        internal List<SqlConnection> Created { get; } = new();
+
+        protected override SqlConnection CreateConnection(string connectionString)
+        {
+            var connection = base.CreateConnection(connectionString);
+            Created.Add(connection);
+            return connection;
+        }
+
+        protected override Task OpenConnectionAsync(SqlConnection connection, CancellationToken cancellationToken)
+            => Task.FromException(new InvalidOperationException("No server in tests."));
+    }
+
+    private sealed class CallbackCapturingSqlServer(CancellationTokenSource? cancellationSource) : SqlServer
+    {
+        internal List<object?> Callbacks { get; } = new();
+
+        protected override Task OpenConnectionAsync(SqlConnection connection, CancellationToken cancellationToken)
+        {
+            Callbacks.Add(connection.AccessTokenCallback);
+            cancellationSource?.Cancel();
+            return Task.FromException(cancellationSource is null
+                ? new InvalidOperationException("No server in tests.")
+                : new OperationCanceledException());
+        }
+    }
+
     [Theory]
     [InlineData(18456, "authentication")]
     [InlineData(4060, "database-unavailable")]

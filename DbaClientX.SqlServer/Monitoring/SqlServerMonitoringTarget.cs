@@ -31,4 +31,11 @@ public sealed class SqlServerMonitoringTarget
 
     /// <summary>Application name placed in the SQL connection string for observability.</summary>
     public string? ApplicationName { get; set; } = "DbaClientX.Monitoring";
+
+    /// <summary>
+    /// Complete connection settings. When set, they are used to connect instead of the values above, and
+    /// <see cref="ServerOrInstance"/> only names the target in results. Connections to this target use their access token callback,
+    /// or none, whatever callback the collecting client holds.
+    /// </summary>
+    public SqlServerConnectionSettings? Connection { get; set; }
 }

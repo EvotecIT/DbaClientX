@@ -134,7 +134,18 @@ public sealed partial class DbaDataReader : DbDataReader
     public override bool NextResult() => Consume(0, static (reader, _) => reader.NextResult());
 
     /// <inheritdoc />
-    public override bool Read() => Consume(0, static (reader, _) => reader.Read());
+    public override bool Read()
+    {
+        // Read and the value accessors below run once per row or field: direct calls, no delegate.
+        try
+        {
+            return _reader.Read();
+        }
+        catch (Exception exception) when (ShouldNormalizeConsumptionException(exception, CancellationToken.None))
+        {
+            throw _consumptionExceptionFactory!(exception, CancellationToken.None);
+        }
+    }
 
     /// <inheritdoc />
     public override bool GetBoolean(int ordinal)
@@ -221,15 +232,42 @@ public sealed partial class DbaDataReader : DbDataReader
 
     /// <inheritdoc />
     public override object GetValue(int ordinal)
-        => Consume(ordinal, static (reader, index) => reader.GetValue(index));
+    {
+        try
+        {
+            return _reader.GetValue(ordinal);
+        }
+        catch (Exception exception) when (ShouldNormalizeConsumptionException(exception, CancellationToken.None))
+        {
+            throw _consumptionExceptionFactory!(exception, CancellationToken.None);
+        }
+    }
 
     /// <inheritdoc />
     public override int GetValues(object[] values)
-        => Consume(values, static (reader, buffer) => reader.GetValues(buffer));
+    {
+        try
+        {
+            return _reader.GetValues(values);
+        }
+        catch (Exception exception) when (ShouldNormalizeConsumptionException(exception, CancellationToken.None))
+        {
+            throw _consumptionExceptionFactory!(exception, CancellationToken.None);
+        }
+    }
 
     /// <inheritdoc />
     public override bool IsDBNull(int ordinal)
-        => Consume(ordinal, static (reader, index) => reader.IsDBNull(index));
+    {
+        try
+        {
+            return _reader.IsDBNull(ordinal);
+        }
+        catch (Exception exception) when (ShouldNormalizeConsumptionException(exception, CancellationToken.None))
+        {
+            throw _consumptionExceptionFactory!(exception, CancellationToken.None);
+        }
+    }
 
     /// <inheritdoc />
     protected override DbDataReader GetDbDataReader(int ordinal)

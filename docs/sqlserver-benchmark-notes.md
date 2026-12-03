@@ -80,6 +80,54 @@ Run the export comparison:
     -UpdateReadme
 ```
 
+### Windows PowerShell 5.1 lane
+
+Every benchmark script also runs under Windows PowerShell 5.1, where the module
+loads its `net472` build. Run the same command from `powershell.exe` and keep
+the results apart from PowerShell 7 results: the `Host` column of each summary
+says `Desktop-5.1...` or `Core-7...`. Pass `-ModulePath` to measure a source
+build; without it the scripts load the installed DbaClientX.
+
+```powershell
+# From powershell.exe, in the repository root.
+$env:DBACLIENTX_USE_DEVELOPMENT_BINARIES = 'true'
+$env:DBACLIENTX_DEVELOPMENT_CONFIGURATION = 'Release'
+.\Module\Examples\Benchmark.SqlServerCsvExport.ps1 `
+    -ModulePath (Resolve-Path .\Module\DbaClientX.psd1).Path `
+    -RowCount 100000 `
+    -Engine DbaClientXReader,dbatools `
+    -WarmupCount 3 `
+    -Iterations 15
+```
+
+Build with `dotnet build DbaClientX.PowerShell -c Release` first, so both the
+`net472` and `net8.0` binaries are current. dbatools must be importable from
+Windows PowerShell together with its `dbatools.library` dependency; when they
+are installed only for PowerShell 7, add that module folder to
+`$env:PSModulePath` for the run. The scripts import PSWriteOffice once per
+session, because Windows PowerShell cannot unload its assembly and a forced
+re-import exports no commands.
+
+### CSV export snapshot (2026-12-02)
+
+100,000 rows (`int`, `nvarchar(100)`, `decimal(18,2)`, `datetime2`) exported
+to one CSV file from SQL Server 2025 Standard Edition on the same machine:
+three warmups, fifteen measured iterations, rotated order, PSWriteOffice 3.5.2
+and dbatools 2.8.2. Both lanes passed the row-count and integrity checks.
+
+| Host | DbaClientX reader median | dbatools `Export-DbaCsv` median | DbaClientX / dbatools |
+| --- | ---: | ---: | ---: |
+| PowerShell 7.6.10 | 78.5 ms | 78.1 ms | 1.01x |
+| Windows PowerShell 5.1 | 187.0 ms | 183.1 ms | 1.02x |
+
+Both are inside the suite's 5% tie tolerance. A separate interleaved profile of
+the same export showed the DbaClientX reader within noise of a raw
+`SqlDataReader` opened with `SequentialAccess` and written by the same
+`Export-OfficeCsv` call (79.6 ms against 79.7 ms on PowerShell 7, 181.5 ms
+against 179.0 ms on Windows PowerShell 5.1), so the remaining time is the
+query and the CSV writer. The DbaClientX file is about 400 KB larger at this
+size because the benchmark writes all seven fractional-second digits.
+
 Run the CSV round-trip comparison:
 
 ```powershell

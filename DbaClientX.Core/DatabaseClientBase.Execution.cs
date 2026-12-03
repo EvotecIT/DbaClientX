@@ -60,6 +60,10 @@ public abstract partial class DatabaseClientBase
                         result = null;
                     }
                 }
+                else if (returnType == ReturnType.SingleValue)
+                {
+                    result = reader.Read() && reader.FieldCount > 0 && !reader.IsDBNull(0) ? reader.GetValue(0) : null;
+                }
                 else if (returnType == ReturnType.DataTable || returnType == ReturnType.PSObject)
                 {
                     result = ReadDataTable(reader, "Table0", AdaptResultColumnTypesToValues);
@@ -243,6 +247,13 @@ public abstract partial class DatabaseClientBase
                     {
                         result = null;
                     }
+                }
+                else if (returnType == ReturnType.SingleValue)
+                {
+                    var hasRow = await AwaitWithCallerCancellationAsync(
+                        () => reader.ReadAsync(cancellationToken),
+                        cancellationToken).ConfigureAwait(false);
+                    result = hasRow && reader.FieldCount > 0 && !reader.IsDBNull(0) ? reader.GetValue(0) : null;
                 }
                 else if (returnType == ReturnType.DataTable || returnType == ReturnType.PSObject)
                 {

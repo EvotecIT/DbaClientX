@@ -131,7 +131,7 @@ Selects the format of the returned value.
 Type: ReturnType
 Parameter Sets: __AllParameterSets
 Aliases: As
-Possible values: DataSet, DataTable, DataRow, PSObject
+Possible values: DataSet, DataTable, DataRow, PSObject, SingleValue
 
 Required: False
 Position: named

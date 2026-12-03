@@ -381,15 +381,23 @@ public partial class SqlServer
     /// </summary>
     /// <param name="connectionString">Connection string used to construct the connection.</param>
     /// <returns>An unopened <see cref="SqlConnection"/> instance.</returns>
+    /// <remarks>
+    /// Every connection the client opens is created here, so an override applies to all of them. The token callback
+    /// is the client's, unless the client chose another one for this connection, as monitoring does for a target with
+    /// its own connection settings.
+    /// </remarks>
     protected virtual SqlConnection CreateConnection(string connectionString)
     {
         var connectionOptions = ConnectionOptions
             ?? throw new InvalidOperationException("ConnectionOptions cannot be null.");
+        var accessTokenCallback = t_connectionCallback is { } chosen && ReferenceEquals(chosen.Client, this)
+            ? chosen.Callback
+            : connectionOptions.AccessTokenCallback;
         if (connectionOptions.CompatibilityProfile == SqlServerCompatibilityProfile.FabricWarehouse)
         {
             FabricWarehouseProfile.ValidateConnectionString(
                 connectionString,
-                usesAccessTokenCallback: connectionOptions.AccessTokenCallback != null);
+                usesAccessTokenCallback: accessTokenCallback != null);
         }
 
         var connection = connectionOptions.ConnectionFactory == null
@@ -397,13 +405,47 @@ public partial class SqlServer
             : connectionOptions.ConnectionFactory(connectionString)
                 ?? throw new InvalidOperationException("The SQL Server connection factory returned null.");
 
-        if (connectionOptions.AccessTokenCallback != null)
+        if (accessTokenCallback != null)
         {
-            connection.AccessTokenCallback = connectionOptions.AccessTokenCallback;
+            connection.AccessTokenCallback = accessTokenCallback;
         }
 
         connection.InfoMessage += OnSqlInfoMessage;
         return connection;
+    }
+
+    /// <summary>
+    /// Creates a connection through <see cref="CreateConnection(string)"/> that signs in with
+    /// <paramref name="accessTokenCallback"/>, or without a token when it is null, whatever callback the client's
+    /// options hold.
+    /// </summary>
+    private protected SqlConnection CreateConnection(
+        string connectionString,
+        Func<SqlAuthenticationParameters, CancellationToken, Task<SqlAuthenticationToken>>? accessTokenCallback)
+    {
+        // Creating a connection is synchronous, so the choice holds only for this call on this thread.
+        var previous = t_connectionCallback;
+        t_connectionCallback = new ConnectionCallbackChoice(this, accessTokenCallback);
+        try
+        {
+            return CreateConnection(connectionString);
+        }
+        finally
+        {
+            t_connectionCallback = previous;
+        }
+    }
+
+    [ThreadStatic]
+    private static ConnectionCallbackChoice? t_connectionCallback;
+
+    private sealed class ConnectionCallbackChoice(
+        SqlServer client,
+        Func<SqlAuthenticationParameters, CancellationToken, Task<SqlAuthenticationToken>>? callback)
+    {
+        internal SqlServer Client { get; } = client;
+
+        internal Func<SqlAuthenticationParameters, CancellationToken, Task<SqlAuthenticationToken>>? Callback { get; } = callback;
     }
 
     /// <summary>

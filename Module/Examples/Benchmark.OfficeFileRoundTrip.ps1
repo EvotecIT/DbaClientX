@@ -301,7 +301,8 @@ IF OBJECT_ID(N'dbo.$($run.SourceTable)', N'U') IS NOT NULL DROP TABLE dbo.$($run
             Import-Module $modulePath -Global -Force -ErrorAction Stop
 
             if ($case.Engine -eq 'DbaClientX') {
-                Import-Module $psWriteOfficeModulePath -Global -Force -ErrorAction Stop
+                # Windows PowerShell cannot unload the PSWriteOffice assembly, and a forced re-import there exports no commands.
+                Import-Module $psWriteOfficeModulePath -Global -ErrorAction Stop
             }
 
             if ($case.Engine -eq 'ImportExcel') {

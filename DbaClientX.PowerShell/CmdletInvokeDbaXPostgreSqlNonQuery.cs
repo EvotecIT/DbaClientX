@@ -75,7 +75,7 @@ public sealed class CmdletInvokeDbaXPostgreSqlNonQuery : PSCmdlet {
     /// Processes input and performs the cmdlet's primary work.
     /// </summary>
     protected override void ProcessRecord() {
-        using var postgreSql = PostgreSqlFactory();
+        using var postgreSql = PowerShellHelpers.WriteProviderMessagesToVerbose(PostgreSqlFactory(), WriteVerbose);
         PowerShellHelpers.ApplyQueryTimeout(postgreSql, QueryTimeout, MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
         if (!ShouldProcess($"{Server}/{Database}", "Execute PostgreSQL non-query")) {
             return;
