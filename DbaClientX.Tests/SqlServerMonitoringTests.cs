@@ -219,6 +219,44 @@ public class SqlServerMonitoringTests
         Assert.False(diagnostics.Connected);
     }
 
+    [Fact]
+    public async Task GetConnectionDiagnosticsAsync_TargetWithConnection_UsesTheCreateConnectionOverride()
+    {
+        using var sqlServer = new OverridingSqlServer();
+        sqlServer.ConnectionOptions.AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("client", DateTimeOffset.UtcNow.AddHours(1));
+        var tokenTarget = new SqlServerMonitoringTarget
+        {
+            ServerOrInstance = "sql01",
+            Connection = new SqlServerConnectionSettings("sql01")
+            {
+                AccessTokenCallback = SqlServerConnectionSettings.CreateAccessTokenCallback("target", DateTimeOffset.UtcNow.AddHours(1))
+            }
+        };
+        var windowsTarget = new SqlServerMonitoringTarget { ServerOrInstance = "sql02", Connection = new SqlServerConnectionSettings("sql02") };
+
+        await sqlServer.GetConnectionDiagnosticsAsync(tokenTarget);
+        await sqlServer.GetConnectionDiagnosticsAsync(windowsTarget);
+
+        Assert.Equal(2, sqlServer.Created.Count);
+        Assert.Same(tokenTarget.Connection.AccessTokenCallback, sqlServer.Created[0].AccessTokenCallback);
+        Assert.Null(sqlServer.Created[1].AccessTokenCallback);
+    }
+
+    private sealed class OverridingSqlServer : SqlServer
+    {
+        internal List<SqlConnection> Created { get; } = new();
+
+        protected override SqlConnection CreateConnection(string connectionString)
+        {
+            var connection = base.CreateConnection(connectionString);
+            Created.Add(connection);
+            return connection;
+        }
+
+        protected override Task OpenConnectionAsync(SqlConnection connection, CancellationToken cancellationToken)
+            => Task.FromException(new InvalidOperationException("No server in tests."));
+    }
+
     private sealed class CallbackCapturingSqlServer(CancellationTokenSource? cancellationSource) : SqlServer
     {
         internal List<object?> Callbacks { get; } = new();
