@@ -20,14 +20,17 @@ List the semantic models in a workspace, refresh one, wait for the result and ca
 using FabricClientX;
 using FabricClientX.PowerBI;
 
-// Acquire the token with your own identity code for PowerBiClient.DefaultScope.
-string accessToken = "<access token>";
-// Pass the expiry that came with the token: FixedFabricTokenProvider trusts it and returns the token until then.
-DateTimeOffset expiresOn = DateTimeOffset.Parse("<expiry returned with the token>");
 Guid workspaceId = Guid.Parse("00000000-0000-0000-0000-000000000001");
 
+// A refresh can outlast one token, so ask for a fresh one on every request.
+var tokens = new DelegateFabricTokenProvider(async cancellationToken =>
+{
+    (string token, DateTimeOffset expiresOn) = await AcquirePowerBiTokenAsync(cancellationToken);
+    return FabricAccessToken.Create(token, expiresOn);
+});
+
 using var httpClient = new HttpClient();
-var options = new FabricClientOptions(httpClient, new FixedFabricTokenProvider(accessToken, expiresOn))
+var options = new FabricClientOptions(httpClient, tokens)
 {
     BaseAddress = PowerBiClient.DefaultBaseAddress
 };
@@ -50,6 +53,10 @@ catch (TimeoutException)
 {
     await powerBi.CancelRefreshAsync(start);
 }
+
+// Your identity code, for example Azure.Identity's GetTokenAsync for PowerBiClient.DefaultScope.
+static Task<(string Token, DateTimeOffset ExpiresOn)> AcquirePowerBiTokenAsync(CancellationToken cancellationToken)
+    => throw new NotImplementedException();
 ```
 
 `RefreshAndWaitAsync` combines the start and wait steps in one call. Legacy push datasets are not covered.
