@@ -90,9 +90,10 @@ public partial class SqlServer
             Outcome = SqlServerAgentJobOutcome.Started
         };
 
-        // The Agent session is read before the start, so a restart before the first check is still noticed.
-        var sessionAtStart = wait
-            ? (await ReadSqlServerAgentJobActivityAsync(connectionString, run.JobId, cancellationToken).ConfigureAwait(false))?.SessionId
+        // Activity is read before the start, so a restart before the first check is still noticed, and the run that
+        // had already finished is not taken for this one when both were requested in the same second.
+        var activityAtStart = wait
+            ? await ReadSqlServerAgentJobActivityAsync(connectionString, run.JobId, cancellationToken).ConfigureAwait(false)
             : null;
 
         var startParameters = new Dictionary<string, object?> { ["@jobId"] = run.JobId };
@@ -110,7 +111,7 @@ public partial class SqlServer
         }
 
         // sp_help_jobactivity and sp_help_jobhistory are open to the SQL Agent roles that may start jobs.
-        var tracker = new SqlServerAgentJobRunTracker(run, sessionAtStart);
+        var tracker = new SqlServerAgentJobRunTracker(run, activityAtStart?.SessionId, activityAtStart?.JobHistoryId);
         while (true)
         {
             await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
@@ -120,8 +121,9 @@ public partial class SqlServer
             {
                 var history = await QueryAsListAsync(
                     connectionString,
-                    "EXEC msdb.dbo.sp_help_jobhistory @job_id = @jobId, @step_id = 0, @start_run_date = @startDate;",
+                    "EXEC msdb.dbo.sp_help_jobhistory @job_id = @jobId, @step_id = 0, @start_run_date = @startDate, @mode = N'FULL';",
                     static record => (
+                        InstanceId: Convert.ToInt32(record[record.GetOrdinal("instance_id")]),
                         Status: Convert.ToInt32(record[record.GetOrdinal("run_status")]),
                         Date: Convert.ToInt32(record[record.GetOrdinal("run_date")]),
                         Time: Convert.ToInt32(record[record.GetOrdinal("run_time")])),
@@ -132,7 +134,7 @@ public partial class SqlServer
                     },
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 runsSinceRequest = history
-                    .Where(entry => tracker.StartedSinceRequest(SqlServerAgentJobRunTracker.ReadHistoryStart(entry.Date, entry.Time)))
+                    .Where(entry => tracker.IsRunSinceRequest(entry.InstanceId, SqlServerAgentJobRunTracker.ReadHistoryStart(entry.Date, entry.Time)))
                     .Select(static entry => entry.Status)
                     .ToList();
             }
@@ -159,7 +161,8 @@ public partial class SqlServer
                 ReadDateTime(record, "start_execution_date"),
                 ReadDateTime(record, "stop_execution_date"),
                 record.IsDBNull(record.GetOrdinal("run_status")) ? null : Convert.ToInt32(record[record.GetOrdinal("run_status")]),
-                record.IsDBNull(record.GetOrdinal("message")) ? null : record.GetString(record.GetOrdinal("message"))),
+                record.IsDBNull(record.GetOrdinal("message")) ? null : record.GetString(record.GetOrdinal("message")),
+                record.IsDBNull(record.GetOrdinal("job_history_id")) ? null : Convert.ToInt32(record[record.GetOrdinal("job_history_id")])),
             new Dictionary<string, object?> { ["@jobId"] = jobId },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return activity.Count == 0 ? null : activity[0];

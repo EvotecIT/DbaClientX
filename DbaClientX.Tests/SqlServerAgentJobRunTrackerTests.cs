@@ -28,6 +28,39 @@ public class SqlServerAgentJobRunTrackerTests
     }
 
     [Fact]
+    public void RunRequestedInTheSameWholeSecond_IsFollowed()
+    {
+        // Agent stores run_requested_date without milliseconds, so the row reads earlier than the request.
+        var run = NewRun();
+        var tracker = new SqlServerAgentJobRunTracker(run, sessionAtStart: 7);
+        var wholeSecond = new DateTime(2026, 12, 3, 10, 0, 0);
+        var finished = Row(session: 7, requested: wholeSecond, finished: wholeSecond.AddSeconds(8), status: 1, message: "The job succeeded.");
+
+        Assert.True(tracker.HasStopped(finished));
+        Assert.True(tracker.Observe(finished, OneSuccess));
+        Assert.Equal(SqlServerAgentJobOutcome.Succeeded, run.Outcome);
+    }
+
+    [Fact]
+    public void RunFinishedInTheSameSecondBeforeTheStart_IsNotThisRun()
+    {
+        // The previous run was requested and finished in the request's second, before this run was started.
+        var run = NewRun();
+        var tracker = new SqlServerAgentJobRunTracker(run, sessionAtStart: 7, historyIdAtStart: 41);
+        var wholeSecond = new DateTime(2026, 12, 3, 10, 0, 0);
+        var previous = Row(session: 7, requested: wholeSecond, finished: wholeSecond, status: 0, historyId: 41);
+        var finished = Row(session: 7, requested: wholeSecond, finished: wholeSecond.AddSeconds(3), status: 1, historyId: 42);
+
+        Assert.False(tracker.HasStopped(previous));
+        Assert.False(tracker.Observe(previous, null));
+        Assert.False(tracker.IsRunSinceRequest(41, wholeSecond));
+        Assert.True(tracker.IsRunSinceRequest(42, wholeSecond));
+        Assert.True(tracker.HasStopped(finished));
+        Assert.True(tracker.Observe(finished, OneSuccess));
+        Assert.Equal(SqlServerAgentJobOutcome.Succeeded, run.Outcome);
+    }
+
+    [Fact]
     public void RunFinishedBeforeTheFirstCheck_IsReported()
     {
         var run = NewRun();
@@ -91,12 +124,12 @@ public class SqlServerAgentJobRunTrackerTests
     {
         var tracker = new SqlServerAgentJobRunTracker(NewRun(), sessionAtStart: 7);
 
-        Assert.Equal(expected, tracker.StartedSinceRequest(SqlServerAgentJobRunTracker.ReadHistoryStart(runDate, runTime)));
+        Assert.Equal(expected, tracker.IsRunSinceRequest(1, SqlServerAgentJobRunTracker.ReadHistoryStart(runDate, runTime)));
     }
 
     private static SqlServerAgentJobRun NewRun()
         => new() { Name = "Nightly", RequestedAt = Requested, Outcome = SqlServerAgentJobOutcome.Started };
 
-    private static SqlServerAgentJobActivity Row(int session, DateTime? requested, DateTime? finished = null, int? status = null, string? message = null)
-        => new(session, requested, requested?.AddSeconds(1), finished, status, message);
+    private static SqlServerAgentJobActivity Row(int session, DateTime? requested, DateTime? finished = null, int? status = null, string? message = null, int? historyId = null)
+        => new(session, requested, requested?.AddSeconds(1), finished, status, message, historyId);
 }
