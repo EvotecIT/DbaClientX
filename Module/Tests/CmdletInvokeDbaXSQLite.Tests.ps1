@@ -61,7 +61,7 @@ describe 'Invoke-DbaXSQLite cmdlet' {
         $query = 'SELECT @stamp AS Stamp, @typed AS Typed, @missing IS NULL AS MissingIsNull'
         $row = Invoke-DbaXSQLite -Database ':memory:' -Parameters $parameters -Query $query -ErrorAction Stop
 
-        $row.Stamp | Should -BeExactly '20261207'
+        $row.Stamp | Should -BeExactly $date.ToString('yyyyMMdd')
         $row.Typed | Should -BeExactly 'abc'
         $row.MissingIsNull | Should -Be 1
     }
