@@ -244,7 +244,7 @@ describe 'Invoke-DbaXQuery cmdlet' {
         }
     }
 
-    it 'passes stored procedure parameters as DbParameter instances' {
+    it 'passes stored procedure values and explicit metadata as DbParameter instances' {
         $binding = [System.Reflection.BindingFlags]::NonPublic -bor [System.Reflection.BindingFlags]::Static
         $prop = [DBAClientX.PowerShell.CmdletIInvokeDbaXQuery].GetProperty('StoredProcedureOverride', $binding)
         $orig = $prop.GetValue($null)
@@ -255,14 +255,19 @@ describe 'Invoke-DbaXQuery cmdlet' {
             $script:lastProcedureCall = [pscustomobject]@{
                 Name = $dbParameter.ParameterName
                 Value = $dbParameter.Value
+                Type = $dbParameter.DbType
+                Size = $dbParameter.Size
                 User = $cmdlet.Username
             }
             return $null
         })
         try {
-            Invoke-DbaXQuery -Server s -Database db -StoredProcedure sp -Username u -Password p -Parameters @{ A = 1 } | Out-Null
+            $typed = [DBAClientX.DbaParameterValue]::new('Ada', [System.Data.DbType]::AnsiString, 12)
+            Invoke-DbaXQuery -Server s -Database db -StoredProcedure sp -Username u -Password p -Parameters @{ A = (Write-Output $typed) } | Out-Null
             $script:lastProcedureCall.Name | Should -Be 'A'
-            $script:lastProcedureCall.Value | Should -Be 1
+            $script:lastProcedureCall.Value | Should -BeExactly 'Ada'
+            $script:lastProcedureCall.Type | Should -Be ([System.Data.DbType]::AnsiString)
+            $script:lastProcedureCall.Size | Should -Be 12
             $script:lastProcedureCall.User | Should -Be 'u'
         } finally {
             $prop.SetValue($null, $orig)

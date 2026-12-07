@@ -103,6 +103,24 @@ Describe 'Provider-neutral DbaClientX cmdlet surface' {
         $mapped['@count'] | Should -Be 3
     }
 
+    It 'converts wrapped DateTimeOffset values from a hashtable and ambient fallback' {
+        $stamp = [datetimeoffset]::new(2026, 12, 7, 12, 0, 0, [timespan]::FromHours(2))
+        $inputValues = @{ Created = (Write-Output $stamp) }
+        $ambientValues = @{ Updated = (Write-Output $stamp) }
+        $map = @{
+            Created = '@created'
+            Updated = '@updated'
+        }
+
+        $mapped = ConvertTo-DbaXParameterMap -InputObject $inputValues -Ambient $ambientValues -Map $map
+
+        foreach ($name in '@created', '@updated') {
+            $mapped[$name] | Should -BeOfType 'System.DateTime'
+            $mapped[$name].Kind | Should -Be ([DateTimeKind]::Utc)
+            $mapped[$name] | Should -Be $stamp.UtcDateTime
+        }
+    }
+
     It 'maps nested PowerShell objects to provider parameters' {
         $mapped = [pscustomobject]@{
             User = [pscustomobject]@{

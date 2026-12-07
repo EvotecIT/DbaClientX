@@ -44,7 +44,8 @@ public sealed class CmdletConvertToDbaXParameterMap : PSCmdlet
         var options = new DbParameterMapperOptions
         {
             EnumsAsString = EnumsAsString.IsPresent,
-            DateTimeOffsetAsUtcDateTime = !PreserveDateTimeOffset.IsPresent
+            DateTimeOffsetAsUtcDateTime = !PreserveDateTimeOffset.IsPresent,
+            NormalizeValue = PowerShellHelpers.NormalizeParameterValue
         };
 
         var item = NormalizeInputObject(InputObject, map.Keys);
