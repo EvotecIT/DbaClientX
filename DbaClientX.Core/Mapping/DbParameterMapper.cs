@@ -24,6 +24,9 @@ public sealed class DbParameterMapperOptions
     /// Optional custom converters by type.
     /// </summary>
     public Dictionary<Type, Func<object, object?>> Converters { get; } = new();
+
+    /// <summary>Lets a host adapter normalize resolved values before type-based conversion.</summary>
+    internal Func<object?, object?>? NormalizeValue { get; init; }
 }
 
 /// <summary>
@@ -133,6 +136,11 @@ public static class DbParameterMapper
 
     private static object? ConvertValue(object? value, DbParameterMapperOptions options)
     {
+        if (options.NormalizeValue is { } normalizeValue)
+        {
+            value = normalizeValue(value);
+        }
+
         if (value is null) return null;
 
         if (options.Converters.Count > 0)

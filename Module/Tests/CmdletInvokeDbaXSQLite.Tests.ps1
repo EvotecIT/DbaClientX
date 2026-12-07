@@ -49,6 +49,23 @@ describe 'Invoke-DbaXSQLite cmdlet' {
         (Invoke-DbaXSQLiteScalar -Database $path -Query 'SELECT name FROM users').Value | Should -Be 'Ada'
     }
 
+    it 'binds command output as SQLite parameters and preserves explicit size and nulls' {
+        $date = [datetime]::new(2026, 12, 7)
+        $typed = [DBAClientX.DbaParameterValue]::new('abcdef', [System.Data.DbType]::String, 3)
+        $parameters = @{
+            stamp = (Get-Date -Date $date -Format 'yyyyMMdd')
+            typed = (Write-Output $typed)
+            missing = $null
+        }
+
+        $query = 'SELECT @stamp AS Stamp, @typed AS Typed, @missing IS NULL AS MissingIsNull'
+        $row = Invoke-DbaXSQLite -Database ':memory:' -Parameters $parameters -Query $query -ErrorAction Stop
+
+        $row.Stamp | Should -BeExactly $date.ToString('yyyyMMdd')
+        $row.Typed | Should -BeExactly 'abc'
+        $row.MissingIsNull | Should -Be 1
+    }
+
     it 'warns before running non-query and scalar commands on unsafe paths' {
         { Invoke-DbaXSQLiteNonQuery -Database '../unsafe.db' -Query 'SELECT 1' -ErrorAction Stop } | Should -Throw
         { Invoke-DbaXSQLiteScalar -Database '../unsafe.db' -Query 'SELECT 1' -ErrorAction Stop } | Should -Throw

@@ -36,7 +36,7 @@ internal static class PowerShellHelpers
 
     /// <summary>
     /// Converts a Hashtable of parameters (as supplied from PowerShell) into a nullable
-    /// dictionary with string keys and nullable object values, filtering out null keys.
+    /// dictionary with string keys and CLR values, filtering out null keys.
     /// Returns null when <paramref name="parameters"/> is null to preserve existing semantics.
     /// </summary>
     internal static IDictionary<string, object?>? ToDictionaryOrNull(Hashtable? parameters)
@@ -45,7 +45,21 @@ internal static class PowerShellHelpers
             : parameters
                 .Cast<DictionaryEntry>()
                 .Where(de => de.Key != null)
-                .ToDictionary(de => de.Key!.ToString()!, de => (object?)de.Value);
+                .ToDictionary(de => de.Key!.ToString()!, de => NormalizeParameterValue(de.Value));
+
+    /// <summary>
+    /// Removes PowerShell wrappers before type inference while preserving explicit binding metadata.
+    /// </summary>
+    internal static object? NormalizeParameterValue(object? value)
+    {
+        var unwrapped = Unwrap(value);
+        if (unwrapped is DbaParameterValue metadata && metadata.Value is PSObject wrappedValue)
+        {
+            return new DbaParameterValue(wrappedValue.BaseObject, metadata.Type, metadata.Size);
+        }
+
+        return unwrapped;
+    }
 
     internal static StringComparer GetHashtableComparer(Hashtable values)
     {
@@ -91,13 +105,24 @@ internal static class PowerShellHelpers
 
     internal static IReadOnlyList<DbParameter>? ToDbParameters(
         IDictionary<string, object?>? parameters,
-        Func<string, object?, DbParameter> factory)
-        => parameters?.Select(kvp => factory(kvp.Key, kvp.Value ?? DBNull.Value)).ToList();
+        Func<string, object, DbParameter> factory)
+        => parameters?.Select(pair =>
+        {
+            var value = DbaParameterValue.Unwrap(pair.Value, out var metadata);
+            var parameter = factory(pair.Key, value);
+            if (metadata?.Type is DbType type)
+            {
+                parameter.DbType = type;
+            }
+
+            DbaParameterValue.ApplySize(parameter, metadata);
+            return parameter;
+        }).ToList();
 
     internal static IReadOnlyList<DbParameter>? ToInMemoryDbParameters(IDictionary<string, object?>? parameters)
         => ToDbParameters(parameters, static (name, value) => new InMemoryDbParameter {
             ParameterName = name,
-            Value = value ?? DBNull.Value
+            Value = value
         });
 
     internal static (string Username, string Password, bool IntegratedSecurity) ResolveSqlServerCredential(

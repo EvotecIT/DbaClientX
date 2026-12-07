@@ -393,7 +393,7 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
             {
                 if (!string.IsNullOrEmpty(StoredProcedure))
                 {
-                    var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => (DbParameter)new SqlParameter(name, value ?? DBNull.Value));
+                    var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => new SqlParameter(name, value));
                     var sqlServer = batch.Client;
                     await WriteRowsAsync(sqlServer.ExecuteStoredProcedureStreamAsync(connectionString, StoredProcedure, dbParameters, cancellationToken: CancelToken)).ConfigureAwait(false);
                     return true;
@@ -406,7 +406,7 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
 #endif
 
             if (!string.IsNullOrEmpty(StoredProcedure)) {
-                var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => (DbParameter)new SqlParameter(name, value ?? DBNull.Value));
+                var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => new SqlParameter(name, value));
                 var sqlServer = batch.Client;
                 result = sqlServer.ExecuteStoredProcedure(connectionString, StoredProcedure, dbParameters);
             } else {
