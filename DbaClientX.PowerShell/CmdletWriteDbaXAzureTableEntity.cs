@@ -73,7 +73,7 @@ public sealed class CmdletWriteDbaXAzureTableEntity : AsyncPSCmdlet
             object? candidate = item is PSObject psObject ? psObject.BaseObject : item;
             if (candidate is DbaAzureTableEntity entity)
             {
-                nativeEntities.Add(entity);
+                nativeEntities.Add(NormalizeNativeEntity(entity));
             }
             else
             {
@@ -130,5 +130,19 @@ public sealed class CmdletWriteDbaXAzureTableEntity : AsyncPSCmdlet
                 BatchSize
             }));
         }
+    }
+
+    private static DbaAzureTableEntity NormalizeNativeEntity(DbaAzureTableEntity entity)
+    {
+        if (!entity.Properties.Values.Any(static value => value is PSObject))
+        {
+            return entity;
+        }
+
+        var properties = entity.Properties.ToDictionary(
+            static pair => pair.Key,
+            static pair => PowerShellHelpers.UnwrapPowerShellObject(pair.Value),
+            StringComparer.Ordinal);
+        return new DbaAzureTableEntity(entity.PartitionKey, entity.RowKey, properties, entity.Timestamp, entity.ETag);
     }
 }

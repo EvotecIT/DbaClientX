@@ -239,6 +239,44 @@ describe 'Write-DbaXTableData cmdlet' {
         $row.StorageType | Should -BeExactly 'text'
     }
 
+    It 'writes wrapped DataTable <Version> cells and preserves pending caller edits' -ForEach @(
+        @{ Version = 'current' }
+        @{ Version = 'proposed' }
+    ) {
+        $database = Join-Path $TestDrive "bulk-datatable-$Version.db"
+        $date = [datetime]::new(2026, 12, 8)
+        $stamp = Get-Date -Date $date -Format 'yyyyMMdd'
+        $source = [System.Data.DataTable]::new()
+        $column = $source.Columns.Add('Stamp', [object])
+        $null = $source.Columns.Add('Id', [int])
+        if ($Version -eq 'current') {
+            $null = $source.Rows.Add([object[]]@($stamp, 1))
+        } else {
+            $edited = $source.Rows.Add([object[]]@('before', 1))
+            $edited.BeginEdit()
+            $edited['Stamp'] = $stamp
+        }
+
+        $pending = $source.Rows.Add([object[]]@('before', 2))
+        $pending.BeginEdit()
+        $pending['Stamp'] = 'pending'
+        $pending['Id'] = 3
+        $column.ReadOnly = $true
+        $null = Invoke-DbaXSQLiteNonQuery -Database $database -Query 'CREATE TABLE TestData (Stamp TEXT, Id INTEGER)'
+
+        Write-DbaXTableData -Provider SQLite -ConnectionString "Data Source=$database;Pooling=False" -DestinationTable TestData -InputObject $source -ErrorAction Stop
+
+        $rows = @(Invoke-DbaXSQLite -Database $database -Query 'SELECT Stamp, Id FROM TestData ORDER BY Id')
+        $rows.Count | Should -Be 2
+        $rows[0].Stamp | Should -BeExactly $date.ToString('yyyyMMdd')
+        $rows[1].Stamp | Should -BeExactly 'pending'
+        $rows[1].Id | Should -Be 3
+        ($source.Rows[0].ItemArray[0] -is [psobject]) | Should -BeTrue
+        $pending['Id', [System.Data.DataRowVersion]::Current] | Should -Be 2
+        $pending['Id', [System.Data.DataRowVersion]::Proposed] | Should -Be 3
+        $column.ReadOnly | Should -BeTrue
+    }
+
     it 'is exported' {
         Get-Command Write-DbaXTableData | Should -Not -BeNullOrEmpty
     }

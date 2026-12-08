@@ -13,6 +13,31 @@ describe 'Invoke-DbaXQuery cmdlet' {
         (Get-Command Invoke-DbaXQuery).Parameters.Keys | Should -Contain 'Stream'
     }
 
+    it 'keeps every result table for a streamed <Name> DataSet' -Skip:(-not $env:DBACLIENTX_SQLSERVER_TEST_CONNECTION) -ForEach @(
+        @{ Name = 'query' }
+        @{ Name = 'stored procedure' }
+    ) {
+        $sql = 'SELECT TOP (0) 10 AS FirstValue; SELECT 20 AS SecondValue;'
+        $options = @{
+            Server = $env:DBACLIENTX_SQLSERVER_TEST_CONNECTION
+            Stream = $true
+            As = 'DataSet'
+            ErrorAction = 'Stop'
+        }
+        if ($Name -eq 'query') {
+            $options.Query = $sql
+        } else {
+            $options.StoredProcedure = 'sys.sp_executesql'
+            $options.Parameters = @{ stmt = $sql }
+        }
+
+        $result = Invoke-DbaXQuery @options
+        $result.Tables.Count | Should -Be 2
+        $result.Tables[0].Columns[0].ColumnName | Should -BeExactly 'FirstValue'
+        $result.Tables[0].Rows.Count | Should -Be 0
+        $result.Tables[1].Rows[0].SecondValue | Should -Be 20
+    }
+
     it 'supports the owned DataReader parameter set' {
         $command = Get-Command Invoke-DbaXQuery
         $command.Parameters.Keys | Should -Contain 'AsDataReader'

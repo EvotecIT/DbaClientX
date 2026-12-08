@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
@@ -407,12 +408,20 @@ public partial class SqlServer
 
         if (accessTokenCallback != null)
         {
-            connection.AccessTokenCallback = accessTokenCallback;
+            SetAccessTokenCallback(connection, accessTokenCallback);
         }
 
         connection.InfoMessage += OnSqlInfoMessage;
         return connection;
     }
+
+    // Keep token-specific SqlClient signatures out of Windows and SQL login connection creation.
+    // Windows PowerShell may already have loaded an older SqlClient assembly through dbatools.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void SetAccessTokenCallback(
+        SqlConnection connection,
+        Func<SqlAuthenticationParameters, CancellationToken, Task<SqlAuthenticationToken>> accessTokenCallback)
+        => connection.AccessTokenCallback = accessTokenCallback;
 
     /// <summary>
     /// Creates a connection through <see cref="CreateConnection(string)"/> that signs in with

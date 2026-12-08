@@ -55,11 +55,12 @@ Describe 'Provider-neutral DbaClientX cmdlet surface' {
         } | Should -Throw -ExpectedMessage '*also used as source table*'
     }
 
-    It 'routes native Azure entities without flattening their Properties dictionary' {
+    It 'unwraps native Azure properties before validating the underlying types' {
         $key = [Convert]::ToBase64String([byte[]](1..32))
         $connectionString = "DefaultEndpointsProtocol=https;AccountName=phaseonetest;AccountKey=$key;EndpointSuffix=core.windows.net"
-        $properties = [System.Collections.Generic.Dictionary[string, object]]::new()
-        $properties.Add('Amount', [decimal] 1.25)
+        $properties = [System.Collections.Generic.SortedDictionary[string, object]]::new()
+        $properties['AStamp'] = Get-Date -Format 'yyyyMMdd'
+        $properties['ZAmount'] = Write-Output ([decimal] 1.25)
         $entity = [DBAClientX.AzureTables.DbaAzureTableEntity]::new('p1', 'r1', $properties)
 
         {
@@ -68,7 +69,7 @@ Describe 'Provider-neutral DbaClientX cmdlet surface' {
                 -TableName Reports `
                 -NoCreateTable `
                 -ErrorAction Stop
-        } | Should -Throw -ExpectedMessage "*property 'Amount'*unsupported CLR type*"
+        } | Should -Throw -ExpectedMessage "*property 'ZAmount' has unsupported CLR type 'System.Decimal'*"
     }
 
     It 'rejects mixed native and projected Azure entity input' {

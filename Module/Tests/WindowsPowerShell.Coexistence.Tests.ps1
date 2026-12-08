@@ -6,11 +6,16 @@ BeforeDiscovery {
     # From PowerShell 7 the source-tree module points at the .NET 8 development build, so run there only against a
     # built module (DBACLIENTX_MODULE_MANIFEST); the Windows PowerShell run tests the .NET Framework build directly.
     $hasDesktopModule = $PSVersionTable.PSEdition -eq 'Desktop' -or $env:DBACLIENTX_MODULE_MANIFEST
-    $documents = [Environment]::GetFolderPath('MyDocuments')
-    $dbatoolsRoot = @(
-        if ($documents) { Join-Path $documents 'WindowsPowerShell\Modules'; Join-Path $documents 'PowerShell\Modules' }
-        if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'; Join-Path $env:ProgramFiles 'PowerShell\Modules' }
-    ) | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'dbatools')) } | Select-Object -First 1
+    $dbatoolsRoot = if ($hasWindowsPowerShell -and $hasDesktopModule) {
+        $documents = [Environment]::GetFolderPath('MyDocuments')
+        @(
+            $env:PSModulePath -split [IO.Path]::PathSeparator
+            if ($documents) { Join-Path $documents 'WindowsPowerShell\Modules'; Join-Path $documents 'PowerShell\Modules' }
+            if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'; Join-Path $env:ProgramFiles 'PowerShell\Modules' }
+        ) | Where-Object {
+            $_ -and (Test-Path -LiteralPath (Join-Path $_ 'dbatools') -PathType Container -ErrorAction SilentlyContinue)
+        } | Select-Object -First 1
+    }
     $orders = @(
         @{ First = 'dbatools'; Second = 'DbaClientX'; DbatoolsRoot = $dbatoolsRoot }
         @{ First = 'DbaClientX'; Second = 'dbatools'; DbatoolsRoot = $dbatoolsRoot }
@@ -42,6 +47,13 @@ foreach ($name in $Order -split ',') {
 
 $row = Invoke-DbaXSQLite -Database (Join-Path $WorkRoot 'coexistence.db') -Query 'SELECT 1 AS x'
 $builder = New-DbaConnectionStringBuilder -SqlInstance 'localhost' -Database 'master'
+$connection = New-DbaXConnection -Server 'localhost' -Database 'master' -ErrorAction Stop
+[DBAClientX.FabricWarehouseProfile]::ValidateConnectionString(
+    'Data Source=probe.datawarehouse.fabric.microsoft.com;Initial Catalog=Warehouse;Encrypt=True',
+    $false)
+$sqlValue = if ($env:DBACLIENTX_SQLSERVER_TEST_CONNECTION) {
+    Invoke-DbaXQuery -Server $env:DBACLIENTX_SQLSERVER_TEST_CONNECTION -Query 'SELECT 1' -As SingleValue -ErrorAction Stop
+}
 
 $moduleLibrary = [IO.Path]::GetDirectoryName((Get-Command Invoke-DbaXSQLite).ImplementingType.Assembly.Location)
 $failures = foreach ($assembly in [AppDomain]::CurrentDomain.GetAssemblies()) {
@@ -61,6 +73,8 @@ $asyncDisposable = $json.GetType('System.Text.Json.Utf8JsonWriter', $true).GetIn
 [pscustomobject]@{
     Value = $row.x
     Builder = [string]$builder.DataSource
+    SqlConnectionString = $connection.BuildConnectionString()
+    SqlValue = $sqlValue
     TypeLoadFailures = @($failures)
     JsonAsyncInterfacesLocation = $asyncDisposable.Assembly.Location
     ModuleLibrary = $moduleLibrary
@@ -77,6 +91,10 @@ $asyncDisposable = $json.GetType('System.Text.Json.Utf8JsonWriter', $true).GetIn
         $result = $json | ConvertFrom-Json
         $result.Value | Should -Be 1
         $result.Builder | Should -Be 'localhost'
+        $result.SqlConnectionString | Should -Match 'Data Source=localhost'
+        if ($env:DBACLIENTX_SQLSERVER_TEST_CONNECTION) {
+            $result.SqlValue | Should -Be 1
+        }
         @($result.TypeLoadFailures) | Should -BeNullOrEmpty
         [IO.Path]::GetDirectoryName($result.JsonAsyncInterfacesLocation) | Should -Be $result.ModuleLibrary -Because 'System.Text.Json must bind to the module''s Microsoft.Bcl.AsyncInterfaces, not an older copy another module loaded first'
     }

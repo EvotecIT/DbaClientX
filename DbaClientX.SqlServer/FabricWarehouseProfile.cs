@@ -135,7 +135,8 @@ public static class FabricWarehouseProfile
                 nameof(connectionString));
         }
 
-        if (usesAccessTokenCallback && builder.Authentication != SqlAuthenticationMethod.NotSpecified)
+        if (usesAccessTokenCallback &&
+            !string.Equals(builder["Authentication"]?.ToString(), nameof(SqlAuthenticationMethod.NotSpecified), StringComparison.Ordinal))
         {
             throw new ArgumentException(
                 "AccessTokenCallback cannot be combined with a connection-string Authentication mode.",

@@ -190,14 +190,14 @@ public sealed class SqlServerConnectionSettings
             case SqlServerAuthenticationKind.AccessToken:
                 // SqlClient refuses a token callback next to any other sign-in.
                 builder.IntegratedSecurity = false;
-                builder.Authentication = SqlAuthenticationMethod.NotSpecified;
+                builder.Remove("Authentication");
                 builder.Remove("User ID");
                 builder.Remove("Password");
                 break;
             case SqlServerAuthenticationKind.SqlLogin:
                 // A SQL login replaces any Entra ID mode the base connection string selects.
                 builder.IntegratedSecurity = false;
-                builder.Authentication = SqlAuthenticationMethod.NotSpecified;
+                builder.Remove("Authentication");
                 builder.UserID = UserName;
                 builder.Password = _password ?? _connectionStringPassword ?? string.Empty;
                 break;
