@@ -241,7 +241,6 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
 
-            // Streaming branch using asynchronous enumeration when supported
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
             if (Stream.IsPresent)
             {
@@ -391,16 +390,33 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
             if (Stream.IsPresent)
             {
+                var streamRows = ReturnType != ReturnType.DataSet;
                 if (!string.IsNullOrEmpty(StoredProcedure))
                 {
                     var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => new SqlParameter(name, value));
                     var sqlServer = batch.Client;
-                    await WriteRowsAsync(sqlServer.ExecuteStoredProcedureStreamAsync(connectionString, StoredProcedure, dbParameters, cancellationToken: CancelToken)).ConfigureAwait(false);
+                    if (streamRows)
+                    {
+                        await WriteRowsAsync(sqlServer.ExecuteStoredProcedureStreamAsync(connectionString, StoredProcedure, dbParameters, cancellationToken: CancelToken)).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        result = await sqlServer.ExecuteStoredProcedureAsync(connectionString, StoredProcedure, dbParameters, cancellationToken: CancelToken).ConfigureAwait(false);
+                        DbaXResultWriter.WriteResult(result, ReturnType, WriteObject);
+                    }
                     return true;
                 }
 
                 var streamSqlServer = batch.Client;
-                await WriteRowsAsync(streamSqlServer.QueryStreamAsync(connectionString, query, parameters, cancellationToken: CancelToken)).ConfigureAwait(false);
+                if (streamRows)
+                {
+                    await WriteRowsAsync(streamSqlServer.QueryStreamAsync(connectionString, query, parameters, cancellationToken: CancelToken)).ConfigureAwait(false);
+                }
+                else
+                {
+                    result = await streamSqlServer.QueryAsync(connectionString, query, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
+                    DbaXResultWriter.WriteResult(result, ReturnType, WriteObject);
+                }
                 return true;
             }
 #endif

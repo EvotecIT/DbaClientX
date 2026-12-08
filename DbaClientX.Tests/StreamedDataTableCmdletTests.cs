@@ -117,18 +117,30 @@ public class StreamedDataTableCmdletTests
     [Theory]
     [InlineData(ReturnType.DataTable)]
     [InlineData(ReturnType.DataSet)]
-    public void InvokeDbaXQuery_StreamWithDetachedRows_ReturnsEveryRow(ReturnType returnType)
+    public void InvokeDbaXQuery_Stream_PreservesTheRequestedResultShape(ReturnType returnType)
     {
         CmdletIInvokeDbaXQuery.SqlServerFactory = () => new StreamSqlServer();
         try
         {
-            AssertWidenedRows(GetTable(Invoke(
+            var results = Invoke(
                 "Invoke-DbaXQuery",
                 typeof(CmdletIInvokeDbaXQuery),
                 returnType,
                 ("Server", "localhost"),
                 ("Database", "tempdb"),
-                ("Query", "SELECT 1"))));
+                ("Query", "SELECT 1"));
+            if (returnType == ReturnType.DataTable)
+            {
+                AssertWidenedRows(GetTable(results));
+            }
+            else
+            {
+                var set = Assert.IsType<DataSet>(Assert.Single(results).BaseObject);
+                Assert.Collection(
+                    set.Tables.Cast<DataTable>(),
+                    first => Assert.Equal(10, Assert.Single(first.Rows.Cast<DataRow>())["FirstValue"]),
+                    second => Assert.Equal(20, Assert.Single(second.Rows.Cast<DataRow>())["SecondValue"]));
+            }
         }
         finally
         {
@@ -266,6 +278,18 @@ public class StreamedDataTableCmdletTests
     {
         public override IAsyncEnumerable<DataRow> QueryStreamAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, SqlDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
             => StreamDetachedRows(cancellationToken);
+
+        public override Task<object?> QueryAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, SqlDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
+        {
+            var set = new DataSet();
+            var first = set.Tables.Add("Table0");
+            first.Columns.Add("FirstValue", typeof(int));
+            first.Rows.Add(10);
+            var second = set.Tables.Add("Table1");
+            second.Columns.Add("SecondValue", typeof(int));
+            second.Rows.Add(20);
+            return Task.FromResult<object?>(set);
+        }
     }
 
     private sealed class StreamMySql : DBAClientX.MySql

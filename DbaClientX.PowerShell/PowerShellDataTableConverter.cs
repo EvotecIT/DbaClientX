@@ -13,7 +13,8 @@ internal static class PowerShellDataTableConverter
     internal static object? UnwrapInput(object? item) => Unwrap(item);
 
     internal static DataTable ToDataTable(IReadOnlyList<object?> input, string? tableName = null)
-        => TabularDataTableBuilder.FromItems(input, new TabularDataOptions
+    {
+        var table = TabularDataTableBuilder.FromItems(input, new TabularDataOptions
         {
             TableName = tableName,
             CopyExistingDataTable = false,
@@ -23,6 +24,78 @@ internal static class PowerShellDataTableConverter
             NormalizeValue = PowerShellHelpers.UnwrapPowerShellObject,
             ProjectObject = ProjectPowerShellObject
         });
+        return NormalizeWrappedCells(table);
+    }
+
+    // Existing tables and rows can carry PSObjects in object columns. Keep the original table
+    // when it is already provider-ready, and copy it before changing any caller-owned values.
+    private static DataTable NormalizeWrappedCells(DataTable table)
+    {
+        var objectColumns = table.Columns.Cast<DataColumn>()
+            .Where(static column => column.DataType == typeof(object) && column.Expression.Length == 0)
+            .ToArray();
+        if (!objectColumns.Any(column => table.Rows.Cast<DataRow>().Any(row =>
+                row.HasVersion(DataRowVersion.Current) &&
+                (row[column, DataRowVersion.Current] is PSObject || row[column] is PSObject))))
+        {
+            return table;
+        }
+
+        var copy = table.Copy();
+        try
+        {
+            var editableColumns = table.Columns.Cast<DataColumn>()
+                .Where(static column => column.Expression.Length == 0)
+                .ToArray();
+            foreach (var column in editableColumns)
+            {
+                copy.Columns[column.Ordinal].ReadOnly = false;
+            }
+
+            for (var index = 0; index < table.Rows.Count; index++)
+            {
+                var row = table.Rows[index];
+                if (!row.HasVersion(DataRowVersion.Current))
+                {
+                    continue;
+                }
+
+                var copyRow = copy.Rows[index];
+                foreach (var column in objectColumns)
+                {
+                    if (row[column, DataRowVersion.Current] is PSObject wrapped)
+                    {
+                        copyRow[column.Ordinal] = wrapped.BaseObject;
+                    }
+                }
+
+                if (row.HasVersion(DataRowVersion.Proposed))
+                {
+                    // Copy() omits pending edits, which provider bulk writers read through the default row indexer.
+                    copyRow.BeginEdit();
+                    foreach (var column in editableColumns)
+                    {
+                        var value = row[column, DataRowVersion.Proposed];
+                        copyRow[column.Ordinal] = column.DataType == typeof(object) && value is PSObject wrapped
+                            ? wrapped.BaseObject
+                            : value;
+                    }
+                }
+            }
+
+            foreach (var column in editableColumns)
+            {
+                copy.Columns[column.Ordinal].ReadOnly = column.ReadOnly;
+            }
+
+            return copy;
+        }
+        catch
+        {
+            copy.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>Converts one bounded batch, preserving the first batch's column order and types without coercing later non-null values.</summary>
     internal static DataTable ToDataTable(IReadOnlyList<object?> input, string tableName, DataTable? schema)

@@ -17,7 +17,7 @@ jobs, availability groups and migrations remain dbatools territory, and both mod
 | `-File` | `-InputFile`, with `-File` and `-FilePath` as aliases |
 | `-AppendServerInstance` | `-AppendServerInstance` |
 | `Connect-DbaInstance` | `New-DbaXConnection`, whose result every SQL Server command takes as `-Server` |
-| `-As SingleValue` | `-As SingleValue` |
+| `-As SingleValue` | `-As SingleValue` returns the first value per batch |
 
 The SQL Server query, script, management, metadata, monitoring, backup, restore and integrity commands take the
 server from the pipeline, as a plain name, a `New-DbaXConnection` result or an object with a `SqlInstance` property,
@@ -58,10 +58,18 @@ PostgreSQL, MySQL and Oracle ones, take `-Server` as a parameter only.
   the rest, unless `-ErrorAction Stop` is set.
 - **`GO` scripts share a connection.** Every batch in a script runs on the same connection for each server, so temp
   tables and `SET` options carry over, and a failing batch stops the rest of that script on that server.
+- **Result formats differ.** dbatools' `-As PSObject` includes rows from every result set. DbaClientX returns rows
+  from the first result set of each batch in this format. Use `-As DataSet` for all result sets. dbatools'
+  `-As SingleValue` returns the first column of every row in the first result set. DbaClientX returns the
+  first column of the first row and emits nothing for SQL NULL.
+- **Parameter metadata differs.** Use `DbaParameterValue` in the DbaClientX `-Parameters` hashtable to set an
+  input type or size. SQL Server output parameters and table-valued parameters use the DbaClientX .NET
+  overloads that take native `DbParameter` instances. dbatools accepts those native parameters directly via
+  `Invoke-DbaQuery -SqlParameter`.
 
 ## Using both modules
 
-DbaClientX and dbatools can be imported into the same session in any order, on Windows PowerShell 5.1 and
-PowerShell 7. One exception remains on Windows PowerShell 5.1: when dbatools was imported first, the Azure Tables
-and PostgreSQL commands can fail to load, because their .NET Framework builds need newer copies of assemblies that
-dbatools has already loaded. Import DbaClientX first, or use a separate session, for those commands.
+DbaClientX and dbatools can share a session on PowerShell 7 or Windows PowerShell 5.1. SQL Server connections using
+Windows authentication or a SQL login support either import order. On Windows PowerShell 5.1, import DbaClientX
+first or use a separate PowerShell process if Azure Tables, PostgreSQL, or SQL Server Entra access-token
+authentication fails after dbatools loads a different version of a shared dependency.
