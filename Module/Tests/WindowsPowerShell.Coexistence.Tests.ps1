@@ -6,12 +6,16 @@ BeforeDiscovery {
     # From PowerShell 7 the source-tree module points at the .NET 8 development build, so run there only against a
     # built module (DBACLIENTX_MODULE_MANIFEST); the Windows PowerShell run tests the .NET Framework build directly.
     $hasDesktopModule = $PSVersionTable.PSEdition -eq 'Desktop' -or $env:DBACLIENTX_MODULE_MANIFEST
-    $documents = [Environment]::GetFolderPath('MyDocuments')
-    $dbatoolsRoot = @(
-        $env:PSModulePath -split [IO.Path]::PathSeparator
-        if ($documents) { Join-Path $documents 'WindowsPowerShell\Modules'; Join-Path $documents 'PowerShell\Modules' }
-        if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'; Join-Path $env:ProgramFiles 'PowerShell\Modules' }
-    ) | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'dbatools')) } | Select-Object -First 1
+    $dbatoolsRoot = if ($hasWindowsPowerShell -and $hasDesktopModule) {
+        $documents = [Environment]::GetFolderPath('MyDocuments')
+        @(
+            $env:PSModulePath -split [IO.Path]::PathSeparator
+            if ($documents) { Join-Path $documents 'WindowsPowerShell\Modules'; Join-Path $documents 'PowerShell\Modules' }
+            if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'; Join-Path $env:ProgramFiles 'PowerShell\Modules' }
+        ) | Where-Object {
+            $_ -and (Test-Path -LiteralPath (Join-Path $_ 'dbatools') -PathType Container -ErrorAction SilentlyContinue)
+        } | Select-Object -First 1
+    }
     $orders = @(
         @{ First = 'dbatools'; Second = 'DbaClientX'; DbatoolsRoot = $dbatoolsRoot }
         @{ First = 'DbaClientX'; Second = 'dbatools'; DbatoolsRoot = $dbatoolsRoot }
