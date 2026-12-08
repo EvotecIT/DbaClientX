@@ -8,7 +8,7 @@
     Description          = 'Query, stream and move data in SQL Server, PostgreSQL, MySQL, Oracle and SQLite from Windows PowerShell 5.1 and PowerShell 7: streaming results, fast bulk copy, SSMS-style GO scripts across many servers, metadata and plan-first table copies.'
     FunctionsToExport    = @()
     GUID                 = 'c22cc272-c829-49e2-aaa1-58d3c36edb94'
-    ModuleVersion        = '1.0.23'
+    ModuleVersion        = '1.0.25'
     PowerShellVersion    = '5.1'
     PrivateData          = @{
         PSData = @{

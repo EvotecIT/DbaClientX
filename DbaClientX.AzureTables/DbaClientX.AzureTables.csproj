@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageVersion>1.0.23</PackageVersion>
+    <PackageVersion>1.0.25</PackageVersion>
     <Description>DbaClientX Azure Tables provider</Description>
     <AssemblyName>DbaClientX.AzureTables</AssemblyName>
     <AssemblyTitle>DbaClientX.AzureTables</AssemblyTitle>
-    <VersionPrefix>1.0.23</VersionPrefix>
+    <VersionPrefix>1.0.25</VersionPrefix>
     <TargetFrameworks Condition=" '$([MSBuild]::IsOsPlatform(`Windows`))' ">net472;net8.0;net10.0</TargetFrameworks>
     <TargetFrameworks Condition=" '$([MSBuild]::IsOsPlatform(`OSX`))' Or '$([MSBuild]::IsOsPlatform(`Linux`))' ">net8.0;net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
