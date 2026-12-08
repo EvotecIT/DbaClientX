@@ -240,7 +240,7 @@ public partial class PostgreSql
 
         foreach (var pair in parameters)
         {
-            object value = DbaParameterValue.Unwrap(pair.Value, out DbaParameterValue? metadata);
+            object value = GetParameterValue(pair.Value, out var metadata);
             var parameter = new NpgsqlParameter
             {
                 ParameterName = pair.Key,

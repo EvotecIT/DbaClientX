@@ -311,6 +311,25 @@ Describe 'Invoke-DbaX*Transaction cmdlets' {
         $state.DisposeCalls | Should -Be 1
     }
 
+    It 'binds PowerShell command output through the SQLite transaction client' {
+        $database = Join-Path $TestDrive 'transaction-parameters.db'
+        $date = [datetime]::new(2026, 12, 7)
+        $null = Invoke-DbaXSQLiteNonQuery -Database $database -Query 'CREATE TABLE TestData (Stamp TEXT, Label TEXT)'
+        $parameters = [System.Collections.Generic.Dictionary[string, object]]::new()
+        $parameters['@stamp'] = Get-Date -Date $date -Format 'yyyyMMdd'
+        $typed = [DBAClientX.DbaParameterValue]::new('abcdef', [System.Data.DbType]::String, 3)
+        $parameters['@label'] = Write-Output $typed
+
+        Invoke-DbaXSQLiteTransaction -Database $database -ArgumentList $database, $parameters -ErrorAction Stop -ScriptBlock {
+            param($client, $path, $values)
+            $client.ExecuteNonQuery($path, 'INSERT INTO TestData VALUES (@stamp, @label)', $values, $true, $null, $null)
+        } | Should -Be 1
+
+        $row = Invoke-DbaXSQLite -Database $database -Query 'SELECT Stamp, Label FROM TestData'
+        $row.Stamp | Should -BeExactly $date.ToString('yyyyMMdd')
+        $row.Label | Should -BeExactly 'abc'
+    }
+
     It 'warns for unsafe sqlite transaction paths' {
         $warnings = $null
 

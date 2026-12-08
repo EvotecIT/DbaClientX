@@ -20,6 +20,7 @@ internal static class PowerShellDataTableConverter
             PreserveNullRows = true,
             ColumnDiscoveryMode = TabularColumnDiscoveryMode.AllRows,
             UnwrapValue = Unwrap,
+            NormalizeValue = PowerShellHelpers.UnwrapPowerShellObject,
             ProjectObject = ProjectPowerShellObject
         });
 
@@ -98,7 +99,7 @@ internal static class PowerShellDataTableConverter
                       property.MemberType == PSMemberTypes.Property) &&
                      !string.IsNullOrWhiteSpace(property.Name)))
         {
-            result[property.Name] = UnwrapValue(property.Value);
+            result[property.Name] = property.Value;
         }
 
         return result;
@@ -116,7 +117,4 @@ internal static class PowerShellDataTableConverter
             ? psObject.BaseObject
             : psObject;
     }
-
-    private static object? UnwrapValue(object? value)
-        => value is PSObject psObject ? psObject.BaseObject : value;
 }

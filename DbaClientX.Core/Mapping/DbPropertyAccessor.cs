@@ -7,6 +7,8 @@ using System.Reflection;
 
 namespace DBAClientX.Mapping;
 
+internal delegate bool TryReadPathSegment(object item, string segment, out object? value);
+
 /// <summary>
 /// Fast, case-insensitive property-path accessor for POCOs and dictionaries.
 /// Supports dotted paths like "A.B.C" and falls back to dictionary lookups.
@@ -37,6 +39,37 @@ public static class DbPropertyAccessor
     /// <returns>True when a value was resolved; otherwise false.</returns>
     public static bool TryGetValue<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.Interfaces)] T>(T? item, string path, out object? value)
         => TryGetValueCore(item, typeof(T), path, out value);
+
+    internal static bool TryGetValue<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.Interfaces)] T>(
+        T? item, string path, TryReadPathSegment? readSegment, out object? value)
+    {
+        if (readSegment is null)
+        {
+            return TryGetValue(item, path, out value);
+        }
+
+        value = item;
+        if (value is null || string.IsNullOrWhiteSpace(path))
+        {
+            value = null;
+            return false;
+        }
+
+        foreach (var segment in path.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (value is null)
+            {
+                return true;
+            }
+
+            if (!readSegment(value, segment, out value))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static bool TryGetValueCore(object? item, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.Interfaces)] Type? type, string path, out object? value)
     {

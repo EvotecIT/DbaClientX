@@ -13,6 +13,19 @@ namespace DBAClientX;
 
 public abstract partial class DatabaseClientBase
 {
+    /// <summary>Lets a host adapt parameter values on this client before provider binding.</summary>
+    internal Func<object?, object?>? NormalizeParameterValue { get; set; }
+
+    internal object GetParameterValue(object? value, out DbaParameterValue? metadata)
+    {
+        if (NormalizeParameterValue is { } normalizeValue)
+        {
+            value = normalizeValue(value);
+        }
+
+        return DbaParameterValue.Unwrap(value, out metadata);
+    }
+
     /// <summary>
     /// Adds parameters created from dictionaries of values, types, and directions to the supplied command.
     /// </summary>
@@ -29,7 +42,7 @@ public abstract partial class DatabaseClientBase
 
         foreach (var pair in parameters)
         {
-            object value = DbaParameterValue.Unwrap(pair.Value, out DbaParameterValue? metadata);
+            object value = GetParameterValue(pair.Value, out var metadata);
             var parameter = command.CreateParameter();
             parameter.ParameterName = pair.Key;
             parameter.Value = value;

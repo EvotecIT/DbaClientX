@@ -226,6 +226,19 @@ public sealed class DbaXTestDataReader : IDataReader
 }
 
 describe 'Write-DbaXTableData cmdlet' {
+    It 'writes command output from a hashtable row as SQLite text' {
+        $database = Join-Path $TestDrive 'bulk-parameters.db'
+        $date = [datetime]::new(2026, 12, 7)
+        $null = Invoke-DbaXSQLiteNonQuery -Database $database -Query 'CREATE TABLE TestData (Stamp TEXT)'
+
+        @{ Stamp = (Get-Date -Date $date -Format 'yyyyMMdd') } |
+            Write-DbaXTableData -Provider SQLite -ConnectionString "Data Source=$database;Pooling=False" -DestinationTable TestData -ErrorAction Stop
+
+        $row = Invoke-DbaXSQLite -Database $database -Query 'SELECT Stamp, typeof(Stamp) AS StorageType FROM TestData'
+        $row.Stamp | Should -BeExactly $date.ToString('yyyyMMdd')
+        $row.StorageType | Should -BeExactly 'text'
+    }
+
     it 'is exported' {
         Get-Command Write-DbaXTableData | Should -Not -BeNullOrEmpty
     }
