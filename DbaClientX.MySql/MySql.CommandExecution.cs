@@ -238,7 +238,7 @@ public partial class MySql
 
         foreach (var pair in parameters)
         {
-            object value = DbaParameterValue.Unwrap(pair.Value, out DbaParameterValue? metadata);
+            object value = GetParameterValue(pair.Value, out var metadata);
             var parameter = new MySqlParameter
             {
                 ParameterName = pair.Key,

@@ -200,7 +200,7 @@ internal static class DbaXProviderHelpers
                 throw new PSArgumentException("Column type conversion keys cannot be null or whitespace.");
             }
 
-            result[key!] = entry.Value switch
+            result[key!] = PowerShellHelpers.UnwrapPowerShellObject(entry.Value) switch
             {
                 DbaTableCopyColumnType typed => typed,
                 string text when Enum.TryParse(text, true, out DbaTableCopyColumnType parsed) => parsed,

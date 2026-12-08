@@ -27,6 +27,9 @@ public sealed class DbParameterMapperOptions
 
     /// <summary>Lets a host adapter normalize resolved values before type-based conversion.</summary>
     internal Func<object?, object?>? NormalizeValue { get; init; }
+
+    /// <summary>Lets a host adapter resolve individual members in a mixed object graph.</summary>
+    internal TryReadPathSegment? ReadPathSegment { get; init; }
 }
 
 /// <summary>
@@ -83,7 +86,7 @@ public static class DbParameterMapper
             var logical = kv.Key;       // e.g. "UserName" or "User.Name"
             var providerParam = kv.Value; // e.g. "@UserName"
 
-            if (item != null && DbPropertyAccessor.TryGetValue(item, logical, out var value))
+            if (item != null && DbPropertyAccessor.TryGetValue(item, logical, options.ReadPathSegment, out var value))
             {
                 var convertedValue = ConvertValue(value, options);
                 if (convertedValue is not null || !TryGetAmbientValue(ambient, logical, out var fallbackAmbientValue))

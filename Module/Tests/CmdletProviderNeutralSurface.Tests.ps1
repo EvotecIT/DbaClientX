@@ -143,6 +143,51 @@ Describe 'Provider-neutral DbaClientX cmdlet surface' {
         $mapped['@name'] | Should -Be 'Ada'
     }
 
+    It 'resolves a nested PowerShell object in a command-produced hashtable' {
+        $source = @{ Users = @([pscustomobject]@{ Name = 'Ada' }) }
+        $source | Add-Member -NotePropertyName Tenant -NotePropertyValue 'west'
+        $source | Add-Member -NotePropertyName Users -NotePropertyValue @([pscustomobject]@{ Name = 'Shadowed' })
+        $mapped = ConvertTo-DbaXParameterMap -InputObject (Write-Output $source) -Map @{
+            'users.0.name' = '@name'
+            Tenant = '@tenant'
+        } -Ambient @{
+            'users.0.name' = 'fallback'
+        }
+
+        $mapped['@name'] | Should -BeExactly 'Ada'
+        $mapped['@tenant'] | Should -BeExactly 'west'
+    }
+
+    It 'reads a shared PowerShell script property once for all mapped descendants' {
+        $source = [pscustomobject]@{ Reads = 0 }
+        $source | Add-Member -MemberType ScriptProperty -Name User -Value {
+            $this.Reads++
+            [pscustomobject]@{ Id = $this.Reads; Name = "row-$($this.Reads)" }
+        }
+
+        $mapped = ConvertTo-DbaXParameterMap -InputObject $source -Map @{
+            'User.Name' = '@name'
+            'user.Id' = '@id'
+        }
+
+        $mapped['@name'] | Should -BeExactly 'row-1'
+        $mapped['@id'] | Should -Be 1
+        $source.Reads | Should -Be 1
+    }
+
+    It 'preserves a binary parameter while also mapping an indexed element' {
+        $source = [pscustomobject]@{ Payload = [byte[]]@(1, 2, 255) }
+        $mapped = ConvertTo-DbaXParameterMap -InputObject $source -Map @{
+            Payload = '@payload'
+            'Payload.1' = '@second'
+        }
+
+        $query = 'SELECT hex(@payload) AS PayloadHex, @second AS SecondByte'
+        $row = Invoke-DbaXSQLite -Database ':memory:' -Query $query -Parameters $mapped -ErrorAction Stop
+        $row.PayloadHex | Should -BeExactly '0102FF'
+        $row.SecondByte | Should -Be 2
+    }
+
     It 'does not evaluate unmapped PowerShell properties while mapping parameters' {
         $row = [pscustomobject]@{
             Name = 'Ada'
@@ -174,7 +219,10 @@ Describe 'Provider-neutral DbaClientX cmdlet surface' {
             -OrderByColumns Id `
             -ColumnMappings @{ Name = 'DisplayName' } `
             -ExcludedColumns Secret `
-            -ColumnTypeConversions @{ IsEnabled = 'Boolean' }
+            -ColumnTypeConversions @{
+                IsEnabled = (Write-Output 'Boolean')
+                Score = (Write-Output ([DBAClientX.DataMovement.DbaTableCopyColumnType]::Int32))
+            }
 
         $definition.SourceName | Should -Be 'dbo.Users'
         $definition.DestinationName | Should -Be 'archive.Users'
@@ -182,6 +230,7 @@ Describe 'Provider-neutral DbaClientX cmdlet surface' {
         $definition.ColumnMappings['Name'] | Should -Be 'DisplayName'
         $definition.ExcludedColumns | Should -Contain 'Secret'
         $definition.ColumnTypeConversions['IsEnabled'].ToString() | Should -Be 'Boolean'
+        $definition.ColumnTypeConversions['Score'].ToString() | Should -Be 'Int32'
     }
 
     It 'rejects deduplication options without deduplication columns' {

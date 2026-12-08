@@ -16,6 +16,11 @@ internal static class DbaXTransactionRunner
         try
         {
             client = clientFactory();
+            if (PowerShellHelpers.UnwrapPowerShellObject(client) is DatabaseClientBase databaseClient)
+            {
+                databaseClient.NormalizeParameterValue = PowerShellHelpers.NormalizeParameterValue;
+            }
+
             if (applyQueryTimeout)
             {
                 SetProperty(client, "CommandTimeout", queryTimeout);

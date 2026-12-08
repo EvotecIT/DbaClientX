@@ -52,7 +52,7 @@ internal static class PowerShellHelpers
     /// </summary>
     internal static object? NormalizeParameterValue(object? value)
     {
-        var unwrapped = Unwrap(value);
+        var unwrapped = UnwrapPowerShellObject(value);
         if (unwrapped is DbaParameterValue metadata && metadata.Value is PSObject wrappedValue)
         {
             return new DbaParameterValue(wrappedValue.BaseObject, metadata.Type, metadata.Size);
@@ -489,7 +489,7 @@ internal static class PowerShellHelpers
 
     internal static async Task<T?> InvokeOverrideAsync<T>(ScriptBlock overrideBlock, params object?[] args)
     {
-        var result = Unwrap(overrideBlock.InvokeReturnAsIs(args));
+        var result = UnwrapPowerShellObject(overrideBlock.InvokeReturnAsIs(args));
         switch (result)
         {
             case null:
@@ -507,18 +507,18 @@ internal static class PowerShellHelpers
 
     internal static IEnumerable<DataRow> InvokeDataRowOverride(ScriptBlock overrideBlock, params object?[] args)
     {
-        var result = Unwrap(overrideBlock.InvokeReturnAsIs(args));
+        var result = UnwrapPowerShellObject(overrideBlock.InvokeReturnAsIs(args));
         return result switch
         {
             null => Array.Empty<DataRow>(),
             DataRow row => new[] { row },
             IEnumerable<DataRow> rows => rows,
-            IEnumerable enumerable => enumerable.Cast<object?>().Select(Unwrap).OfType<DataRow>(),
+            IEnumerable enumerable => enumerable.Cast<object?>().Select(UnwrapPowerShellObject).OfType<DataRow>(),
             _ => Array.Empty<DataRow>()
         };
     }
 
-    private static object? Unwrap(object? value)
+    internal static object? UnwrapPowerShellObject(object? value)
         => value is PSObject psObject ? psObject.BaseObject : value;
 
     private static object? TryGetTaskResult(Task task)

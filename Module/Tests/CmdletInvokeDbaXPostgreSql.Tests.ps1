@@ -18,6 +18,33 @@ describe 'Invoke-DbaXPostgreSql cmdlet' {
         (Get-Command Invoke-DbaXPostgreSql).Parameters.Keys | Should -Contain 'Credential'
     }
 
+    it 'binds typed stored procedure values with their database type and size' {
+        $binding = [System.Reflection.BindingFlags]'Static,NonPublic'
+        $override = [DBAClientX.PowerShell.CmdletInvokeDbaXPostgreSql].GetProperty('StoredProcedureOverride', $binding)
+        $previous = $override.GetValue($null)
+        $script:storedProcedureParameter = $null
+        $override.SetValue($null, [scriptblock]{
+            param($cmdlet, $parameters, $dbParameters)
+            $script:storedProcedureParameter = @($dbParameters)[0]
+            return ,([System.Data.DataTable]::new())
+        })
+
+        try {
+            $typed = [DBAClientX.DbaParameterValue]::new('<item/>', [System.Data.DbType]::Xml, 12)
+            Invoke-DbaXPostgreSql -Server s -Database db -StoredProcedure proc -Username u -Password unused -Parameters @{
+                payload = (Write-Output $typed)
+            } -ErrorAction Stop | Out-Null
+
+            $script:storedProcedureParameter.ParameterName | Should -BeExactly 'payload'
+            $script:storedProcedureParameter.Value | Should -BeExactly '<item/>'
+            $script:storedProcedureParameter.NpgsqlDbType.ToString() | Should -BeExactly 'Xml'
+            $script:storedProcedureParameter.Size | Should -Be 12
+        } finally {
+            $override.SetValue($null, $previous)
+            $script:storedProcedureParameter = $null
+        }
+    }
+
     it 'accepts PSCredential for query execution' {
         $binding = [System.Reflection.BindingFlags]::NonPublic -bor [System.Reflection.BindingFlags]::Static
         $prop = [DBAClientX.PowerShell.CmdletInvokeDbaXPostgreSql].GetProperty('QueryOverride', $binding)

@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Npgsql;
 
 namespace DBAClientX.PowerShell;
@@ -131,7 +130,6 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
         }
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
-            IEnumerable<DbParameter>? dbParameters = parameters?.Select(kvp => (DbParameter)new NpgsqlParameter(kvp.Key, kvp.Value ?? DBNull.Value)).ToList();
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
             if (Stream.IsPresent) {
                 var enumerable = postgreSql.QueryStreamAsync(Server, Database, resolvedUsername, resolvedPassword, Query, parameters, cancellationToken: CancelToken);
@@ -146,6 +144,9 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
                 return;
             }
 #endif
+            var dbParameters = !string.IsNullOrEmpty(StoredProcedure) || QueryOverride is not null
+                ? PowerShellHelpers.ToDbParameters(parameters, static (name, value) => new NpgsqlParameter(name, value))
+                : null;
             object? result;
             if (!string.IsNullOrEmpty(StoredProcedure)) {
                 result = StoredProcedureOverride is not null
