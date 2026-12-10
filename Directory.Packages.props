@@ -7,7 +7,7 @@
     <PackageVersion Include="Azure.Data.Tables" Version="12.11.0" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="coverlet.collector" Version="10.0.1" />
-    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="10.0.15" />
     <PackageVersion Include="Microsoft.CSharp" Version="4.7.0" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.0.2" />
@@ -23,11 +23,11 @@
     <PackageVersion Include="Oracle.ManagedDataAccess.Core" Version="23.26.300" />
     <PackageVersion Include="OfficeIMO.CSV" Version="3.6.2" />
     <PackageVersion Include="PowerShellStandard.Library" Version="5.1.1" />
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
-    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.15" />
-    <PackageVersion Include="System.Formats.Asn1" Version="10.0.15" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.16" />
+    <PackageVersion Include="System.Formats.Asn1" Version="10.0.16" />
     <PackageVersion Include="System.Diagnostics.DiagnosticSource" Version="10.0.15" />
-    <PackageVersion Include="System.Text.Json" Version="10.0.15" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     <PackageVersion Include="System.Threading.Channels" Version="10.0.15" />
     <PackageVersion Include="System.Text.Encoding.CodePages" Version="10.0.15" />
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
@@ -36,9 +36,9 @@
 
   <ItemGroup>
     <!-- Keep these conditional pins aligned with the TFMs each provider still ships assets for. -->
-    <!-- PowerShell 7.6 no longer supplies net8.0 compile assets; retain the supported 7.4 line for net8.0. -->
-    <PackageVersion Include="Microsoft.PowerShell.SDK" Version="7.4.14" Condition="'$(TargetFramework)' == 'net8.0'" />
-    <PackageVersion Include="Microsoft.PowerShell.SDK" Version="7.6.3" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <!-- PowerShell 7.6 no longer supplies net8.0 compile assets; retain the 7.4 line for net8.0. -->
+    <PackageVersion Include="Microsoft.PowerShell.SDK" Version="7.4.22" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageVersion Include="Microsoft.PowerShell.SDK" Version="7.6.11" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageVersion Include="Npgsql" Version="8.0.9" Condition="'$(TargetFramework)' == 'net472'" />
     <PackageVersion Include="Npgsql" Version="10.0.3" Condition="'$(TargetFramework)' != 'net472'" />
     <!-- Microsoft.Data.Sqlite 10 for .NET Framework is built against SQLitePCLRaw 2.1 and System.Memory 4.0.1.1. Keep the whole
