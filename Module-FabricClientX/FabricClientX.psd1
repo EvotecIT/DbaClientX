@@ -8,7 +8,7 @@
     Description          = 'Microsoft Fabric and Power BI automation for PowerShell'
     FunctionsToExport    = @()
     GUID                 = 'ac8e01db-4199-4b08-a176-a1a6d3d23a88'
-    ModuleVersion        = '0.1.2'
+    ModuleVersion        = '0.1.3'
     PowerShellVersion    = '5.1'
     PrivateData          = @{
         PSData = @{
