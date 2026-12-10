@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageVersion>1.0.25</PackageVersion>
+    <PackageVersion>1.0.26</PackageVersion>
     <TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
     <TargetFrameworks Condition="$([MSBuild]::IsOsPlatform('Windows'))">$(TargetFrameworks);net472</TargetFrameworks>
     <LangVersion>Latest</LangVersion>
-    <VersionPrefix>1.0.25</VersionPrefix>
+    <VersionPrefix>1.0.26</VersionPrefix>
     <Description>Bounded, forward-only DBF/xBase table and memo reading without database drivers.</Description>
     <PackageId>DBAClientX.Dbf</PackageId>
     <Authors>Przemyslaw Klys</Authors>
