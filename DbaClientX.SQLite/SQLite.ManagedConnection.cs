@@ -69,7 +69,8 @@ public partial class SQLite
         };
     }
 
-    private void ApplyManagedConnectionOptions(SqliteConnection connection, SQLiteConnectionOptions options, bool applyBusyTimeout = true)
+    private void ApplyManagedConnectionOptions(SqliteConnection connection, SQLiteConnectionOptions options, bool applyBusyTimeout = true,
+        CancellationToken maintenanceToken = default)
     {
         int busyTimeout = options.BusyTimeoutMs ?? BusyTimeoutMs;
         using var command = connection.CreateCommand();
@@ -102,6 +103,7 @@ public partial class SQLite
         }
         sql.Append("PRAGMA foreign_keys = ").Append(options.EnableForeignKeys ? "ON" : "OFF").AppendLine(";");
         command.CommandText = sql.ToString();
-        command.ExecuteNonQuery();
+        if (maintenanceToken.CanBeCanceled) ExecuteInterruptiblePragmas(command, maintenanceToken);
+        else command.ExecuteNonQuery();
     }
 }
