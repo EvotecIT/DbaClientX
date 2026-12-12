@@ -33,7 +33,7 @@ public partial class SQLite
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         try
         {
-            await OptimizeAsync(database, linked.Token, busyTimeoutMs).ConfigureAwait(false);
+            await StartOptimization(database, linked.Token, busyTimeoutMs, freshConnection: true).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (ex.CancellationToken == linked.Token && linked.IsCancellationRequested)
         {
@@ -45,23 +45,64 @@ public partial class SQLite
         return new SqliteOptimizationResult(deadline.IsCancellationRequested, clock.Elapsed);
     }
 
-    private static int ExecuteOptimize(SqliteCommand command, CancellationToken token, int busyTimeoutMs)
+    private Task StartOptimization(string database, CancellationToken token, int? busyTimeoutMs, bool freshConnection)
     {
-        if (!token.CanBeCanceled) return command.ExecuteNonQuery();
+        // Fresh connections have no query history. Check all main tables for growth (0x10000),
+        // keeping ANALYZE (2) and the temporary analysis limit (0x10).
+        string pragma = freshConnection ? "PRAGMA main.optimize(0x10012);" : "PRAGMA optimize;";
+        return ExecuteMaintenancePragmaAsync(database, pragma, token, busyTimeoutMs,
+            (command, cancellation) =>
+            {
+                if (!cancellation.CanBeCanceled) return command.ExecuteNonQuery();
+                RunWithShortLockWaits(command.Connection!, ResolveBusyTimeoutMs(busyTimeoutMs),
+                    () => ExecuteInterruptiblePragmas(command, cancellation));
+                return 0;
+            }, optimize: true, unpooled: freshConnection);
+    }
 
+    private const int SliceMs = 25;
+
+    private static void RunWithShortLockWaits(SqliteConnection connection, int busy, Action action)
+    {
+        var handle = connection.Handle!;
+        SqliteException.ThrowExceptionForRC(raw.sqlite3_busy_timeout(handle, Math.Min(SliceMs, busy)), handle);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            SqliteException.ThrowExceptionForRC(raw.sqlite3_busy_timeout(handle, busy), handle);
+        }
+    }
+
+    private void ConfigureInterruptibleOptimization(SqliteConnection connection, SQLiteConnectionOptions? options,
+        int busy, CancellationToken token)
+    {
+        // Even PRAGMA busy_timeout can hit SQLITE_LOCKED when another connection changes the schema.
+        RunWithShortLockWaits(connection, busy, () =>
+        {
+            if (options != null)
+            {
+                ApplyManagedConnectionOptions(connection, options, applyBusyTimeout: false, maintenanceToken: token);
+            }
+        });
+        token.ThrowIfCancellationRequested();
+        ApplyConnectionConfiguration(connection, applyProfile: false);
+    }
+
+    private static void ExecuteInterruptiblePragmas(SqliteCommand command, CancellationToken token)
+    {
         // Microsoft.Data.Sqlite retries BUSY inside ExecuteNonQuery, even after sqlite3_interrupt.
-        // Own the retry only for this fixed pragma on a dedicated, unpooled connection. Never replay
-        // arbitrary SQL or a caller transaction. Keep the provider's overall command timeout.
+        // Retry only our fixed optimization and connection settings, never arbitrary user commands.
         var handle = command.Connection!.Handle!;
-        const int sliceMs = 25;
-        SqliteException.ThrowExceptionForRC(raw.sqlite3_busy_timeout(handle, Math.Min(sliceMs, busyTimeoutMs)), handle);
         var clock = Stopwatch.StartNew();
         var timeout = TimeSpan.FromSeconds(command.CommandTimeout);
         while (true)
         {
             token.ThrowIfCancellationRequested();
             int rc = raw.sqlite3_exec(handle, command.CommandText);
-            if (rc == raw.SQLITE_OK) return 0;
+            if (rc == raw.SQLITE_OK) return;
             if ((rc & 0xff) is not (raw.SQLITE_BUSY or raw.SQLITE_LOCKED))
             {
                 SqliteException.ThrowExceptionForRC(rc, handle);
@@ -71,7 +112,7 @@ public partial class SQLite
             {
                 SqliteException.ThrowExceptionForRC(rc, handle);
             }
-            WaitWithCancellation(TimeSpan.FromMilliseconds(sliceMs), token);
+            WaitWithCancellation(TimeSpan.FromMilliseconds(SliceMs), token);
         }
     }
 }

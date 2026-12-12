@@ -105,6 +105,51 @@ public sealed class SqliteMaintenanceProgressTests : IDisposable
         Assert.Equal(-1, result.CheckpointedFrames);
     }
 
+    [Fact]
+    public async Task OptimizeWithBudgetAsync_FreshConnectionAfterGrowth_RefreshesExistingStatistics()
+    {
+        await _db.ExecuteNonQueryAsync(_file, """
+            DELETE FROM samples WHERE id > 50;
+            ANALYZE samples;
+            WITH RECURSIVE seq(i) AS (SELECT 51 UNION ALL SELECT i+1 FROM seq WHERE i<50000)
+            INSERT INTO samples SELECT i,i%50 FROM seq;
+            """);
+        const string estimate = "SELECT CAST(stat AS INTEGER) FROM sqlite_stat1 WHERE idx='target_idx';";
+        Assert.Equal(50L, await _db.ExecuteScalarAsync(_file, estimate));
+
+        var result = await _db.OptimizeWithBudgetAsync(_file, TimeSpan.FromSeconds(30));
+        Assert.False(result.BudgetExpired);
+        Assert.True(Convert.ToInt64(await _db.ExecuteScalarAsync(_file, estimate)) > 5000);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OptimizeWithBudgetAsync_SchemaLockedDuringSetup_ReturnsBeforeLockReleased(bool profile)
+    {
+        string uri = new Uri(_file).AbsoluteUri + "?cache=shared";
+        using var writer = _db.OpenDbConnection(uri);
+        using var transaction = writer.BeginTransaction();
+        using var command = writer.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "CREATE TABLE held(id INTEGER);";
+        command.ExecuteNonQuery();
+
+        _db.CommandTimeout = 0;
+        if (profile) _db.ConnectionOptions = new SQLiteConnectionOptions { Pooling = true };
+        var task = _db.OptimizeWithBudgetAsync(uri, TimeSpan.FromMilliseconds(100));
+        try
+        {
+            var result = await task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(result.BudgetExpired);
+        }
+        finally
+        {
+            transaction.Rollback();
+            await task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
     public void Dispose()
     {
         _db.Dispose();

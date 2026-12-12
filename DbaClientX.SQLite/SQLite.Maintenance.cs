@@ -146,13 +146,7 @@ public partial class SQLite
         CancellationToken cancellationToken = default,
         int? busyTimeoutMs = null)
     {
-        return ExecuteMaintenancePragmaAsync(
-            database,
-            "PRAGMA optimize;",
-            cancellationToken,
-            busyTimeoutMs,
-            (command, token) => ExecuteOptimize(command, token, ResolveBusyTimeoutMs(busyTimeoutMs)),
-            unpooled: cancellationToken.CanBeCanceled);
+        return StartOptimization(database, cancellationToken, busyTimeoutMs, freshConnection: false);
     }
 
     /// <summary>
@@ -189,7 +183,7 @@ public partial class SQLite
         CancellationToken cancellationToken,
         int? busyTimeoutMs,
         Func<SqliteCommand, CancellationToken, T> execute,
-        bool unpooled = false)
+        bool optimize = false, bool unpooled = false)
     {
         ValidateDatabasePath(database);
         ValidateCommandText(pragma);
@@ -197,7 +191,7 @@ public partial class SQLite
         EnsureMaintenanceDatabaseExists(database);
 
         return RunDedicatedMaintenanceAsync(
-            () => ExecuteMaintenancePragmaCore(database, pragma, busyTimeoutMs, cancellationToken, execute, unpooled),
+            () => ExecuteMaintenancePragmaCore(database, pragma, busyTimeoutMs, cancellationToken, execute, optimize, unpooled),
             cancellationToken);
     }
 
@@ -207,20 +201,26 @@ public partial class SQLite
         int? busyTimeoutMs,
         CancellationToken cancellationToken,
         Func<SqliteCommand, CancellationToken, T> execute,
+        bool optimize,
         bool unpooled)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            // The cancellable native command uses short lock waits. Never return that handler to a pool.
             var options = ConnectionOptions;
             if (unpooled && options != null) options.Pooling = false;
             using var connection = CreateConfiguredConnection(BuildOperationalConnectionString(database), options);
             OpenConnectionWithDiagnostics(connection);
-            ApplyBusyTimeout(connection, busyTimeoutMs);
-            ApplyConnectionConfiguration(connection);
             using CancellationTokenRegistration registration = RegisterStatementInterrupt(connection, cancellationToken);
-
+            if (optimize && cancellationToken.CanBeCanceled)
+            {
+                ConfigureInterruptibleOptimization(connection, options, ResolveBusyTimeoutMs(busyTimeoutMs), cancellationToken);
+            }
+            else
+            {
+                ApplyBusyTimeout(connection, busyTimeoutMs);
+                ApplyConnectionConfiguration(connection);
+            }
             using var command = connection.CreateCommand();
             command.CommandText = pragma;
             ApplyCommandTimeout(command);

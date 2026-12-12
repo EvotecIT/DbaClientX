@@ -300,7 +300,7 @@ if (optimization.BudgetExpired)
 
 A passive checkpoint can leave WAL frames behind while readers are active, even with a clear busy flag. SQLite reports -1 for both counts when there is no WAL. A blocking checkpoint can return a busy flag when a writer prevents completion.
 
-Budget expiry requests cancellation and waits for SQLite to unwind. Connection setup, file I/O and rollback can extend elapsed time. Some statistics may already have changed. Caller cancellation still throws and provider failures still surface. Cancellable optimization uses a dedicated unpooled connection so short lock waits stay local to that operation.
+Budget expiry requests cancellation and waits for SQLite to unwind. Connection setup, file I/O and rollback can extend elapsed time. Some statistics may already have changed. Caller cancellation still throws and provider failures still surface. Budgeted optimization uses a fresh unpooled connection. It checks the main database for substantial table growth or shrinkage and retains the temporary SQLite analysis limit. The existing `OptimizeAsync` keeps the configured pooling policy and ordinary optimization scope.
 
 ## Integrity checks and diagnostics
 
