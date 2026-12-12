@@ -84,6 +84,7 @@ public partial class SQLite
         {
             if (options != null)
             {
+                using var setupInterrupt = RegisterStatementInterrupt(connection, token);
                 ApplyManagedConnectionOptions(connection, options, applyBusyTimeout: false, maintenanceToken: token);
             }
         });

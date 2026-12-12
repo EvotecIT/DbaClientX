@@ -150,6 +150,32 @@ public sealed class SqliteMaintenanceProgressTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MaintenanceAsync_CancellationInsideConnectionCallback_PreservesCallerSql(bool optimize)
+    {
+        using var caller = new CancellationTokenSource();
+        _db.ConfigureConnection = connection =>
+        {
+            connection.CreateFunction<long, long>("cancel_once", id =>
+            {
+                if (id == 1) caller.Cancel();
+                return id;
+            });
+            using var command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO samples SELECT cancel_once(id)+5000,target FROM samples WHERE id<=5000;";
+            command.ExecuteNonQuery();
+        };
+
+        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => optimize
+            ? _db.OptimizeWithBudgetAsync(_file, TimeSpan.FromSeconds(30), caller.Token)
+            : _db.CheckpointAsync(_file, cancellationToken: caller.Token));
+        Assert.Equal(caller.Token, canceled.CancellationToken);
+        _db.ConfigureConnection = null;
+        Assert.Equal(10000L, await _db.ExecuteScalarAsync(_file, "SELECT count(*) FROM samples;"));
+    }
+
     public void Dispose()
     {
         _db.Dispose();

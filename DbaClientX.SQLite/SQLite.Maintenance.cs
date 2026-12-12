@@ -211,7 +211,6 @@ public partial class SQLite
             if (unpooled && options != null) options.Pooling = false;
             using var connection = CreateConfiguredConnection(BuildOperationalConnectionString(database), options);
             OpenConnectionWithDiagnostics(connection);
-            using CancellationTokenRegistration registration = RegisterStatementInterrupt(connection, cancellationToken);
             if (optimize && cancellationToken.CanBeCanceled)
             {
                 ConfigureInterruptibleOptimization(connection, options, ResolveBusyTimeoutMs(busyTimeoutMs), cancellationToken);
@@ -221,6 +220,8 @@ public partial class SQLite
                 ApplyBusyTimeout(connection, busyTimeoutMs);
                 ApplyConnectionConfiguration(connection);
             }
+            // Caller configuration can execute its own SQL and must be outside our native interrupt scope.
+            using CancellationTokenRegistration registration = RegisterStatementInterrupt(connection, cancellationToken);
             using var command = connection.CreateCommand();
             command.CommandText = pragma;
             ApplyCommandTimeout(command);
