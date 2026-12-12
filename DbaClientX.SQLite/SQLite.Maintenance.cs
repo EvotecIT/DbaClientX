@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
@@ -93,13 +94,25 @@ public partial class SQLite
     /// <param name="mode">Checkpoint mode to apply.</param>
     /// <param name="cancellationToken">Token used to cancel command execution.</param>
     /// <param name="busyTimeoutMs">Optional busy timeout in milliseconds.</param>
-    /// <returns>A task that completes when the checkpoint has finished.</returns>
+    /// <returns>A task that completes when SQLite returns. Use <see cref="CheckpointWithResultAsync"/> to observe contention and frame counts.</returns>
     public virtual Task CheckpointAsync(
         string database,
         SqliteCheckpointMode mode = SqliteCheckpointMode.Passive,
         CancellationToken cancellationToken = default,
         int? busyTimeoutMs = null)
     {
+        return CheckpointWithResultAsync(database, mode, cancellationToken, busyTimeoutMs);
+    }
+
+    /// <summary>Runs a WAL checkpoint and returns SQLite's busy flag and frame counts.</summary>
+    /// <remarks>A passive checkpoint can leave frames behind even when SQLite reports no busy error.</remarks>
+    public virtual Task<SqliteCheckpointResult> CheckpointWithResultAsync(
+        string database,
+        SqliteCheckpointMode mode = SqliteCheckpointMode.Passive,
+        CancellationToken cancellationToken = default,
+        int? busyTimeoutMs = null)
+    {
+        var clock = Stopwatch.StartNew();
         string checkpoint = mode switch
         {
             SqliteCheckpointMode.Full => "FULL",
@@ -112,7 +125,13 @@ public partial class SQLite
             database,
             $"PRAGMA wal_checkpoint({checkpoint});",
             cancellationToken,
-            busyTimeoutMs);
+            busyTimeoutMs,
+            (command, _) =>
+            {
+                using var reader = command.ExecuteReader();
+                if (!reader.Read()) throw new InvalidOperationException("SQLite did not return a checkpoint result.");
+                return new SqliteCheckpointResult(reader.GetInt32(0) != 0, reader.GetInt32(1), reader.GetInt32(2), clock.Elapsed);
+            });
     }
 
     /// <summary>
@@ -131,7 +150,9 @@ public partial class SQLite
             database,
             "PRAGMA optimize;",
             cancellationToken,
-            busyTimeoutMs);
+            busyTimeoutMs,
+            (command, token) => ExecuteOptimize(command, token, ResolveBusyTimeoutMs(busyTimeoutMs)),
+            unpooled: cancellationToken.CanBeCanceled);
     }
 
     /// <summary>
@@ -162,11 +183,13 @@ public partial class SQLite
         }
     }
 
-    private Task ExecuteMaintenancePragmaAsync(
+    private Task<T> ExecuteMaintenancePragmaAsync<T>(
         string database,
         string pragma,
         CancellationToken cancellationToken,
-        int? busyTimeoutMs)
+        int? busyTimeoutMs,
+        Func<SqliteCommand, CancellationToken, T> execute,
+        bool unpooled = false)
     {
         ValidateDatabasePath(database);
         ValidateCommandText(pragma);
@@ -174,24 +197,25 @@ public partial class SQLite
         EnsureMaintenanceDatabaseExists(database);
 
         return RunDedicatedMaintenanceAsync(
-            () =>
-            {
-                ExecuteMaintenancePragmaCore(database, pragma, busyTimeoutMs, cancellationToken);
-                return true;
-            },
+            () => ExecuteMaintenancePragmaCore(database, pragma, busyTimeoutMs, cancellationToken, execute, unpooled),
             cancellationToken);
     }
 
-    private void ExecuteMaintenancePragmaCore(
+    private T ExecuteMaintenancePragmaCore<T>(
         string database,
         string pragma,
         int? busyTimeoutMs,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<SqliteCommand, CancellationToken, T> execute,
+        bool unpooled)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            using var connection = CreateConfiguredConnection(BuildOperationalConnectionString(database));
+            // The cancellable native command uses short lock waits. Never return that handler to a pool.
+            var options = ConnectionOptions;
+            if (unpooled && options != null) options.Pooling = false;
+            using var connection = CreateConfiguredConnection(BuildOperationalConnectionString(database), options);
             OpenConnectionWithDiagnostics(connection);
             ApplyBusyTimeout(connection, busyTimeoutMs);
             ApplyConnectionConfiguration(connection);
@@ -201,8 +225,10 @@ public partial class SQLite
             command.CommandText = pragma;
             ApplyCommandTimeout(command);
 
-            command.ExecuteNonQuery();
             cancellationToken.ThrowIfCancellationRequested();
+            T result = execute(command, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
         }
         catch (SqliteException ex) when (
             cancellationToken.IsCancellationRequested &&

@@ -285,6 +285,23 @@ await sqlite.PrepareForShutdownAsync("app.db", new SqliteShutdownMaintenanceOpti
 
 `CheckpointAsync` runs `PRAGMA wal_checkpoint` in the chosen mode, `OptimizeAsync` runs `PRAGMA optimize`, and `PrepareForShutdownAsync` does both as best-effort work for a graceful application shutdown.
 
+For a service that can defer maintenance, inspect the checkpoint result and give planner optimization a time budget.
+
+```csharp
+var checkpoint = await sqlite.CheckpointWithResultAsync("app.db", SqliteCheckpointMode.Passive, cancellationToken);
+Console.WriteLine($"Busy {checkpoint.Busy}, frames {checkpoint.CheckpointedFrames}/{checkpoint.LogFrames}");
+
+var optimization = await sqlite.OptimizeWithBudgetAsync("app.db", TimeSpan.FromSeconds(2), cancellationToken);
+if (optimization.BudgetExpired)
+{
+    Console.WriteLine($"Optimization exceeded its budget after {optimization.Elapsed}.");
+}
+```
+
+A passive checkpoint can leave WAL frames behind while readers are active, even with a clear busy flag. SQLite reports -1 for both counts when there is no WAL. A blocking checkpoint can return a busy flag when a writer prevents completion.
+
+Budget expiry requests cancellation and waits for SQLite to unwind. Connection setup, file I/O and rollback can extend elapsed time. Some statistics may already have changed. Caller cancellation still throws and provider failures still surface. Cancellable optimization uses a dedicated unpooled connection so short lock waits stay local to that operation.
+
 ## Integrity checks and diagnostics
 
 ```csharp
