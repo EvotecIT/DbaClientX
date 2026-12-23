@@ -3,7 +3,7 @@ using System.Text;
 using DBAClientX;
 using DBAClientX.Diagnostics;
 using FabricClientX.PowerBI;
-using OfficeIMO.CSV;
+using OfficeIMO.Csv;
 
 namespace FabricClientX.OfficeIMO;
 
@@ -81,17 +81,10 @@ public sealed class CsvFabricWorkflow
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        using var linkedCancellation = CreateLinkedCancellation(
-            request.CsvReaderOptions.CancellationToken,
-            cancellationToken);
-        var readerOptions = request.CsvReaderOptions.Clone();
-        readerOptions.CancellationToken = linkedCancellation?.Token ??
-            (cancellationToken.CanBeCanceled
-                ? cancellationToken
-                : request.CsvReaderOptions.CancellationToken);
         using var reader = CsvDocument.OpenReader(
             request.CsvPath,
-            readerOptions);
+            request.CsvReaderOptions,
+            cancellationToken);
         var bulkResult = await warehouseClient.BulkInsertWithResultAsync(
             request.WarehouseConnectionString,
             reader,
@@ -101,7 +94,7 @@ public sealed class CsvFabricWorkflow
             batchSize: request.BatchSize,
             bulkCopyTimeout: request.BulkCopyTimeout,
             operationId: operation.OperationId,
-            cancellationToken: readerOptions.CancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         PowerBiRefreshStartResult? refreshStart = null;
         PowerBiRefreshSettlement? refreshSettlement = null;
@@ -264,7 +257,7 @@ public sealed class CsvFabricWorkflow
         var definition = new StringBuilder();
 
         AppendFingerprintPart(definition, load.HasHeaderRow);
-        AppendFingerprintParts(definition, load.Header);
+        AppendFingerprintParts(definition, load.Headers);
         AppendFingerprintPart(definition, load.SkipInitialRecords);
         AppendFingerprintPart(definition, load.SkipCommentRowsBeforeHeader);
         AppendFingerprintPart(definition, load.SkipCommentRows);
@@ -275,6 +268,7 @@ public sealed class CsvFabricWorkflow
         AppendFingerprintPart(definition, load.DuplicateHeaderBehavior);
         AppendFingerprintPart(definition, load.NullValue);
         AppendFingerprintParts(definition, load.DateTimeFormats);
+        AppendFingerprintPart(definition, load.MappingErrorValuePolicy);
         AppendFingerprintPart(definition, load.QuoteParsingMode);
         AppendFingerprintPart(definition, load.EscapeMode);
         AppendFingerprintPart(definition, load.QuoteCharacter);
@@ -294,7 +288,7 @@ public sealed class CsvFabricWorkflow
         AppendFingerprintPart(definition, load.DetectEncodingFromByteOrderMarks);
         AppendFingerprintPart(definition, load.CompressionType);
         AppendFingerprintPart(definition, load.MaxDecompressedBytes);
-        AppendFingerprintPart(definition, load.CollectParseErrors);
+        AppendFingerprintPart(definition, load.MaxInputBytes);
         AppendFingerprintPart(definition, load.ParseErrorAction);
         AppendFingerprintPart(definition, load.MaxParseErrors);
         AppendFingerprintPart(definition, load.MaxFieldLength);
@@ -397,20 +391,4 @@ public sealed class CsvFabricWorkflow
                 System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,
             _ => value.ToString() ?? string.Empty
         };
-
-    private static CancellationTokenSource? CreateLinkedCancellation(
-        CancellationToken loadToken,
-        CancellationToken executionToken)
-    {
-        if (!loadToken.CanBeCanceled ||
-            !executionToken.CanBeCanceled ||
-            loadToken == executionToken)
-        {
-            return null;
-        }
-
-        return CancellationTokenSource.CreateLinkedTokenSource(
-            loadToken,
-            executionToken);
-    }
 }

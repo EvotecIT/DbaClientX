@@ -71,7 +71,7 @@ Commands that change something support `-WhatIf` and `-Confirm`.
 
 ## Load a CSV into Fabric Warehouse
 
-`Invoke-FabricXCsvWorkflow` reads the CSV with OfficeIMO.CSV, bulk loads it into a Warehouse table through
+`Invoke-FabricXCsvWorkflow` reads the CSV with OfficeIMO.Csv, bulk loads it into a Warehouse table through
 DbaClientX's SQL Server provider and can then refresh a semantic model. It builds a plan first, with secrets
 redacted, so `-WhatIf` shows what would happen:
 
@@ -89,7 +89,7 @@ Invoke-FabricXCsvWorkflow `
     -WhatIf
 ```
 
-Pass `-CsvReaderOptions` (an `OfficeIMO.CSV.CsvReaderOptions`) to change delimiters, quoting or schema inference.
+Pass `-CsvReaderOptions` (an `OfficeIMO.Csv.CsvLoadOptions`) to change delimiters, quoting or schema inference.
 
 ## .NET
 

@@ -2,7 +2,7 @@ using FabricClientX;
 using FabricClientX.OfficeIMO;
 using FabricClientX.PowerBI;
 using DBAClientX;
-using OfficeIMO.CSV;
+using OfficeIMO.Csv;
 
 namespace FabricClientX.PowerShell;
 
@@ -50,7 +50,7 @@ public sealed class CmdletInvokeFabricXCsvWorkflow : AsyncPSCmdlet
     /// </summary>
     [Parameter]
     [ValidateNotNull]
-    public CsvReaderOptions? CsvReaderOptions { get; set; }
+    public CsvLoadOptions? CsvReaderOptions { get; set; }
 
     /// <summary>Optional SQL bulk-copy batch size.</summary>
     [Parameter]

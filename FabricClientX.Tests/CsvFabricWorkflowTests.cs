@@ -4,7 +4,7 @@ using System.Text.Json;
 using DBAClientX;
 using FabricClientX.OfficeIMO;
 using FabricClientX.PowerBI;
-using OfficeIMO.CSV;
+using OfficeIMO.Csv;
 
 namespace FabricClientX.Tests;
 
@@ -232,7 +232,7 @@ public sealed class CsvFabricWorkflowTests
     }
 
     [Fact]
-    public async Task Execute_PassesEffectiveCsvCancellationTokenToBulkInsert()
+    public async Task Execute_PassesCancellationTokenToBulkInsert()
     {
         var path = Path.GetTempFileName();
         try
@@ -244,7 +244,6 @@ public sealed class CsvFabricWorkflowTests
                 "Input",
                 "Server=warehouse-id.datawarehouse.fabric.microsoft.com;Database=Reporting;Encrypt=True",
                 "dbo.Input");
-            request.CsvReaderOptions.CancellationToken = cancellation.Token;
             var workflow = new CsvFabricWorkflow();
             var warehouse = new CountingSqlServer
             {
@@ -256,7 +255,8 @@ public sealed class CsvFabricWorkflowTests
 
             await workflow.ExecuteAsync(
                 workflow.CreatePlan(request),
-                warehouse);
+                warehouse,
+                cancellationToken: cancellation.Token);
 
             Assert.Equal(cancellation.Token, warehouse.LastCancellationToken);
         }

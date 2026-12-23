@@ -4,7 +4,7 @@ Load a CSV file into a Microsoft Fabric Warehouse and then refresh a Power BI se
 
 [![NuGet](https://img.shields.io/nuget/v/FabricClientX.OfficeIMO)](https://www.nuget.org/packages/FabricClientX.OfficeIMO) [![Downloads](https://img.shields.io/nuget/dt/FabricClientX.OfficeIMO)](https://www.nuget.org/packages/FabricClientX.OfficeIMO)
 
-Part of the FabricClientX family, which is built in the [DbaClientX repository](https://github.com/EvotecIT/DbaClientX) but released separately with its own version. It depends on `OfficeIMO.CSV` to read the file, `DBAClientX.SqlServer` to bulk load the Warehouse through `SqlServerCompatibilityProfile.FabricWarehouse`, and `FabricClientX.PowerBI` for the refresh. Targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). The API is pre-1.0 and may change.
+Part of the FabricClientX family, which is built in the [DbaClientX repository](https://github.com/EvotecIT/DbaClientX) but released separately with its own version. It depends on `OfficeIMO.Csv` to read the file, `DBAClientX.SqlServer` to bulk load the Warehouse through `SqlServerCompatibilityProfile.FabricWarehouse`, and `FabricClientX.PowerBI` for the refresh. Targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). The API is pre-1.0 and may change.
 
 ## Install
 
@@ -22,7 +22,7 @@ using FabricClientX;
 using FabricClientX.OfficeIMO;
 using FabricClientX.PowerBI;
 using Microsoft.Data.SqlClient;
-using OfficeIMO.CSV;
+using OfficeIMO.Csv;
 
 // Acquire both tokens with your own identity code.
 string sqlToken = "<token for FabricWarehouseProfile.SqlAccessTokenScope>";
@@ -42,7 +42,7 @@ var request = new CsvFabricWorkflowRequest(
     warehouseConnectionString: connectionString,
     destinationTable: "dbo.Sales")
 {
-    CsvReaderOptions = new CsvReaderOptions { Delimiter = ';', InferSchema = true },
+    CsvReaderOptions = new CsvLoadOptions { Delimiter = ';', InferSchema = true },
     RefreshAfterLoad = true,
     WorkspaceId = workspaceId,
     SemanticModelId = semanticModelId,
@@ -110,7 +110,7 @@ The same `OperationId` runs through planning, the Warehouse load and the refresh
 
 ## Dependency direction
 
-OfficeIMO does not reference this package. The dependency points from this adapter to `OfficeIMO.CSV`, so OfficeIMO users get an opt-in Fabric path without Fabric dependencies in the document libraries, and FabricClientX users do not need OfficeIMO unless they install this package.
+OfficeIMO does not reference this package. The dependency points from this adapter to `OfficeIMO.Csv`, so OfficeIMO users get an opt-in Fabric path without Fabric dependencies in the document libraries, and FabricClientX users do not need OfficeIMO unless they install this package.
 
 ## See also
 

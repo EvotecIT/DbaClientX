@@ -287,7 +287,7 @@ commands and validation, and the scripts in [Module/Examples](Module/Examples) r
 
 Where dbatools leads:
 
-- **CSV export** is bound by the CSV writer, so this row moves with OfficeIMO.CSV releases.
+- **CSV export** is bound by the CSV writer, so this row moves with OfficeIMO.Csv releases.
 - **Typed round trips into an auto-created table** were measured when `-AutoCreateTable` still created
   `nvarchar(max)` for text without a known length. Text columns are now sized from the data, which made a
   100,000-row reader write about four times faster; those rows have not been measured again yet. Into the same
