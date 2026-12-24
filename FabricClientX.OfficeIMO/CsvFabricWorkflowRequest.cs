@@ -1,6 +1,6 @@
 using DBAClientX;
 using FabricClientX.PowerBI;
-using OfficeIMO.CSV;
+using OfficeIMO.Csv;
 
 namespace FabricClientX.OfficeIMO;
 
@@ -34,9 +34,9 @@ public sealed class CsvFabricWorkflowRequest
 
     /// <summary>
     /// Gets or sets OfficeIMO CSV parsing and reader options. The default instance infers the schema; an assigned
-    /// instance is used as given, so set <see cref="CsvReaderOptions.InferSchema"/> or a schema on it to keep typed columns.
+    /// instance is used as given, so set <see cref="CsvLoadOptions.InferSchema"/> or a schema on it to keep typed columns.
     /// </summary>
-    public CsvReaderOptions CsvReaderOptions { get; set; } = new()
+    public CsvLoadOptions CsvReaderOptions { get; set; } = new()
     {
         InferSchema = true
     };

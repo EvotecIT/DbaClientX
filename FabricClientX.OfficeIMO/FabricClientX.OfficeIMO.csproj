@@ -30,7 +30,7 @@
     <ProjectReference Include="..\FabricClientX.PowerBI\FabricClientX.PowerBI.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="OfficeIMO.CSV" />
+    <PackageReference Include="OfficeIMO.Csv" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />

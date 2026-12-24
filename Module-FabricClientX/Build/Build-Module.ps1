@@ -55,7 +55,7 @@ Build-Module -ModuleName 'FabricClientX' -NoInteractive {
             'FabricClientX.OfficeIMO'
         )
         NETAssemblyTypeAccelerators           = @(
-            'OfficeIMO.CSV.CsvReaderOptions'
+            'OfficeIMO.Csv.CsvLoadOptions'
         )
         NETHandleRuntimes                    = $true
         NETIgnoreLibraryOnLoad               = @(

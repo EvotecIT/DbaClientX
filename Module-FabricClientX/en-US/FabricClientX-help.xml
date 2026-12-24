@@ -15,7 +15,7 @@
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Get-FabricXItem</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>OperationId</maml:name>
           <maml:description>
             <maml:para>Optional non-zero W3C trace identifier used to correlate the request.</maml:para>
@@ -27,7 +27,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>TokenProvider</maml:name>
           <maml:description>
             <maml:para>Caller-owned token provider configured for the Fabric API scope.</maml:para>
@@ -39,7 +39,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Type</maml:name>
           <maml:description>
             <maml:para>Optional Fabric item type, such as SemanticModel or Warehouse.</maml:para>
@@ -51,7 +51,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
           <maml:name>WorkspaceId</maml:name>
           <maml:description>
             <maml:para>Workspace identifier.</maml:para>
@@ -66,7 +66,7 @@
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>OperationId</maml:name>
         <maml:description>
           <maml:para>Optional non-zero W3C trace identifier used to correlate the request.</maml:para>
@@ -78,7 +78,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>TokenProvider</maml:name>
         <maml:description>
           <maml:para>Caller-owned token provider configured for the Fabric API scope.</maml:para>
@@ -90,7 +90,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Type</maml:name>
         <maml:description>
           <maml:para>Optional Fabric item type, such as SemanticModel or Warehouse.</maml:para>
@@ -102,7 +102,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
         <maml:name>WorkspaceId</maml:name>
         <maml:description>
           <maml:para>Workspace identifier.</maml:para>
@@ -163,7 +163,7 @@
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Get-FabricXPowerBISemanticModel</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>OperationId</maml:name>
           <maml:description>
             <maml:para>Optional non-zero W3C trace identifier used to correlate the request.</maml:para>
@@ -175,7 +175,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>TokenProvider</maml:name>
           <maml:description>
             <maml:para>Caller-owned token provider configured for the Power BI API scope.</maml:para>
@@ -187,7 +187,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
           <maml:name>WorkspaceId</maml:name>
           <maml:description>
             <maml:para>Power BI workspace identifier.</maml:para>
@@ -202,7 +202,7 @@
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>OperationId</maml:name>
         <maml:description>
           <maml:para>Optional non-zero W3C trace identifier used to correlate the request.</maml:para>
@@ -214,7 +214,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>TokenProvider</maml:name>
         <maml:description>
           <maml:para>Caller-owned token provider configured for the Power BI API scope.</maml:para>
@@ -226,7 +226,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
         <maml:name>WorkspaceId</maml:name>
         <maml:description>
           <maml:para>Power BI workspace identifier.</maml:para>
@@ -287,7 +287,7 @@
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Get-FabricXWorkspace</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>OperationId</maml:name>
           <maml:description>
             <maml:para>Optional non-zero W3C trace identifier used to correlate the request.</maml:para>
@@ -299,7 +299,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>PreferWorkspaceSpecificEndpoint</maml:name>
           <maml:description>
             <maml:para>Includes workspace-specific endpoints when the service supports them.</maml:para>
@@ -311,7 +311,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Role</maml:name>
           <maml:description>
             <maml:para>Optional workspace roles such as Admin, Member, Contributor, or Viewer.</maml:para>
@@ -323,7 +323,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>TokenProvider</maml:name>
           <maml:description>
             <maml:para>Caller-owned token provider configured for the Fabric API scope.</maml:para>
@@ -338,7 +338,7 @@
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>OperationId</maml:name>
         <maml:description>
           <maml:para>Optional non-zero W3C trace identifier used to correlate the request.</maml:para>
@@ -350,7 +350,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>PreferWorkspaceSpecificEndpoint</maml:name>
         <maml:description>
           <maml:para>Includes workspace-specific endpoints when the service supports them.</maml:para>
@@ -362,7 +362,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Role</maml:name>
         <maml:description>
           <maml:para>Optional workspace roles such as Admin, Member, Contributor, or Viewer.</maml:para>
@@ -374,7 +374,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>TokenProvider</maml:name>
         <maml:description>
           <maml:para>Caller-owned token provider configured for the Fabric API scope.</maml:para>
@@ -435,7 +435,7 @@
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Invoke-FabricXCsvWorkflow</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>BatchSize</maml:name>
           <maml:description>
             <maml:para>Optional SQL bulk-copy batch size.</maml:para>
@@ -447,7 +447,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>BulkCopyTimeout</maml:name>
           <maml:description>
             <maml:para>Optional SQL bulk-copy timeout in seconds. Specify 0 for no timeout.</maml:para>
@@ -459,7 +459,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
           <maml:name>CsvPath</maml:name>
           <maml:description>
             <maml:para>Path to an OfficeIMO-compatible CSV file.</maml:para>
@@ -471,19 +471,21 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>CsvReaderOptions</maml:name>
           <maml:description>
-            <maml:para>Optional OfficeIMO CSV parsing and reader options, such as the delimiter, culture, encoding and schema. The object replaces the defaults as a whole, including schema inference, which is on by default; set InferSchema to $true or supply a Schema to keep typed columns.</maml:para>
+            <maml:para>Optional OfficeIMO CSV parsing and reader options, such as the delimiter, culture, encoding and schema. The object&#xD;
+replaces the defaults as a whole, including schema inference, which is on by default; set InferSchema to $true or&#xD;
+supply a Schema to keep typed columns.</maml:para>
           </maml:description>
-          <command:parameterValue required="false" variableLength="false">CsvReaderOptions</command:parameterValue>
+          <command:parameterValue required="false" variableLength="false">CsvLoadOptions</command:parameterValue>
           <dev:type>
-            <maml:name>CsvReaderOptions</maml:name>
+            <maml:name>CsvLoadOptions</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>DestinationTable</maml:name>
           <maml:description>
             <maml:para>Warehouse destination table.</maml:para>
@@ -495,7 +497,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>OperationId</maml:name>
           <maml:description>
             <maml:para>Optional non-zero W3C trace identifier used across all workflow stages.</maml:para>
@@ -507,7 +509,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>PowerBiTokenProvider</maml:name>
           <maml:description>
             <maml:para>Caller-owned token provider configured for the Power BI API scope.</maml:para>
@@ -519,7 +521,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Refresh</maml:name>
           <maml:description>
             <maml:para>Requests a Power BI semantic-model refresh after successful ingestion.</maml:para>
@@ -531,7 +533,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>SemanticModelId</maml:name>
           <maml:description>
             <maml:para>Power BI semantic-model identifier used when Refresh is selected.</maml:para>
@@ -543,7 +545,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>SourceName</maml:name>
           <maml:description>
             <maml:para>Logical source name used in the redacted plan.</maml:para>
@@ -555,7 +557,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>TimeoutMinutes</maml:name>
           <maml:description>
             <maml:para>Maximum refresh settlement wait in minutes.</maml:para>
@@ -567,7 +569,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Wait</maml:name>
           <maml:description>
             <maml:para>Waits for the requested refresh to settle.</maml:para>
@@ -579,7 +581,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>WarehouseConnectionOptions</maml:name>
           <maml:description>
             <maml:para>Caller-owned Fabric Warehouse connection and authentication options.</maml:para>
@@ -591,7 +593,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>WarehouseConnectionString</maml:name>
           <maml:description>
             <maml:para>Fabric Warehouse connection string without embedded credentials.</maml:para>
@@ -603,7 +605,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>WorkspaceId</maml:name>
           <maml:description>
             <maml:para>Power BI workspace identifier used when Refresh is selected.</maml:para>
@@ -615,10 +617,32 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>WhatIf</maml:name>
+          <maml:description>
+            <maml:para>Shows what would happen if the command runs.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Confirm</maml:name>
+          <maml:description>
+            <maml:para>Prompts for confirmation before running the command.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>BatchSize</maml:name>
         <maml:description>
           <maml:para>Optional SQL bulk-copy batch size.</maml:para>
@@ -630,7 +654,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>BulkCopyTimeout</maml:name>
         <maml:description>
           <maml:para>Optional SQL bulk-copy timeout in seconds. Specify 0 for no timeout.</maml:para>
@@ -642,7 +666,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
         <maml:name>CsvPath</maml:name>
         <maml:description>
           <maml:para>Path to an OfficeIMO-compatible CSV file.</maml:para>
@@ -654,19 +678,21 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>CsvReaderOptions</maml:name>
         <maml:description>
-          <maml:para>Optional OfficeIMO CSV parsing and reader options, such as the delimiter, culture, encoding and schema. The object replaces the defaults as a whole, including schema inference, which is on by default; set InferSchema to $true or supply a Schema to keep typed columns.</maml:para>
+          <maml:para>Optional OfficeIMO CSV parsing and reader options, such as the delimiter, culture, encoding and schema. The object&#xD;
+replaces the defaults as a whole, including schema inference, which is on by default; set InferSchema to $true or&#xD;
+supply a Schema to keep typed columns.</maml:para>
         </maml:description>
-        <command:parameterValue required="false" variableLength="false">CsvReaderOptions</command:parameterValue>
+        <command:parameterValue required="false" variableLength="false">CsvLoadOptions</command:parameterValue>
         <dev:type>
-          <maml:name>CsvReaderOptions</maml:name>
+          <maml:name>CsvLoadOptions</maml:name>
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>DestinationTable</maml:name>
         <maml:description>
           <maml:para>Warehouse destination table.</maml:para>
@@ -678,7 +704,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>OperationId</maml:name>
         <maml:description>
           <maml:para>Optional non-zero W3C trace identifier used across all workflow stages.</maml:para>
@@ -690,7 +716,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>PowerBiTokenProvider</maml:name>
         <maml:description>
           <maml:para>Caller-owned token provider configured for the Power BI API scope.</maml:para>
@@ -702,7 +728,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Refresh</maml:name>
         <maml:description>
           <maml:para>Requests a Power BI semantic-model refresh after successful ingestion.</maml:para>
@@ -714,7 +740,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>SemanticModelId</maml:name>
         <maml:description>
           <maml:para>Power BI semantic-model identifier used when Refresh is selected.</maml:para>
@@ -726,7 +752,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>SourceName</maml:name>
         <maml:description>
           <maml:para>Logical source name used in the redacted plan.</maml:para>
@@ -738,7 +764,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>TimeoutMinutes</maml:name>
         <maml:description>
           <maml:para>Maximum refresh settlement wait in minutes.</maml:para>
@@ -750,7 +776,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Wait</maml:name>
         <maml:description>
           <maml:para>Waits for the requested refresh to settle.</maml:para>
@@ -762,7 +788,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>WarehouseConnectionOptions</maml:name>
         <maml:description>
           <maml:para>Caller-owned Fabric Warehouse connection and authentication options.</maml:para>
@@ -774,7 +800,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>WarehouseConnectionString</maml:name>
         <maml:description>
           <maml:para>Fabric Warehouse connection string without embedded credentials.</maml:para>
@@ -786,7 +812,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>WorkspaceId</maml:name>
         <maml:description>
           <maml:para>Power BI workspace identifier used when Refresh is selected.</maml:para>
@@ -847,7 +873,7 @@
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Invoke-FabricXPowerBIRefresh</maml:name>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>NotifyOption</maml:name>
           <maml:description>
             <maml:para>Power BI notification option. Omit it for service-principal enhanced refreshes.</maml:para>
@@ -864,7 +890,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>OperationId</maml:name>
           <maml:description>
             <maml:para>Optional non-zero W3C trace identifier used to correlate the request.</maml:para>
@@ -876,7 +902,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>PollIntervalSeconds</maml:name>
           <maml:description>
             <maml:para>Polling interval in seconds.</maml:para>
@@ -888,7 +914,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>RetryCount</maml:name>
           <maml:description>
             <maml:para>Optional Power BI service-side retry count.</maml:para>
@@ -900,7 +926,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>SemanticModelId</maml:name>
           <maml:description>
             <maml:para>Semantic-model identifier.</maml:para>
@@ -912,7 +938,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>TimeoutMinutes</maml:name>
           <maml:description>
             <maml:para>Maximum settlement wait in minutes.</maml:para>
@@ -924,7 +950,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>TokenProvider</maml:name>
           <maml:description>
             <maml:para>Caller-owned token provider configured for the Power BI API scope.</maml:para>
@@ -936,7 +962,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>Wait</maml:name>
           <maml:description>
             <maml:para>Waits until the refresh reaches a terminal state.</maml:para>
@@ -948,7 +974,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
           <maml:name>WorkspaceId</maml:name>
           <maml:description>
             <maml:para>Power BI workspace identifier.</maml:para>
@@ -960,10 +986,32 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>WhatIf</maml:name>
+          <maml:description>
+            <maml:para>Shows what would happen if the command runs.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Confirm</maml:name>
+          <maml:description>
+            <maml:para>Prompts for confirmation before running the command.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>NotifyOption</maml:name>
         <maml:description>
           <maml:para>Power BI notification option. Omit it for service-principal enhanced refreshes.</maml:para>
@@ -980,7 +1028,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>OperationId</maml:name>
         <maml:description>
           <maml:para>Optional non-zero W3C trace identifier used to correlate the request.</maml:para>
@@ -992,7 +1040,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>PollIntervalSeconds</maml:name>
         <maml:description>
           <maml:para>Polling interval in seconds.</maml:para>
@@ -1004,7 +1052,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>RetryCount</maml:name>
         <maml:description>
           <maml:para>Optional Power BI service-side retry count.</maml:para>
@@ -1016,7 +1064,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>SemanticModelId</maml:name>
         <maml:description>
           <maml:para>Semantic-model identifier.</maml:para>
@@ -1028,7 +1076,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>TimeoutMinutes</maml:name>
         <maml:description>
           <maml:para>Maximum settlement wait in minutes.</maml:para>
@@ -1040,7 +1088,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>TokenProvider</maml:name>
         <maml:description>
           <maml:para>Caller-owned token provider configured for the Power BI API scope.</maml:para>
@@ -1052,7 +1100,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>Wait</maml:name>
         <maml:description>
           <maml:para>Waits until the refresh reaches a terminal state.</maml:para>
@@ -1064,7 +1112,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
         <maml:name>WorkspaceId</maml:name>
         <maml:description>
           <maml:para>Power BI workspace identifier.</maml:para>
@@ -1130,7 +1178,7 @@
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>New-FabricXTokenProvider</maml:name>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
           <maml:name>AccessToken</maml:name>
           <maml:description>
             <maml:para>Caller-acquired Microsoft Entra access token.</maml:para>
@@ -1142,7 +1190,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>ExpiresOn</maml:name>
           <maml:description>
             <maml:para>Token expiry reported by the identity provider.</maml:para>
@@ -1157,7 +1205,7 @@
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
         <maml:name>AccessToken</maml:name>
         <maml:description>
           <maml:para>Caller-acquired Microsoft Entra access token.</maml:para>
@@ -1169,7 +1217,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>ExpiresOn</maml:name>
         <maml:description>
           <maml:para>Token expiry reported by the identity provider.</maml:para>
@@ -1230,7 +1278,7 @@
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>New-FabricXWarehouseConnectionOptions</maml:name>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
           <maml:name>AccessToken</maml:name>
           <maml:description>
             <maml:para>Caller-acquired Microsoft Entra token for the Azure SQL resource.</maml:para>
@@ -1242,7 +1290,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
           <maml:name>ExpiresOn</maml:name>
           <maml:description>
             <maml:para>Token expiry reported by the identity provider.</maml:para>
@@ -1257,7 +1305,7 @@
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="0" aliases="none">
         <maml:name>AccessToken</maml:name>
         <maml:description>
           <maml:para>Caller-acquired Microsoft Entra token for the Azure SQL resource.</maml:para>
@@ -1269,7 +1317,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="1" aliases="none">
         <maml:name>ExpiresOn</maml:name>
         <maml:description>
           <maml:para>Token expiry reported by the identity provider.</maml:para>
@@ -1330,7 +1378,7 @@
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
         <maml:name>Stop-FabricXPowerBIRefresh</maml:name>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
           <maml:name>Refresh</maml:name>
           <maml:description>
             <maml:para>Accepted refresh returned by Invoke-FabricXPowerBIRefresh.</maml:para>
@@ -1342,7 +1390,7 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
           <maml:name>TokenProvider</maml:name>
           <maml:description>
             <maml:para>Caller-owned token provider configured for the Power BI API scope.</maml:para>
@@ -1354,10 +1402,32 @@
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
         </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>WhatIf</maml:name>
+          <maml:description>
+            <maml:para>Shows what would happen if the command runs.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
+          <maml:name>Confirm</maml:name>
+          <maml:description>
+            <maml:para>Prompts for confirmation before running the command.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="True (ByValue)" position="0" aliases="none">
         <maml:name>Refresh</maml:name>
         <maml:description>
           <maml:para>Accepted refresh returned by Invoke-FabricXPowerBIRefresh.</maml:para>
@@ -1369,7 +1439,7 @@
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="None">
+      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="False" position="named" aliases="none">
         <maml:name>TokenProvider</maml:name>
         <maml:description>
           <maml:para>Caller-owned token provider configured for the Power BI API scope.</maml:para>
