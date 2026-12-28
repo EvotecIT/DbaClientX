@@ -57,7 +57,7 @@ jobs:
     strategy:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
-        framework: [net8.0, net10.0]
+        framework: [net10.0]
     # Include cold restore/build time and the full coverage-enabled provider suite.
     timeout-minutes: 20
     steps:
@@ -67,9 +67,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: |
-            8.x
-            10.x
+          dotnet-version: 10.x
 
       - name: Restore dependencies
         run: dotnet restore DbaClientX.sln
@@ -208,9 +206,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: |
-            8.x
-            10.x
+          dotnet-version: 10.x
 
       - name: Restore dependencies and published baselines
         run: dotnet restore DbaClientX.sln

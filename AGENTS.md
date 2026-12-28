@@ -35,9 +35,9 @@ dotnet test DbaClientX.sln -c Release --no-build
 ./Module-FabricClientX/Build/Build-Module.ps1 -RunMode Build -SignModule $false
 ```
 
-- Targets: providers and core `net472;net8.0;net10.0` (`net472` only on
-  Windows); `DbaClientX.Dbf` adds `netstandard2.0`; cmdlets `net472;net8.0`;
-  tests `net8.0;net10.0`. SDK pinned in `global.json` (10.0.100).
+- Targets: providers and core `net472;net10.0` (`net472` only on
+  Windows); `DbaClientX.Dbf` adds `netstandard2.0`; cmdlets `net472;net10.0`;
+  tests `net10.0`. SDK pinned in `global.json` (10.0.100).
 - Central package versions live in `Directory.Packages.props`. Package
   validation runs against the published 1.0.8 baseline during pack
   (`Directory.Build.targets`).

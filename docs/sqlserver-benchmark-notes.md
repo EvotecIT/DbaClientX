@@ -101,7 +101,7 @@ $env:DBACLIENTX_DEVELOPMENT_CONFIGURATION = 'Release'
 ```
 
 Build with `dotnet build DbaClientX.PowerShell -c Release` first, so both the
-`net472` and `net8.0` binaries are current. dbatools must be importable from
+`net472` and `net10.0` binaries are current. dbatools must be importable from
 Windows PowerShell together with its `dbatools.library` dependency; when they
 are installed only for PowerShell 7, add that module folder to
 `$env:PSModulePath` for the run. The scripts import PSWriteOffice once per

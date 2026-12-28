@@ -4,7 +4,7 @@ SQL Server client for .NET: queries, streaming, bulk copy, GO-batch scripts, Age
 
 [![NuGet](https://img.shields.io/nuget/v/DBAClientX.SqlServer)](https://www.nuget.org/packages/DBAClientX.SqlServer) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.SqlServer)](https://www.nuget.org/packages/DBAClientX.SqlServer)
 
-Part of the DbaClientX family. It depends on `DBAClientX.Core` and `Microsoft.Data.SqlClient`, and targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
+Part of the DbaClientX family. It depends on `DBAClientX.Core` and `Microsoft.Data.SqlClient`, and targets `net472` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
 
 ## Install
 
@@ -79,7 +79,7 @@ var result = await sql.ExecuteStoredProcedureAsync(connectionString, "dbo.GetRec
 
 ## Stream rows
 
-On `net8.0` and `net10.0`, `QueryStreamAsync` reads one row at a time. The typed overload maps each record without building a `DataTable`:
+On `net10.0`, `QueryStreamAsync` reads one row at a time. The typed overload maps each record without building a `DataTable`:
 
 ```csharp
 await foreach (var user in sql.QueryStreamAsync(connectionString,

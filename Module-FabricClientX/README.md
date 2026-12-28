@@ -7,7 +7,7 @@ CSV files into a Fabric Warehouse.
 [![PowerShell Gallery downloads](https://img.shields.io/powershellgallery/dt/FabricClientX.svg)](https://www.powershellgallery.com/packages/FabricClientX)
 
 FabricClientX is released separately from DbaClientX, with its own version. It runs on Windows PowerShell 5.1 and
-PowerShell 7, and is built on the [FabricClientX.Core](../FabricClientX.Core), [FabricClientX.PowerBI](../FabricClientX.PowerBI)
+PowerShell 7.6 or later, and is built on the [FabricClientX.Core](../FabricClientX.Core), [FabricClientX.PowerBI](../FabricClientX.PowerBI)
 and [FabricClientX.OfficeIMO](../FabricClientX.OfficeIMO) packages.
 
 ```powershell

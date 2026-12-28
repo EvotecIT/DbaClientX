@@ -4,7 +4,7 @@ SQLite client for .NET: queries, typed streaming, transactions, sessions with pr
 
 [![NuGet](https://img.shields.io/nuget/v/DBAClientX.SQLite)](https://www.nuget.org/packages/DBAClientX.SQLite) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.SQLite)](https://www.nuget.org/packages/DBAClientX.SQLite)
 
-Part of the DbaClientX family. It depends on `DBAClientX.Core`, `Microsoft.Data.Sqlite` and `SQLitePCLRaw.bundle_e_sqlite3`, which ships the native SQLite library, and targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows and restores the `win-x64` native library). The `net8.0` and `net10.0` builds are marked AOT-compatible. Source and issues: https://github.com/EvotecIT/DbaClientX
+Part of the DbaClientX family. It depends on `DBAClientX.Core`, `Microsoft.Data.Sqlite` and `SQLitePCLRaw.bundle_e_sqlite3`, which ships the native SQLite library, and targets `net472` and `net10.0` (`net472` builds only on Windows and restores the `win-x64` native library). The `net10.0` builds are marked AOT-compatible. Source and issues: https://github.com/EvotecIT/DbaClientX
 
 ## Install
 
@@ -87,7 +87,7 @@ Microsoft.Data.Sqlite runs a started statement to completion even when its token
 
 ## Stream rows
 
-The streaming APIs are available on `net8.0` and `net10.0`.
+The streaming APIs are available on `net10.0`.
 
 ```csharp
 await foreach (var user in sqlite.QueryStreamAsync(
@@ -361,7 +361,7 @@ The key column must be the table's `INTEGER PRIMARY KEY` (or `rowid`), and searc
 
 ## Load the native library from a custom directory
 
-A host deployed as a native shared library on .NET 8 or later can load SQLite from its own directory before the first connection:
+A host deployed as a native shared library on .NET 10 or later can load SQLite from its own directory before the first connection:
 
 ```csharp
 SQLite.InitializeNativeLibraryDirectory(absoluteDeploymentDirectory);

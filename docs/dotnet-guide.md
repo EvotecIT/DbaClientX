@@ -58,7 +58,7 @@ await foreach (var chunk in sqlite.QueryStreamAsync("monitoring.db", "SELECT Id,
 }
 ```
 
-`DbaRecordMapper.Values()` maps each row to an `object?[]`, with `DBNull` replaced by `null`, for columnar consumers. Mappers must copy what they need, because the record is reused for the next row. The typed streams are available on .NET Standard 2.1, .NET 8 and later for SQL Server, PostgreSQL, MySQL, Oracle and SQLite; SQLite also has `QueryReadOnlyStreamAsync<T>` for a read-only stream of a database file and `QueryStreamWithConnectionStringAsync<T>` for other connection options. Canceling a SQLite stream interrupts the statement that is running when the stream opened its own connection and the SQL contains no `BEGIN` or `SAVEPOINT` statement. Inside the client's transaction, or for a batch that starts one, cancellation takes effect between rows instead, so it cannot stop a long statement.
+`DbaRecordMapper.Values()` maps each row to an `object?[]`, with `DBNull` replaced by `null`, for columnar consumers. Mappers must copy what they need, because the record is reused for the next row. The typed streams are available on .NET Standard 2.1 and .NET 10 for SQL Server, PostgreSQL, MySQL, Oracle and SQLite; SQLite also has `QueryReadOnlyStreamAsync<T>` for a read-only stream of a database file and `QueryStreamWithConnectionStringAsync<T>` for other connection options. Canceling a SQLite stream interrupts the statement that is running when the stream opened its own connection and the SQL contains no `BEGIN` or `SAVEPOINT` statement. Inside the client's transaction, or for a batch that starts one, cancellation takes effect between rows instead, so it cannot stop a long statement.
 
 `DbaRecordMapper.Bind<T>(schema)` resolves column ordinals once per result. It uses the same conversions and null handling as `For<T>()`, without checking every column name on every row. Bind before reading values, and bind again after `NextResult()` or any change to the column layout. The delegate retains column metadata and can be reused with independent readers that have that same layout. Use `For<T>()` when one delegate must automatically adapt to different layouts.
 
@@ -224,7 +224,7 @@ immutable declaration in a projection, an offset query's order, or a keyset key.
 compiling a rank for another dialect throws `NotSupportedException`. Existing non-rank queries retain their provider behavior.
 
 The Core rank APIs and SQLite collation are included in the libraries' maintained `net472` (Windows),
-`netstandard2.1`, `net8.0` and `net10.0` targets. The SQLite dialect restriction is the same on every target.
+`netstandard2.1` and `net10.0` targets. The SQLite dialect restriction is the same on every target.
 
 ```csharp
 using DBAClientX;
@@ -268,10 +268,10 @@ The [category-rank example](../DbaClientX.Examples/CategoryValueRankExample.cs) 
 `review_records(id INTEGER PRIMARY KEY, state TEXT)` table through the canonical SQLite client, opened read-only:
 
 ```sh
-dotnet run --project DbaClientX.Examples --framework net8.0 -- valuerank existing-review.db
+dotnet run --project DbaClientX.Examples --framework net10.0 -- valuerank existing-review.db
 ```
 
-The examples project targets `net8.0` and `net10.0`; select either installed target explicitly. Pass its printed cursor
+The examples project targets `net10.0`. Pass its printed cursor
 as the next argument to continue the same order. Null states are excluded from this keyset example. It creates no
 database or schema.
 

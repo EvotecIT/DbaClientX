@@ -4,7 +4,7 @@ Oracle Database client for .NET: queries, typed streaming, bulk inserts, transac
 
 [![NuGet](https://img.shields.io/nuget/v/DBAClientX.Oracle)](https://www.nuget.org/packages/DBAClientX.Oracle) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.Oracle)](https://www.nuget.org/packages/DBAClientX.Oracle)
 
-Part of the DbaClientX family. It depends on `DBAClientX.Core` and on `Oracle.ManagedDataAccess.Core` (`net8.0`, `net10.0`) or `Oracle.ManagedDataAccess` (`net472`), and targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
+Part of the DbaClientX family. It depends on `DBAClientX.Core` and on `Oracle.ManagedDataAccess.Core` (`net10.0`) or `Oracle.ManagedDataAccess` (`net472`), and targets `net472` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
 
 ## Install
 
@@ -71,7 +71,7 @@ await oracle.ExecuteNonQueryAsync(
 
 ## Stream rows
 
-The streaming APIs are available on `net8.0` and `net10.0`.
+The streaming APIs are available on `net10.0`.
 
 ```csharp
 await foreach (var user in oracle.QueryStreamAsync(

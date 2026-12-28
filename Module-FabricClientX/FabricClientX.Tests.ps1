@@ -29,7 +29,7 @@ Write-Color 'PowerShell Version: ', $PSVersionTable.PSVersion -Color Yellow, Gre
 Write-Color 'PowerShell Edition: ', $PSVersionTable.PSEdition -Color Yellow, Green
 
 $originalDevelopmentBinaries = $env:FABRICCLIENTX_USE_DEVELOPMENT_BINARIES
-$targetFramework = if ($PSVersionTable.PSEdition -eq 'Core') { 'net8.0' } else { 'net472' }
+$targetFramework = if ($PSVersionTable.PSEdition -eq 'Core') { 'net10.0' } else { 'net472' }
 
 try {
     $env:FABRICCLIENTX_USE_DEVELOPMENT_BINARIES = 'true'

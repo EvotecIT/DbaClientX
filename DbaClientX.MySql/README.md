@@ -4,7 +4,7 @@ MySQL and MariaDB client for .NET: queries, typed streaming, bulk inserts, trans
 
 [![NuGet](https://img.shields.io/nuget/v/DBAClientX.MySql)](https://www.nuget.org/packages/DBAClientX.MySql) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.MySql)](https://www.nuget.org/packages/DBAClientX.MySql)
 
-Part of the DbaClientX family. It depends on `DBAClientX.Core` and `MySqlConnector`, and targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
+Part of the DbaClientX family. It depends on `DBAClientX.Core` and `MySqlConnector`, and targets `net472` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
 
 ## Install
 
@@ -70,7 +70,7 @@ await mysql.ExecuteNonQueryAsync(
 
 ## Stream rows
 
-The streaming APIs are available on `net8.0` and `net10.0`.
+The streaming APIs are available on `net10.0`.
 
 ```csharp
 await foreach (var user in mysql.QueryStreamAsync(

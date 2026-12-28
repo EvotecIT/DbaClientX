@@ -162,7 +162,7 @@ Import-Module DbaClientX -Force
         $packagedLoaderRoot = [IO.Path]::GetFullPath((Join-Path $packagedModule 'Loader\Core')) + [IO.Path]::DirectorySeparatorChar
         $result.ModuleLoaderAssembly | Should -BeLike "$packagedLoaderRoot*"
         if ($IsWindows) {
-            $expectedSqlClientAssembly = [IO.Path]::GetFullPath((Join-Path $packagedModuleRoot 'DbaClientX/Lib/Core/runtimes/win/lib/net8.0/Microsoft.Data.SqlClient.dll'))
+            $expectedSqlClientAssembly = [IO.Path]::GetFullPath((Join-Path $packagedModuleRoot 'DbaClientX/Lib/Core/runtimes/win/lib/net9.0/Microsoft.Data.SqlClient.dll'))
             $result.ModuleSqlClientAssembly | Should -Be $expectedSqlClientAssembly
         }
 

@@ -4,7 +4,7 @@ Typed transport and workspace discovery for the Microsoft Fabric REST API, using
 
 [![NuGet](https://img.shields.io/nuget/v/FabricClientX.Core)](https://www.nuget.org/packages/FabricClientX.Core) [![Downloads](https://img.shields.io/nuget/dt/FabricClientX.Core)](https://www.nuget.org/packages/FabricClientX.Core)
 
-Part of the FabricClientX family, which is built in the [DbaClientX repository](https://github.com/EvotecIT/DbaClientX) but released separately with its own version. It depends on `DBAClientX.Core` for operation correlation and on no database provider. Targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). The API is pre-1.0 and may change as more Fabric resources are added.
+Part of the FabricClientX family, which is built in the [DbaClientX repository](https://github.com/EvotecIT/DbaClientX) but released separately with its own version. It depends on `DBAClientX.Core` for operation correlation and on no database provider. Targets `net472` and `net10.0` (`net472` builds only on Windows). The API is pre-1.0 and may change as more Fabric resources are added.
 
 ## Install
 

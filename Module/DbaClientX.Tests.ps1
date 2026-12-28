@@ -51,7 +51,7 @@ $originalDevelopmentPath = $env:DBACLIENTX_DEVELOPMENT_PATH
 $originalDevelopmentFolderCore = $env:DBACLIENTX_DEVELOPMENT_FOLDER_CORE
 $originalDevelopmentFolderDefault = $env:DBACLIENTX_DEVELOPMENT_FOLDER_DEFAULT
 $originalDevelopmentBinaries = $env:DBACLIENTX_USE_DEVELOPMENT_BINARIES
-$targetFramework = if ($PSVersionTable.PSEdition -eq 'Core') { 'net8.0' } else { 'net472' }
+$targetFramework = if ($PSVersionTable.PSEdition -eq 'Core') { 'net10.0' } else { 'net472' }
 
 try {
     $env:DBACLIENTX_USE_DEVELOPMENT_BINARIES = 'true'
