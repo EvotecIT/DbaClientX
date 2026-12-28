@@ -4,7 +4,7 @@ Load a CSV file into a Microsoft Fabric Warehouse and then refresh a Power BI se
 
 [![NuGet](https://img.shields.io/nuget/v/FabricClientX.OfficeIMO)](https://www.nuget.org/packages/FabricClientX.OfficeIMO) [![Downloads](https://img.shields.io/nuget/dt/FabricClientX.OfficeIMO)](https://www.nuget.org/packages/FabricClientX.OfficeIMO)
 
-Part of the FabricClientX family, which is built in the [DbaClientX repository](https://github.com/EvotecIT/DbaClientX) but released separately with its own version. It depends on `OfficeIMO.Csv` to read the file, `DBAClientX.SqlServer` to bulk load the Warehouse through `SqlServerCompatibilityProfile.FabricWarehouse`, and `FabricClientX.PowerBI` for the refresh. Targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). The API is pre-1.0 and may change.
+Part of the FabricClientX family, which is built in the [DbaClientX repository](https://github.com/EvotecIT/DbaClientX) but released separately with its own version. It depends on `OfficeIMO.Csv` to read the file, `DBAClientX.SqlServer` to bulk load the Warehouse through `SqlServerCompatibilityProfile.FabricWarehouse`, and `FabricClientX.PowerBI` for the refresh. Targets `net472` and `net10.0` (`net472` builds only on Windows). The API is pre-1.0 and may change.
 
 ## Install
 

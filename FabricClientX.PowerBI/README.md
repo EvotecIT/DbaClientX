@@ -4,7 +4,7 @@ Typed Power BI semantic-model discovery and refresh: start a refresh, wait for i
 
 [![NuGet](https://img.shields.io/nuget/v/FabricClientX.PowerBI)](https://www.nuget.org/packages/FabricClientX.PowerBI) [![Downloads](https://img.shields.io/nuget/dt/FabricClientX.PowerBI)](https://www.nuget.org/packages/FabricClientX.PowerBI)
 
-Part of the FabricClientX family, which is built in the [DbaClientX repository](https://github.com/EvotecIT/DbaClientX) but released separately with its own version. It depends on `FabricClientX.Core` for transport, authentication callbacks, retries and correlation. Targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). The API is pre-1.0 and may change.
+Part of the FabricClientX family, which is built in the [DbaClientX repository](https://github.com/EvotecIT/DbaClientX) but released separately with its own version. It depends on `FabricClientX.Core` for transport, authentication callbacks, retries and correlation. Targets `net472` and `net10.0` (`net472` builds only on Windows). The API is pre-1.0 and may change.
 
 ## Install
 

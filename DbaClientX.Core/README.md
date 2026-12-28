@@ -4,7 +4,7 @@ Shared building blocks for the DbaClientX database providers: the query builder 
 
 [![NuGet](https://img.shields.io/nuget/v/DBAClientX.Core)](https://www.nuget.org/packages/DBAClientX.Core) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.Core)](https://www.nuget.org/packages/DBAClientX.Core)
 
-Part of [DbaClientX](https://github.com/EvotecIT/DbaClientX). Every provider package (`DBAClientX.SqlServer`, `DBAClientX.PostgreSql`, `DBAClientX.MySql`, `DBAClientX.SQLite`, `DBAClientX.Oracle`, `DbaClientX.AzureTables`) depends on it and brings it in, so most applications install a provider instead of this package. Reference it directly when a library only builds queries, maps records or implements a table-copy adapter. It has no database driver dependency. Targets `net472` (built on Windows only), `net8.0` and `net10.0`.
+Part of [DbaClientX](https://github.com/EvotecIT/DbaClientX). Every provider package (`DBAClientX.SqlServer`, `DBAClientX.PostgreSql`, `DBAClientX.MySql`, `DBAClientX.SQLite`, `DBAClientX.Oracle`, `DbaClientX.AzureTables`) depends on it and brings it in, so most applications install a provider instead of this package. Reference it directly when a library only builds queries, maps records or implements a table-copy adapter. It has no database driver dependency. Targets `net472` (built on Windows only), `net10.0`.
 
 ## Install
 
@@ -95,7 +95,7 @@ Generated subqueries give explicit projections unique internal names on SQL Serv
 - Cursors are unsigned by default, so treat them as untrusted input. Declare key types (`KeysetColumn.Asc<long>("Id")`) to reject values of another type, and set `SigningKey` (random bytes kept on the server) to reject modified cursors. Signing does not authorize access, so keep applying the caller's filters.
 - SQL Server sends `DateTime` parameters as `datetime`. For `datetime2` keys set `UseDateTime2ForDateTimeParameters = true` on the `SqlServer` client so page boundaries do not repeat or skip rows.
 
-On `net8.0` and later, `StreamAsync` reads a whole result page by page with bounded memory, and `ReadPagesAsync` yields each page with its cursor so a consumer can stop and resume:
+On `net10.0` and later, `StreamAsync` reads a whole result page by page with bounded memory, and `ReadPagesAsync` yields each page with its cursor so a consumer can stop and resume:
 
 ```csharp
 using DBAClientX.Mapping;
@@ -128,7 +128,7 @@ Automatic keyset streaming checks that every row advances. Numeric, boolean and 
 - `DbaRecordMapper.Bind<T>(schema)` resolves column ordinals once for a known layout. Bind again after `NextResult()` or any layout change.
 - `DbaRecordMapper.Values()` returns each row as `object?[]`, with `DBNull` replaced by `null`.
 
-Mappers must copy what they need, because the record is reused for the next row. On `net8.0` and later, `ChunkAsync(size)` groups any `IAsyncEnumerable<T>` into lists for batched writes.
+Mappers must copy what they need, because the record is reused for the next row. On `net10.0` and later, `ChunkAsync(size)` groups any `IAsyncEnumerable<T>` into lists for batched writes.
 
 ## Map parameters
 

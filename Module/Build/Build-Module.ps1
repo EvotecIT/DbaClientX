@@ -100,7 +100,7 @@ Build-Module -ModuleName 'DbaClientX' -NoInteractive {
         NETBinaryModule                      = 'DBAClientX.PowerShell.dll'
         NETBinaryModuleDocumentation         = $true
         NETConfiguration                     = 'Release'
-        NETFramework                         = 'net472', 'net8.0'
+        NETFramework                         = 'net472', 'net10.0'
         NETHandleAssemblyWithSameName        = $true
         NETAssemblyLoadContext               = $true
         NETAssemblyTypeAcceleratorMode       = 'Assembly'

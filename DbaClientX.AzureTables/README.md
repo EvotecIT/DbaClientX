@@ -4,7 +4,7 @@ Query, write and copy Azure Storage Tables and Azure Cosmos DB for Table entitie
 
 [![NuGet](https://img.shields.io/nuget/v/DbaClientX.AzureTables)](https://www.nuget.org/packages/DbaClientX.AzureTables) [![Downloads](https://img.shields.io/nuget/dt/DbaClientX.AzureTables)](https://www.nuget.org/packages/DbaClientX.AzureTables)
 
-Part of [DbaClientX](https://github.com/EvotecIT/DbaClientX). It builds on `Azure.Data.Tables` and `DBAClientX.Core`, and plugs Azure Tables into the provider-neutral DbaClientX table-copy engine. Targets `net472` (built on Windows only), `net8.0` and `net10.0`. The `DbaClientX` PowerShell module exposes the same features as `Get-DbaXAzureTableEntity`, `Write-DbaXAzureTableEntity` and `Copy-DbaXAzureTableData`.
+Part of [DbaClientX](https://github.com/EvotecIT/DbaClientX). It builds on `Azure.Data.Tables` and `DBAClientX.Core`, and plugs Azure Tables into the provider-neutral DbaClientX table-copy engine. Targets `net472` (built on Windows only) and `net10.0`. The `DbaClientX` PowerShell module exposes the same features as `Get-DbaXAzureTableEntity`, `Write-DbaXAzureTableEntity` and `Copy-DbaXAzureTableData`.
 
 ## Install
 

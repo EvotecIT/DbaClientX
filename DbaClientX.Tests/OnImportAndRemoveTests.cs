@@ -96,8 +96,8 @@ public class OnImportAndRemoveTests
         var root = Path.Combine(Path.GetTempPath(), "DbaClientX-" + Guid.NewGuid().ToString("N"));
         try
         {
-            Directory.CreateDirectory(Path.Combine(root, "net8.0"));
-            Directory.CreateDirectory(Path.Combine(root, "net9.0"));
+            Directory.CreateDirectory(Path.Combine(root, "net10.0"));
+            Directory.CreateDirectory(Path.Combine(root, "net11.0"));
             Directory.CreateDirectory(Path.Combine(root, "netstandard2.0"));
 
             var method = typeof(OnModuleImportAndRemove).GetMethod(
@@ -108,8 +108,8 @@ public class OnImportAndRemoveTests
                 .Select(Path.GetFileName)
                 .ToArray();
 
-            Assert.Equal("net8.0", result[0]);
-            Assert.DoesNotContain("net9.0", result);
+            Assert.Equal("net10.0", result[0]);
+            Assert.DoesNotContain("net11.0", result);
             Assert.Contains("netstandard2.0", result);
         }
         finally

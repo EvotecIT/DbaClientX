@@ -28,7 +28,7 @@ Query, stream and move data in SQL Server, PostgreSQL, MySQL, Oracle, SQLite and
 - **One module for six data stores.** The same commands and the same .NET API shape for SQL Server, PostgreSQL, MySQL, Oracle, SQLite and Azure Tables.
 - **Fast data movement.** Provider-native bulk writes, streaming reads and table copies between providers, usually ahead of dbatools in the [benchmarks](#performance) below.
 - **Errors you can read.** Failures show what the server reported, the way SQL Server Management Studio, psql and the mysql client show it, with a recommendation when the failure is a known one.
-- **Light to load.** No SMO dependency. Runs on Windows PowerShell 5.1 and PowerShell 7 on Windows, Linux and macOS, and loads next to dbatools, PSPublishModule and PSWriteOffice. On Windows PowerShell 5.1, import DbaClientX before dbatools to use the Azure Tables and PostgreSQL commands ([details](docs/coming-from-dbatools.md#using-both-modules)).
+- **Light to load.** No SMO dependency. Runs on Windows PowerShell 5.1 and PowerShell 7.6 or later on Windows, Linux and macOS, and loads next to dbatools, PSPublishModule and PSWriteOffice. On Windows PowerShell 5.1, import DbaClientX before dbatools to use the Azure Tables and PostgreSQL commands ([details](docs/coming-from-dbatools.md#using-both-modules)).
 - **Safe SQL Server operations.** Backups never overwrite a file, restores never replace a database, and changes honor `-WhatIf` and `-Confirm`.
 
 Coming from dbatools? [Coming from dbatools](docs/coming-from-dbatools.md) maps the parameters and commands.
@@ -313,8 +313,8 @@ A 25,000-row SQL Server to XLSX to SQL Server round trip took 107 ms with DbaCli
 
 | Component | Windows | Linux and macOS |
 | --- | --- | --- |
-| PowerShell module | Windows PowerShell 5.1, PowerShell 7 | PowerShell 7 |
-| Provider libraries | .NET Framework 4.7.2, .NET 8, .NET 10 | .NET 8, .NET 10 |
+| PowerShell module | Windows PowerShell 5.1, PowerShell 7.6 or later | PowerShell 7.6 or later |
+| Provider libraries | .NET Framework 4.7.2, .NET 10 | .NET 10 |
 
 ## FabricClientX
 

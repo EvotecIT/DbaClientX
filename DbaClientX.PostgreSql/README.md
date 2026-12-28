@@ -4,7 +4,7 @@ PostgreSQL client for .NET: queries, typed streaming, binary COPY bulk inserts, 
 
 [![NuGet](https://img.shields.io/nuget/v/DBAClientX.PostgreSql)](https://www.nuget.org/packages/DBAClientX.PostgreSql) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.PostgreSql)](https://www.nuget.org/packages/DBAClientX.PostgreSql)
 
-Part of the DbaClientX family. It depends on `DBAClientX.Core` and `Npgsql`, and targets `net472`, `net8.0` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
+Part of the DbaClientX family. It depends on `DBAClientX.Core` and `Npgsql`, and targets `net472` and `net10.0` (`net472` builds only on Windows). Source and issues: https://github.com/EvotecIT/DbaClientX
 
 ## Install
 
@@ -69,7 +69,7 @@ await pg.ExecuteNonQueryAsync(
 
 ## Stream rows
 
-The streaming APIs are available on `net8.0` and `net10.0`.
+The streaming APIs are available on `net10.0`.
 
 ```csharp
 await foreach (var user in pg.QueryStreamAsync(

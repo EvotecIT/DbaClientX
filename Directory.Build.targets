@@ -5,4 +5,8 @@
     <!-- The new file codec has no published baseline; keep cross-framework package validation enabled. -->
     <PackageValidationBaselineVersion Condition="'$(PackageId)' != 'DBAClientX.Dbf'">1.0.8</PackageValidationBaselineVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The baseline still ships net8.0 assets; that target was removed on purpose. -->
+    <PackageValidationBaselineFrameworkToIgnore Include="net8.0" />
+  </ItemGroup>
 </Project>

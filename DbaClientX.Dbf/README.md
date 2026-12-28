@@ -4,7 +4,7 @@ Read dBASE, FoxPro and Visual FoxPro (DBF/xBase) tables and their DBT/FPT memo f
 
 [![NuGet](https://img.shields.io/nuget/v/DBAClientX.Dbf)](https://www.nuget.org/packages/DBAClientX.Dbf) [![Downloads](https://img.shields.io/nuget/dt/DBAClientX.Dbf)](https://www.nuget.org/packages/DBAClientX.Dbf)
 
-Part of [DbaClientX](https://github.com/EvotecIT/DbaClientX). It is a standalone file reader: no ODBC driver, database server, SQL provider or `DBAClientX.Core` dependency. Targets `netstandard2.0`, `net472` (built on Windows only), `net8.0` and `net10.0`; `netstandard2.0` and `net472` use `System.Text.Encoding.CodePages` for the legacy code pages. It only reads: it does not write DBF files, follow indexes or interpret embedded objects.
+Part of [DbaClientX](https://github.com/EvotecIT/DbaClientX). It is a standalone file reader: no ODBC driver, database server, SQL provider or `DBAClientX.Core` dependency. Targets `netstandard2.0`, `net472` (built on Windows only) and `net10.0`; `netstandard2.0` and `net472` use `System.Text.Encoding.CodePages` for the legacy code pages. It only reads: it does not write DBF files, follow indexes or interpret embedded objects.
 
 ## Install
 

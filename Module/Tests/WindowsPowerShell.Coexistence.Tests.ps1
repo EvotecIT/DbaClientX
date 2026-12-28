@@ -3,7 +3,7 @@ BeforeDiscovery {
     # PowerShell 7 only, so look in both editions' module folders.
     $windowsPowerShell = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
     $hasWindowsPowerShell = $windowsPowerShell -and (Test-Path -LiteralPath $windowsPowerShell)
-    # From PowerShell 7 the source-tree module points at the .NET 8 development build, so run there only against a
+    # From PowerShell 7 the source-tree module points at the .NET 10 development build, so run there only against a
     # built module (DBACLIENTX_MODULE_MANIFEST); the Windows PowerShell run tests the .NET Framework build directly.
     $hasDesktopModule = $PSVersionTable.PSEdition -eq 'Desktop' -or $env:DBACLIENTX_MODULE_MANIFEST
     $dbatoolsRoot = if ($hasWindowsPowerShell -and $hasDesktopModule) {
