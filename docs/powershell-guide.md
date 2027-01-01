@@ -280,4 +280,8 @@ Invoke-DbaXTransaction -Server 'sql01' -Database 'App' -ScriptBlock {
 
 Transaction helpers honor `-WhatIf` and `-Confirm`, commit when the script block succeeds, roll back on failure, and dispose the provider client in `finally`.
 
-Any error in the script block rolls the transaction back, also one that a command only reports: the block runs with `$ErrorActionPreference = 'Stop'`. To let one command fail without undoing the rest, give it its own `-ErrorAction` or catch its error inside the block.
+An error that a cmdlet in the block reports stops the block and rolls the transaction back, because the block runs with `$ErrorActionPreference = 'Stop'`. To let one cmdlet fail without undoing the rest, give it its own `-ErrorAction` or catch its error inside the block.
+
+Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with `-ErrorAction Stop`; after a program, check `$LASTEXITCODE` and throw.
+
+After a failed SQL statement PostgreSQL discards the whole transaction, even when the block catches the error, unless the script uses a savepoint. A statement such as INSERT OR ROLLBACK undoes the SQLite transaction itself when it fails, even when the block catches the error.

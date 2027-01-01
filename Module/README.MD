@@ -52,7 +52,9 @@ its own host.
 
 ## Run Several SQL Server Commands In One Transaction
 
-Use `Invoke-DbaXTransaction` when the script block should commit only after every command succeeds. Any error in the block, also one that a command only reports, stops it and rolls the transaction back. To let one command fail without undoing the rest, give it its own `-ErrorAction` or catch its error inside the block.
+Use `Invoke-DbaXTransaction` when the script block should commit only after every command succeeds. An error that a cmdlet in the block reports stops the block and rolls the transaction back. To let one cmdlet fail without undoing the rest, give it its own `-ErrorAction` or catch its error inside the block.
+
+Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with `-ErrorAction Stop`; after a program, check `$LASTEXITCODE` and throw.
 
 ```powershell
 Invoke-DbaXTransaction -Server 'sql01' -Database 'App' -ScriptBlock {
@@ -82,6 +84,9 @@ Use the provider-specific transaction helpers when the target is not SQL Server.
 - `Invoke-DbaXOracleTransaction`
 - `Invoke-DbaXSQLiteTransaction`
 - `Invoke-DbaXPostgreSqlTransaction`
+
+After a failed SQL statement PostgreSQL discards the whole transaction, even when the block catches the error, unless the script uses a savepoint.
+A statement such as INSERT OR ROLLBACK undoes the SQLite transaction itself when it fails, even when the block catches the error.
 
 ## Move Rows Into Tables
 

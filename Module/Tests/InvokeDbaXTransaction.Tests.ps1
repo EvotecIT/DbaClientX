@@ -185,15 +185,17 @@ Describe 'Invoke-DbaX*Transaction cmdlets' {
         try {
             Invoke-DbaXSQLite -Database $path -Query 'CREATE TABLE T (Id INTEGER PRIMARY KEY)' -ErrorAction Stop | Out-Null
 
-            try {
+            $written = [System.Collections.Generic.List[int]]::new()
+            {
                 Invoke-DbaXSQLiteTransaction -Database $path -ScriptBlock {
                     param($client)
-                    $null = $client.ExecuteNonQuery($path, 'INSERT INTO T VALUES (1)', $null, $true)
+                    $written.Add($client.ExecuteNonQuery($path, 'INSERT INTO T VALUES (1)', $null, $true))
                     $null = $client.ExecuteNonQuery($path, 'INSERT INTO T VALUES (1)', $null, $true)
                     $null = $client.ExecuteNonQuery($path, 'INSERT INTO T VALUES (2)', $null, $true)
                 }
-            } catch { }
+            } | Should -Throw '*UNIQUE constraint failed*'
 
+            $written | Should -Be @(1)
             (Invoke-DbaXSQLite -Database $path -Query 'SELECT COUNT(*) AS Rows FROM T' -ErrorAction Stop).Rows | Should -Be 0
         } finally {
             try { [Microsoft.Data.Sqlite.SqliteConnection]::ClearAllPools() } catch { }

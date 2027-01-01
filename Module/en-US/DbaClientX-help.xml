@@ -8668,7 +8668,8 @@ secondary replica.</maml:para>
     </command:details>
     <maml:description>
       <maml:para>Creates a MySQL client, begins a transaction, invokes the script block, and commits on success.</maml:para>
-      <maml:para>Any error in the script block, including one that a command only reports, stops the block and rolls the transaction back. To let a command fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>An error that a cmdlet in the script block reports stops the block and rolls the transaction back. To let a cmdlet fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with -ErrorAction Stop; after a program, check $LASTEXITCODE and throw.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
@@ -10585,7 +10586,8 @@ separate batches, as they do for -Query.</maml:para>
     </command:details>
     <maml:description>
       <maml:para>Creates an Oracle client, begins a transaction, invokes the script block, and commits on success.</maml:para>
-      <maml:para>Any error in the script block, including one that a command only reports, stops the block and rolls the transaction back. To let a command fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>An error that a cmdlet in the script block reports stops the block and rolls the transaction back. To let a cmdlet fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with -ErrorAction Stop; after a program, check $LASTEXITCODE and throw.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
@@ -11982,7 +11984,9 @@ separate batches, as they do for -Query.</maml:para>
     </command:details>
     <maml:description>
       <maml:para>Creates a PostgreSQL client, begins a transaction, invokes the script block, and commits on success.</maml:para>
-      <maml:para>Any error in the script block, including one that a command only reports, stops the block and rolls the transaction back. To let a command fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>An error that a cmdlet in the script block reports stops the block and rolls the transaction back. To let a cmdlet fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with -ErrorAction Stop; after a program, check $LASTEXITCODE and throw.</maml:para>
+      <maml:para>After a failed SQL statement PostgreSQL discards the whole transaction, even when the block catches the error, unless the script uses a savepoint.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
@@ -14905,7 +14909,9 @@ source between steps, so writers never wait for more than one step, but every wr
     </command:details>
     <maml:description>
       <maml:para>Creates a SQLite client, begins a transaction, invokes the script block, and commits on success.</maml:para>
-      <maml:para>Any error in the script block, including one that a command only reports, stops the block and rolls the transaction back. To let a command fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>An error that a cmdlet in the script block reports stops the block and rolls the transaction back. To let a cmdlet fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with -ErrorAction Stop; after a program, check $LASTEXITCODE and throw.</maml:para>
+      <maml:para>A statement such as INSERT OR ROLLBACK undoes the SQLite transaction itself when it fails, even when the block catches the error.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">
@@ -15937,7 +15943,8 @@ secondary replica.</maml:para>
     </command:details>
     <maml:description>
       <maml:para>Creates a SQL Server client, begins a transaction, invokes the script block, and commits on success.</maml:para>
-      <maml:para>Any error in the script block, including one that a command only reports, stops the block and rolls the transaction back. To let a command fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>An error that a cmdlet in the script block reports stops the block and rolls the transaction back. To let a cmdlet fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</maml:para>
+      <maml:para>Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with -ErrorAction Stop; after a program, check $LASTEXITCODE and throw.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem parameterSetName="__AllParameterSets">

@@ -2,7 +2,8 @@ namespace DBAClientX.PowerShell;
 
 /// <summary>Runs a script block inside a MySQL transaction.</summary>
 /// <para>Creates a MySQL client, begins a transaction, invokes the script block, and commits on success.</para>
-/// <para>Any error in the script block, including one that a command only reports, stops the block and rolls the transaction back. To let a command fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</para>
+/// <para>An error that a cmdlet in the script block reports stops the block and rolls the transaction back. To let a cmdlet fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</para>
+/// <para>Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with -ErrorAction Stop; after a program, check $LASTEXITCODE and throw.</para>
 /// <example>
 /// <para>Use the same credential inside the transaction script block.</para>
 /// <code>Invoke-DbaXMySqlTransaction -Server 'mysql01' -Database 'App' -Credential $credential -ArgumentList $credential -ScriptBlock { param($client, $login) $client.ExecuteNonQuery('mysql01', 'App', $login.UserName, $login.GetNetworkCredential().Password, 'UPDATE Jobs SET Enabled = 1 WHERE Id = 42', $null, $true) }</code>
