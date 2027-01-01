@@ -140,7 +140,7 @@ internal static class PowerShellDataTableConverter
         }
     }
 
-    private static IReadOnlyDictionary<string, object?>? ProjectPowerShellObject(object? item, IReadOnlyList<string>? _)
+    internal static IReadOnlyDictionary<string, object?>? ProjectPowerShellObject(object? item, IReadOnlyList<string>? _)
     {
         if (item is PSObject psObject &&
             psObject.BaseObject is not DataTable &&

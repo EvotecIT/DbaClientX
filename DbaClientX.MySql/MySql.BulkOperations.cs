@@ -49,6 +49,17 @@ WHERE TABLE_TYPE = 'BASE TABLE'
         bool useTransaction = false,
         int? batchSize = null,
         int? bulkCopyTimeout = null)
+        => BulkInsertCore(connectionString, table, destinationTable, useTransaction, batchSize, bulkCopyTimeout, clearStatement: null);
+
+    /// <summary>Writes the rows; <paramref name="clearStatement"/> optionally empties the table in the transaction of the write.</summary>
+    internal void BulkInsertCore(
+        string connectionString,
+        DataTable table,
+        string destinationTable,
+        bool useTransaction,
+        int? batchSize,
+        int? bulkCopyTimeout,
+        string? clearStatement)
     {
         ValidateConnectionString(connectionString, BulkCopyAllowedUnsupportedOptions);
         ValidateBulkInsertInputs(table, destinationTable, batchSize, bulkCopyTimeout);
@@ -66,6 +77,11 @@ WHERE TABLE_TYPE = 'BASE TABLE'
             {
                 transaction = BeginBulkCopyTransaction(connection!);
                 ownsWriteTransaction = true;
+            }
+            if (clearStatement != null)
+            {
+                using var clear = new MySqlCommand(clearStatement, connection, transaction) { CommandTimeout = CommandTimeout };
+                clear.ExecuteNonQuery();
             }
             var bulkCopy = TrackBulkCopy(CreateBulkCopy(connection!, transaction), transaction);
             ConfigureBulkCopy(bulkCopy, table, destinationTable, bulkCopyTimeout);

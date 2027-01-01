@@ -15,6 +15,7 @@ namespace DBAClientX.PowerShell;
 public sealed class CmdletWriteDbaXAzureTableEntity : AsyncPSCmdlet
 {
     private readonly List<object?> _input = new();
+    private readonly PowerShellRowSnapshot _snapshot = new();
 
     /// <summary>Azure Storage or Cosmos DB Table API connection string.</summary>
     [Parameter(Mandatory = true)]
@@ -51,7 +52,8 @@ public sealed class CmdletWriteDbaXAzureTableEntity : AsyncPSCmdlet
     /// <inheritdoc />
     protected override Task ProcessRecordAsync()
     {
-        _input.Add(InputObject);
+        var isNativeEntity = (InputObject is PSObject wrapped ? wrapped.BaseObject : InputObject) is DbaAzureTableEntity;
+        _input.Add(isNativeEntity ? InputObject : _snapshot.Take(InputObject));
         return Task.CompletedTask;
     }
 

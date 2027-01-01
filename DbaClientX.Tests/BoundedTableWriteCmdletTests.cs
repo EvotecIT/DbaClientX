@@ -124,10 +124,82 @@ public sealed class BoundedTableWriteCmdletTests : IDisposable
         Assert.Empty(ReadNames());
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("-InputBatchSize 2")]
+    public void ClearDestination_FailedWrite_KeepsThePreviousRows(string mode)
+    {
+        using var ps = CreateShell();
+        ps.AddScript("""
+            Invoke-DbaXSQLite -Database $db -Query "INSERT INTO Records VALUES (1, 'kept'), (2, 'kept too')"
+            1, 1 | ForEach-Object { [pscustomobject]@{ Id = $_; Name = 'new' } } |
+                Write-DbaXTableData -Provider SQLite -ConnectionString $connection -DestinationTable Records -ClearDestination -BatchSize 1 -ErrorAction Continue
+            """ + " " + mode);
+
+        ps.Invoke();
+
+        Assert.Single(ps.Streams.Error);
+        Assert.Equal(new[] { "kept", "kept too" }, ReadNames());
+    }
+
+    [Theory]
+    [InlineData("Write-DbaXTableData", "$row = [pscustomobject]@{ Id = 0; Name = '' }")]
+    [InlineData("Write-DbaXTableData", "$row = [ordered]@{ Id = 0; Name = '' }")]
+    [InlineData("Write-DbaXTableData", "$row = [System.Collections.Generic.Dictionary[string, object]]::new()")]
+    [InlineData("Write-DbaXTableData", "$table = [System.Data.DataTable]::new(); [void]$table.Columns.Add('Id', [int]); [void]$table.Columns.Add('Name'); $row = $table.NewRow()")]
+    [InlineData("Invoke-DbaXBulkInsert", "$row = @{ Id = 0; Name = '' }")]
+    public void ReusedInputObject_WritesTheValuesOfEveryRow(string command, string createRow)
+    {
+        using var ps = CreateShell();
+        ps.AddScript(createRow + "\n& { foreach ($id in 1..3) { $row.Id = $id; $row.Name = \"row$id\"; , $row } } | " + command +
+            " -Provider SQLite -ConnectionString $connection -DestinationTable Records -ErrorAction Stop");
+
+        ps.Invoke();
+
+        Assert.False(ps.HadErrors, string.Join("; ", ps.Streams.Error));
+        Assert.Equal(new[] { "row1", "row2", "row3" }, ReadNames());
+    }
+
+    [Theory]
+    [InlineData("Write-DbaXTableData")]
+    [InlineData("Write-DbaXTableData -InputBatchSize 2")]
+    [InlineData("Invoke-DbaXBulkInsert")]
+    public void PassThru_LeavesOutRowsSkippedByAConflictRule(string command)
+    {
+        using var ps = CreateShell();
+        ps.AddScript("""
+            Invoke-DbaXSQLite -Database $db -Query 'CREATE TABLE Tags (Name TEXT UNIQUE ON CONFLICT IGNORE)'
+            'a', 'b', 'a', 'c' | ForEach-Object { [pscustomobject]@{ Name = $_ } } |
+            """ + command + " -Provider SQLite -ConnectionString $connection -DestinationTable Tags -PassThru -ErrorAction Stop");
+
+        var result = Assert.Single(ps.Invoke());
+
+        Assert.Equal(3L, Convert.ToInt64(result.Properties["Rows"].Value));
+    }
+
+    [Fact]
+    public async Task InvokeDbaXSQLite_Stop_EndsTheRunningQueryBeforeItsLaterStatements()
+    {
+        using var ps = CreateShell();
+        ps.AddScript("""
+            Invoke-DbaXSQLite -Database $db -ErrorAction Stop -Query "
+                INSERT INTO Records VALUES (1, 'before');
+                WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 20000000) SELECT COUNT(*) FROM n;
+                INSERT INTO Records VALUES (2, 'after');"
+            """);
+        IAsyncResult run = ps.BeginInvoke();
+        for (int attempt = 0; ReadNames().Length == 0 && attempt < 500 && !run.IsCompleted; attempt++) await Task.Delay(20);
+
+        ps.Stop();
+
+        Assert.Equal(new[] { "before" }, ReadNames());
+    }
+
     private PowerShell CreateShell()
     {
         var state = InitialSessionState.CreateDefault();
         state.Commands.Add(new SessionStateCmdletEntry("Write-DbaXTableData", typeof(CmdletWriteDbaXTableData), null));
+        state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXBulkInsert", typeof(CmdletInvokeDbaXBulkInsert), null));
         state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXSQLite", typeof(CmdletInvokeDbaXSQLite), null));
         state.Variables.Add(new SessionStateVariableEntry("db", _path, null));
         state.Variables.Add(new SessionStateVariableEntry("connection", DBAClientX.SQLite.BuildConnectionString(_path), null));

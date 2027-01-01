@@ -1,5 +1,6 @@
 using System.Data;
 using DBAClientX.PowerShell;
+using Microsoft.Data.Sqlite;
 
 namespace DbaClientX.Tests;
 
@@ -102,6 +103,24 @@ public class PowerShellDataTableConverterTests
         Assert.Equal(typeof(DateTime), table.Columns["CreatedUtc"]!.DataType);
         Assert.Equal(1, table.Rows[0]["Id"]);
         Assert.Equal(12.5m, table.Rows[0]["Score"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ToDataTable_ReaderColumnWithMixedNumbers_KeepsEveryValue(bool asRecords)
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 AS Value UNION ALL SELECT 2.5";
+        using var reader = command.ExecuteReader();
+
+        // PowerShell hands a piped reader over as one record per row.
+        var input = asRecords ? reader.Cast<object?>().ToArray() : new object?[] { reader };
+        var table = PowerShellDataTableConverter.ToDataTable(input, "Records");
+
+        Assert.Equal(new object[] { 1L, 2.5d }, table.Rows.Cast<DataRow>().Select(row => row["Value"]));
     }
 
     private sealed class ConverterRow

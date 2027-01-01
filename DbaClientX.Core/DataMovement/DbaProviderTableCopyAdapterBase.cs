@@ -96,10 +96,22 @@ public abstract partial class DbaProviderTableCopyAdapterBase : IDbaTableCopySou
         return DbaTableCopyPage.FromOffset(table, nextOffset);
     }
 
+    /// <summary>Builds the statement that empties a destination table.</summary>
+    /// <param name="tableName">Destination table.</param>
+    /// <param name="allowMissing">Makes the SQL Server statement do nothing for a missing table, which keeps a transaction usable.</param>
+    internal string BuildClearStatement(string tableName, bool allowMissing = false)
+    {
+        string table = QuotePath(tableName);
+        string clear = $"DELETE FROM {table}";
+        return allowMissing && Provider == DbaTableCopyProvider.SqlServer
+            ? $"IF OBJECT_ID(N'{table.Replace("'", "''")}') IS NOT NULL {clear}"
+            : clear;
+    }
+
     /// <inheritdoc />
     public Task ClearAsync(DbaTableCopyDefinition definition, CancellationToken cancellationToken = default)
         => ExecuteNonQueryIgnoreMissingAsync(
-            $"DELETE FROM {QuotePath(definition.DestinationName)}",
+            BuildClearStatement(definition.DestinationName),
             allowMissing: ShouldWriteEmptyPage(definition),
             cancellationToken);
 

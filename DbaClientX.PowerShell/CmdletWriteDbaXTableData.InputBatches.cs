@@ -25,7 +25,7 @@ public sealed partial class CmdletWriteDbaXTableData
                 throw new PSArgumentException("InputBatchSize requires individual rows. Pipe collection items individually; omit InputBatchSize for DataTable, DataView or IDataReader input.", nameof(InputObject));
             }
 
-            _input.Add(InputObject);
+            _input.Add(_snapshot.Take(InputObject));
             if (_input.Count >= InputBatchSize!.Value) FlushInputBatch();
         }
         catch (Exception ex)
@@ -73,10 +73,11 @@ public sealed partial class CmdletWriteDbaXTableData
         _input.Clear();
         _inputBatchSchema ??= table.Clone();
         if (table.Rows.Count == 0) return;
-        if (_inputRowsWritten == 0) _inputBatchStartedAt = DateTimeOffset.UtcNow;
+        if (_inputBatchTimer.ElapsedTicks == 0) _inputBatchStartedAt = DateTimeOffset.UtcNow;
         _inputBatchTimer.Start();
         try
         {
+            var rows = table.Rows.Count;
             var bulkTable = PrepareProviderBulkTable(table);
             using var disposableBulkTable = ReferenceEquals(bulkTable, table) ? null : bulkTable;
             if (BulkInsertOverride != null)
@@ -88,10 +89,9 @@ public sealed partial class CmdletWriteDbaXTableData
             }
             else
             {
-                ClearDestinationOnce();
-                InvokeProviderBulkInsert(bulkTable);
+                rows = InvokeProviderBulkInsert(bulkTable);
             }
-            _inputRowsWritten += table.Rows.Count;
+            _inputRowsWritten += rows;
         }
         finally
         {
