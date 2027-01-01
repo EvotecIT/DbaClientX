@@ -71,15 +71,46 @@ internal sealed class PowerShellRowSnapshot
         }
 
         // The copy lives in a table of its own: another NewRow on the caller's table would consume its identity values.
-        if (!ReferenceEquals(source, _detachedSource) || source.Columns.Count != _detachedCopy!.Columns.Count)
+        if (!ReferenceEquals(source, _detachedSource) || !HasSameColumns(source, _detachedCopy!))
         {
             _detachedSource = source;
             _detachedCopy = source.Clone();
         }
 
-        var copy = _detachedCopy.NewRow();
+        var copy = _detachedCopy!.NewRow();
         copy.ItemArray = row.ItemArray;
         return copy;
+    }
+
+    /// <summary>Lets go of the table behind the copied rows. Call it once the collected rows are written.</summary>
+    /// <remarks>A table keeps the values of every row it created, also of rows nobody uses any more.</remarks>
+    internal void Release()
+    {
+        _detachedSource = null;
+        _detachedCopy = null;
+    }
+
+    // ItemArray is copied by position, so the order counts as well.
+    private static bool HasSameColumns(DataTable source, DataTable copy)
+    {
+        if (source.Columns.Count != copy.Columns.Count)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < source.Columns.Count; index++)
+        {
+            var left = source.Columns[index];
+            var right = copy.Columns[index];
+            if (!string.Equals(left.ColumnName, right.ColumnName, StringComparison.Ordinal) ||
+                left.DataType != right.DataType ||
+                left.DateTimeMode != right.DateTimeMode)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static IEqualityComparer<string> GetComparer(IDictionary<string, object?> source)

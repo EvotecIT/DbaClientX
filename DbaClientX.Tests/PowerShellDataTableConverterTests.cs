@@ -123,6 +123,26 @@ public class PowerShellDataTableConverterTests
         Assert.Equal(new object[] { 1L, 2.5d }, table.Rows.Cast<DataRow>().Select(row => row["Value"]));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public void ToDataTable_ReaderStartingWithAResultWithoutColumns_ReadsTheFirstResultWithColumns(int rows)
+    {
+        using var noResult = new DataTable();
+        using var result = new DataTable();
+        result.Columns.Add("Id", typeof(int));
+        for (var id = 1; id <= rows; id++) result.Rows.Add(id);
+        using var later = new DataTable();
+        later.Columns.Add("Other", typeof(int));
+        later.Rows.Add(9);
+        using var reader = new DataTableReader(new[] { noResult, result, later });
+
+        var table = PowerShellDataTableConverter.ToDataTable(new object?[] { reader }, "Records");
+
+        Assert.Equal("Id", Assert.Single(table.Columns.Cast<DataColumn>()).ColumnName);
+        Assert.Equal(rows, table.Rows.Count);
+    }
+
     private sealed class ConverterRow
     {
         public int Id { get; set; }

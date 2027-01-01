@@ -30,6 +30,8 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
 {
     internal static ScriptBlock? BulkInsertOverride { get; set; }
 
+    internal static Func<DBAClientX.SqlServer> SqlServerFactory { get; set; } = () => new DBAClientX.SqlServer();
+
     private readonly List<object?> _input = new();
     private readonly PowerShellRowSnapshot _snapshot = new();
     private ActionPreference _errorAction;
@@ -287,7 +289,8 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
         }
         else
         {
-            WriteToSqlServer((sqlServer, useTransaction) =>
+            var hasRows = !ClearDestination.IsPresent || HasRows(reader, ref bulkReader);
+            WriteToSqlServer(hasRows, (sqlServer, useTransaction) =>
                 sqlServer.BulkInsert(ConnectionString, bulkReader, DestinationTable, sqlServerOptions, useTransaction, BatchSize, BulkCopyTimeout));
         }
 
@@ -309,6 +312,27 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
         }
 
         return true;
+    }
+
+    // HasRows leaves the reader alone, so SQL Server sources keep their native path. Other readers give up their first
+    // row to the wrapper, which returns it again on the first read.
+    private static bool HasRows(IDataReader reader, ref IDataReader bulkReader)
+    {
+        if (reader is System.Data.Common.DbDataReader dbReader)
+        {
+            try
+            {
+                return dbReader.HasRows;
+            }
+            catch (NotSupportedException)
+            {
+                // A reader lease around a plain IDataReader cannot tell.
+            }
+        }
+
+        var peekingReader = bulkReader as CountingDataReader ?? new CountingDataReader(reader);
+        bulkReader = peekingReader;
+        return peekingReader.HasRow();
     }
 
     private bool TryGetSingleSqlServerReader(out IDataReader reader)
@@ -370,7 +394,7 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
         {
             case DbaXBulkProvider.SqlServer:
                 var sqlServerOptions = BuildSqlServerOptions(table);
-                WriteToSqlServer((sqlServer, useTransaction) =>
+                WriteToSqlServer(rows > 0, (sqlServer, useTransaction) =>
                     sqlServer.BulkInsert(ConnectionString, table, DestinationTable, sqlServerOptions, useTransaction, BatchSize, BulkCopyTimeout));
                 break;
             case DbaXBulkProvider.PostgreSql:
@@ -427,11 +451,12 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
         return rows;
     }
 
-    private void WriteToSqlServer(Action<DBAClientX.SqlServer, bool> write)
+    private void WriteToSqlServer(bool hasRows, Action<DBAClientX.SqlServer, bool> write)
     {
         // Disposing the client rolls back a transaction that was not committed.
-        using var sqlServer = new DBAClientX.SqlServer();
-        var clearStatement = TakeClearStatement(sqlServer);
+        using var sqlServer = SqlServerFactory();
+        // A write that only creates the table must not delete rows.
+        var clearStatement = hasRows ? TakeClearStatement(sqlServer) : null;
         if (clearStatement == null)
         {
             write(sqlServer, false);

@@ -49,6 +49,10 @@ internal static class TabularDataTableBuilder {
             }
 
             if (single is IDataReader reader) {
+                // A statement without a result, such as an INSERT before the SELECT, can come first.
+                while (reader.FieldCount == 0 && reader.NextResult()) {
+                }
+
                 // DataTable.Load converts every value to the type of the first one, so 2.5 after 1 became 2.
                 var table = DatabaseClientBase.ReadDataTable(reader, string.Empty, adaptColumnTypesToValues: true);
                 ApplyTableName(table, options.TableName);

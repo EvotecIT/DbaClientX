@@ -71,6 +71,7 @@ public sealed partial class CmdletWriteDbaXTableData
         if (_input.Count == 0) return;
         using var table = PowerShellDataTableConverter.ToDataTable(_input, DestinationTable, _inputBatchSchema);
         _input.Clear();
+        _snapshot.Release();
         _inputBatchSchema ??= table.Clone();
         if (table.Rows.Count == 0) return;
         if (_inputBatchTimer.ElapsedTicks == 0) _inputBatchStartedAt = DateTimeOffset.UtcNow;
