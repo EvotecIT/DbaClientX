@@ -974,6 +974,54 @@ public partial class DbaTableCopyEngineTests
         Assert.Equal(42, destination.Rows.Rows[0]["ScoreText"]);
     }
 
+    public static TheoryData<object, DbaTableCopyColumnType> InexactConversions => new()
+    {
+        { new byte[] { 1, 2 }, DbaTableCopyColumnType.String },
+        { "0.1234567890123456789012345678901", DbaTableCopyColumnType.Decimal }
+    };
+
+    // Binary data became the text "System.Byte[]" and long decimals were rounded, and both still verified as equal.
+    [Theory]
+    [MemberData(nameof(InexactConversions))]
+    public async Task CopyAsync_ConversionThatCannotKeepTheValue_WritesNothing(object value, DbaTableCopyColumnType conversion)
+    {
+        var sourceTable = new DataTable("SourceRows");
+        sourceTable.Columns.Add("Value", value.GetType());
+        sourceTable.Rows.Add(value);
+        var destination = new MemoryTableCopyDestination();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => new DbaTableCopyEngine().CopyAsync(
+            new MemoryTableCopySource(sourceTable),
+            destination,
+            new[]
+            {
+                new DbaTableCopyDefinition("SourceRows", "DestinationRows",
+                    ColumnTypeConversions: new Dictionary<string, DbaTableCopyColumnType> { ["Value"] = conversion })
+            }));
+
+        Assert.Empty(destination.Rows.Rows);
+    }
+
+    [Fact]
+    public async Task CopyAsync_RenamedUtcColumn_StaysUtc()
+    {
+        var sourceTable = new DataTable("SourceRows");
+        sourceTable.Columns.Add("Created", typeof(DateTime)).DateTimeMode = DataSetDateTime.Utc;
+        sourceTable.Rows.Add(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc));
+        var destination = new MemoryTableCopyDestination();
+
+        await new DbaTableCopyEngine().CopyAsync(
+            new MemoryTableCopySource(sourceTable),
+            destination,
+            new[]
+            {
+                new DbaTableCopyDefinition("SourceRows", "DestinationRows",
+                    ColumnMappings: new Dictionary<string, string> { ["Created"] = "CreatedUtc" })
+            });
+
+        Assert.Equal(DateTimeKind.Utc, Assert.IsType<DateTime>(destination.Rows.Rows[0]["CreatedUtc"]).Kind);
+    }
+
     // Column conversions do not depend on the session culture: text dates are ISO with their fraction, and decimal
     // text is never read with thousands separators ("14,5" became 145).
     [Fact]
@@ -1375,7 +1423,8 @@ public partial class DbaTableCopyEngineTests
             {
                 foreach (DataColumn column in page.Columns)
                 {
-                    Rows.Columns.Add(column.ColumnName, column.DataType);
+                    var added = Rows.Columns.Add(column.ColumnName, column.DataType);
+                    if (column.DataType == typeof(DateTime)) added.DateTimeMode = column.DateTimeMode;
                 }
             }
 

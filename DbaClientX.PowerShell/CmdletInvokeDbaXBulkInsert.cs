@@ -14,6 +14,7 @@ namespace DBAClientX.PowerShell;
 public sealed class CmdletInvokeDbaXBulkInsert : PSCmdlet
 {
     private readonly List<object?> _input = new();
+    private readonly PowerShellRowSnapshot _snapshot = new();
     private ActionPreference _errorAction;
 
     /// <summary>Provider used for the bulk insert.</summary>
@@ -47,7 +48,7 @@ public sealed class CmdletInvokeDbaXBulkInsert : PSCmdlet
     [Parameter(Mandatory = false)]
     public SwitchParameter UseTransaction { get; set; }
 
-    /// <summary>Returns a small result object with provider, destination table, and row count.</summary>
+    /// <summary>Returns a small result object with provider, destination table, and row count. For SQLite the count leaves out rows that a conflict rule skipped.</summary>
     [Parameter(Mandatory = false)]
     public SwitchParameter PassThru { get; set; }
 
@@ -60,7 +61,7 @@ public sealed class CmdletInvokeDbaXBulkInsert : PSCmdlet
     /// <inheritdoc />
     protected override void ProcessRecord()
     {
-        _input.Add(InputObject);
+        _input.Add(_snapshot.Take(InputObject));
     }
 
     /// <inheritdoc />
@@ -113,8 +114,7 @@ public sealed class CmdletInvokeDbaXBulkInsert : PSCmdlet
             return;
         }
 
-        InvokeProviderBulkInsert(table);
-        WriteResult(table.Rows.Count);
+        WriteResult(InvokeProviderBulkInsert(table));
     }
 
     private void WriteResult(int rows)
@@ -133,8 +133,9 @@ public sealed class CmdletInvokeDbaXBulkInsert : PSCmdlet
         }));
     }
 
-    private void InvokeProviderBulkInsert(DataTable table)
+    private int InvokeProviderBulkInsert(DataTable table)
     {
+        var rows = table.Rows.Count;
         switch (Provider)
         {
             case DbaXProvider.SqlServer:
@@ -166,16 +167,19 @@ public sealed class CmdletInvokeDbaXBulkInsert : PSCmdlet
             case DbaXProvider.SQLite:
                 using (var client = new DBAClientX.SQLite())
                 {
-                    client.BulkInsertWithConnectionString(
+                    rows = client.BulkInsertCore(
                         DbaXProviderHelpers.GetValidatedSQLiteConnectionString(ConnectionString),
                         table,
                         DestinationTable,
                         UseTransaction.IsPresent,
-                        BatchSize);
+                        BatchSize,
+                        useConnectionString: true);
                 }
                 break;
             default:
                 throw new PSArgumentException($"Provider '{Provider}' is not supported.", nameof(Provider));
         }
+
+        return rows;
     }
 }

@@ -186,6 +186,60 @@ public class InvokeDbaXQueryCmdletTests
     }
 
     [Fact]
+    public async Task Stop_CancelsTheRunningBufferedQuery()
+    {
+        var sqlServer = new WaitingSqlServer();
+        CmdletIInvokeDbaXQuery.SqlServerFactory = () => sqlServer;
+        try
+        {
+            var state = InitialSessionState.CreateDefault();
+            state.Commands.Add(new SessionStateCmdletEntry("Invoke-DbaXQuery", typeof(CmdletIInvokeDbaXQuery), null));
+            using var powerShell = PowerShell.Create(state);
+            powerShell.AddScript("Invoke-DbaXQuery -Server unreachable.invalid -Database d -Query 'SELECT 1' -ReturnType DataTable");
+            var run = Task.Run(() => powerShell.Invoke());
+            await sqlServer.Started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+            powerShell.Stop();
+
+            await run.WaitAsync(TimeSpan.FromSeconds(30));
+            await sqlServer.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        finally
+        {
+            CmdletIInvokeDbaXQuery.SqlServerFactory = () => new SqlServer();
+        }
+    }
+
+    private sealed class WaitingSqlServer : SqlServer
+    {
+        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async Task<object?> QueryAsync(
+            string connectionString,
+            string query,
+            IDictionary<string, object?>? parameters = null,
+            bool useTransaction = false,
+            CancellationToken cancellationToken = default,
+            IDictionary<string, SqlDbType>? parameterTypes = null,
+            IDictionary<string, ParameterDirection>? parameterDirections = null)
+        {
+            Started.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                Cancelled.SetResult();
+                throw;
+            }
+
+            return null;
+        }
+    }
+
+    [Fact]
     public void AsDataReader_EmitsSingleLiveReaderWithoutEnumeratingIt()
     {
         using var table = CreateTable();
@@ -364,14 +418,15 @@ public class InvokeDbaXQueryCmdletTests
             _table = table;
         }
 
-        public override object? Query(
+        public override Task<object?> QueryAsync(
             string connectionString,
             string query,
             IDictionary<string, object?>? parameters = null,
             bool useTransaction = false,
+            CancellationToken cancellationToken = default,
             IDictionary<string, SqlDbType>? parameterTypes = null,
             IDictionary<string, ParameterDirection>? parameterDirections = null)
-            => ReturnType == ReturnType.DataRow ? _table.Rows[0] : _table;
+            => Task.FromResult<object?>(ReturnType == ReturnType.DataRow ? _table.Rows[0] : _table);
 
         public override Task<DbaDataReader> QueryReaderAsync(
             string connectionString,
@@ -395,11 +450,12 @@ public class InvokeDbaXQueryCmdletTests
 
         public int? AppliedTimeout { get; private set; }
 
-        public override object? Query(
+        public override Task<object?> QueryAsync(
             string connectionString,
             string query,
             IDictionary<string, object?>? parameters = null,
             bool useTransaction = false,
+            CancellationToken cancellationToken = default,
             IDictionary<string, SqlDbType>? parameterTypes = null,
             IDictionary<string, ParameterDirection>? parameterDirections = null)
         {
@@ -409,7 +465,7 @@ public class InvokeDbaXQueryCmdletTests
             };
             ApplyCommandTimeout(command);
             AppliedTimeout = command.CommandTimeout;
-            return _table;
+            return Task.FromResult<object?>(_table);
         }
     }
 
@@ -573,16 +629,17 @@ public class InvokeDbaXQueryCmdletTests
             return Task.CompletedTask;
         }
 
-        public override object? Query(
+        public override Task<object?> QueryAsync(
             string connectionString,
             string query,
             IDictionary<string, object?>? parameters = null,
             bool useTransaction = false,
+            CancellationToken cancellationToken = default,
             IDictionary<string, SqlDbType>? parameterTypes = null,
             IDictionary<string, ParameterDirection>? parameterDirections = null)
         {
             Batches.Add(query);
-            return null;
+            return Task.FromResult<object?>(null);
         }
 
         protected override void Dispose(bool disposing)

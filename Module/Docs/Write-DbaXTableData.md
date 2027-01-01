@@ -108,7 +108,10 @@ Accept wildcard characters: False
 
 ### -ClearDestination
 Deletes every row of the destination table before the first row is written, as Copy-DbaXTableData
--ClearDestination does. A destination that AutoCreateTable will create may be missing.
+-ClearDestination does. A destination that AutoCreateTable will create may be missing. The delete and the write
+are one transaction, so a failed write leaves the previous rows in place; with InputBatchSize that covers the
+first batch only. Oracle bulk copy cannot take part in a transaction: there the delete is committed first, and a
+failed write leaves the table empty or partly filled. Without input rows nothing is deleted.
 
 ```yaml
 Type: SwitchParameter
@@ -269,7 +272,7 @@ Accept wildcard characters: False
 ```
 
 ### -PassThru
-Writes a small result object with provider, destination table, and row count.
+Writes a small result object with provider, destination table, and row count. For SQLite the count leaves out rows that a conflict rule skipped.
 
 ```yaml
 Type: SwitchParameter

@@ -136,7 +136,7 @@ public sealed class CmdletInvokeDbaXStoredProcedure : DbaXSqlServerConnectionCmd
     {
         ConfigureClient(client).ReturnType = ReturnType;
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
-        if (Stream.IsPresent && !RequiresBufferedAggregate())
+        if (Stream.IsPresent && DbaXResultWriter.StreamsRows(ReturnType))
         {
             await DbaXResultWriter.WriteRowsAsync(client.ExecuteStoredProcedureStreamAsync(connectionString, Procedure, parameters, UseTransaction.IsPresent, CancelToken), ReturnType, WriteObject).ConfigureAwait(false);
             return;
@@ -163,9 +163,6 @@ public sealed class CmdletInvokeDbaXStoredProcedure : DbaXSqlServerConnectionCmd
         using var client = ConfigureClient(new DBAClientX.Oracle { ReturnType = ReturnType });
         return await client.ExecuteStoredProcedureAsync(ConnectionString, Procedure, parameters, UseTransaction.IsPresent, CancelToken).ConfigureAwait(false);
     }
-
-    private bool RequiresBufferedAggregate()
-        => ReturnType == ReturnType.DataTable || ReturnType == ReturnType.DataSet;
 
     private T ConfigureClient<T>(T client) where T : DatabaseClientBase
     {

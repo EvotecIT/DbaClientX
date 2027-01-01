@@ -378,7 +378,7 @@ Accept wildcard characters: False
 ```
 
 ### -Stream
-Streams results instead of buffering them. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.
+Streams results instead of buffering them. DataTable and DataSet results are complete objects and are still read in full. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.
 
 ```yaml
 Type: SwitchParameter

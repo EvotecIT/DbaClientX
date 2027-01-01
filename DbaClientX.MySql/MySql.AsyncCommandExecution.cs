@@ -275,7 +275,7 @@ public partial class MySql
                 }
 
                 var normalizedConnectionString = NormalizeConnectionString(connectionString);
-                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, StringComparison.OrdinalIgnoreCase))
+                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, StringComparison.Ordinal))
                 {
                     throw new DbaTransactionException("The requested connection details do not match the active transaction.");
                 }

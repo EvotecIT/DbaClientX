@@ -83,15 +83,16 @@ public partial class PostgreSql
     public virtual async Task BeginTransactionAsync(string connectionString, IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
     {
         ValidateConnectionString(connectionString);
+        // Reserved outside the try: a rejected start must not release the reservation another caller holds.
+        lock (_syncRoot)
+        {
+            ReserveTransactionStart(_transaction, ref _transactionInitializing);
+        }
+
         NpgsqlConnection? connection = null;
         NpgsqlTransaction? transaction = null;
         try
         {
-            lock (_syncRoot)
-            {
-                ReserveTransactionStart(_transaction, ref _transactionInitializing);
-            }
-
             var normalizedConnectionString = NormalizeConnectionString(connectionString);
 
             connection = CreateMessagingConnection(connectionString);

@@ -35,6 +35,32 @@ public sealed class BoundRecordMapperTests
     }
 
     [Fact]
+    public void NumberText_ReadsInvariantTextAndRefusesACommaInsteadOfDroppingIt()
+    {
+        using var table = new DataTable();
+        table.Columns.Add("Amount", typeof(string));
+        table.Columns.Add("Ratio", typeof(string));
+        table.Rows.Add("14.5", "2.5E3");
+        table.Rows.Add("14,5", "1");
+        table.Rows.Add("1", "14,5");
+        using var reader = table.CreateDataReader();
+        var map = DbaRecordMapper.For<NumberRow>();
+
+        Assert.True(reader.Read());
+        Assert.Equal((14.5m, 2500d), (map(reader).Amount, map(reader).Ratio));
+        Assert.True(reader.Read());
+        Assert.Contains("dot as the decimal separator", Assert.Throws<InvalidCastException>(() => map(reader)).Message);
+        Assert.True(reader.Read());
+        Assert.Throws<InvalidCastException>(() => map(reader));
+    }
+
+    private sealed class NumberRow
+    {
+        public decimal Amount { get; set; }
+        public double Ratio { get; set; }
+    }
+
+    [Fact]
     public void BoundMapper_DoesNotRetainTheReaderAndCanRebindForANewResult()
     {
         using var first = CreateTable(reversed: false);

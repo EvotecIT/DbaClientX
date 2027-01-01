@@ -79,15 +79,16 @@ public partial class SQLite
     /// </summary>
     public virtual async Task BeginTransactionAsync(string database, CancellationToken cancellationToken = default)
     {
+        // Reserved outside the try: a rejected start must not release the reservation another caller holds.
+        lock (_syncRoot)
+        {
+            ReserveTransactionStart(_transaction, ref _transactionInitializing);
+        }
+
         SqliteConnection? connection = null;
         SqliteTransaction? transaction = null;
         try
         {
-            lock (_syncRoot)
-            {
-                ReserveTransactionStart(_transaction, ref _transactionInitializing);
-            }
-
             var connectionString = BuildOperationalConnectionString(database);
             var normalizedConnectionString = NormalizeConnectionString(connectionString);
 
@@ -512,15 +513,16 @@ public partial class SQLite
 
     private async Task BeginTransactionAsyncCore(string database, IsolationLevel isolationLevel, CancellationToken cancellationToken)
     {
+        // Reserved outside the try: a rejected start must not release the reservation another caller holds.
+        lock (_syncRoot)
+        {
+            ReserveTransactionStart(_transaction, ref _transactionInitializing);
+        }
+
         SqliteConnection? connection = null;
         SqliteTransaction? transaction = null;
         try
         {
-            lock (_syncRoot)
-            {
-                ReserveTransactionStart(_transaction, ref _transactionInitializing);
-            }
-
             var connectionString = BuildOperationalConnectionString(database);
             var normalizedConnectionString = NormalizeConnectionString(connectionString);
 

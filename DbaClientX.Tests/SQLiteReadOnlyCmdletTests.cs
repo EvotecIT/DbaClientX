@@ -72,7 +72,7 @@ public sealed class SQLiteReadOnlyCmdletTests : IDisposable
             Password = "example-only",
         }.ToString();
         // The bundled native SQLite lacks encryption. Dropping Password would incorrectly make this query succeed.
-        var exception = Assert.ThrowsAny<RuntimeException>(() => Invoke(connection, "SELECT Id FROM T", ReturnType.DataTable, stream));
+        var exception = Assert.ThrowsAny<RuntimeException>(() => Invoke(connection, "SELECT Id FROM T", stream ? ReturnType.PSObject : ReturnType.DataTable, stream));
         Assert.Contains(stream ? "encryption" : "Failed to execute query", Flatten(exception), StringComparison.OrdinalIgnoreCase);
     }
 

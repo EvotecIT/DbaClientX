@@ -170,17 +170,18 @@ public class SqlServerConnectionCmdletTests
 
     private sealed class CapturingSqlServer(Capture capture) : SqlServer
     {
-        public override object? Query(
+        public override Task<object?> QueryAsync(
             string connectionString,
             string query,
             IDictionary<string, object?>? parameters = null,
             bool useTransaction = false,
+            CancellationToken cancellationToken = default,
             IDictionary<string, SqlDbType>? parameterTypes = null,
             IDictionary<string, ParameterDirection>? parameterDirections = null)
         {
             capture.ConnectionString = connectionString;
             capture.TokenCallback = ConnectionOptions.AccessTokenCallback;
-            return new DataTable();
+            return Task.FromResult<object?>(new DataTable());
         }
     }
 }

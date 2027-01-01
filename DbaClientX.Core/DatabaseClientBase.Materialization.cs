@@ -77,6 +77,9 @@ public abstract partial class DatabaseClientBase
     /// </param>
     /// <returns>A data table containing every row in the current result set.</returns>
     protected static DataTable ReadDataTable(DbDataReader reader, string tableName, bool adaptColumnTypesToValues)
+        => ReadDataTable((IDataReader)reader, tableName, adaptColumnTypesToValues);
+
+    internal static DataTable ReadDataTable(IDataReader reader, string tableName, bool adaptColumnTypesToValues)
     {
         var table = new DataTable(tableName);
         var columnNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

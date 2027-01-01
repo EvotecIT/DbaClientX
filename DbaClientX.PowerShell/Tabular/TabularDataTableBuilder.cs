@@ -49,8 +49,17 @@ internal static class TabularDataTableBuilder {
             }
 
             if (single is IDataReader reader) {
-                var table = CreateTable(options.TableName);
-                table.Load(reader);
+                // A statement without a result, such as an INSERT before the SELECT, can come first.
+                while (reader.FieldCount == 0 && reader.NextResult()) {
+                }
+
+                // DataTable.Load converts every value to the type of the first one, so 2.5 after 1 became 2.
+                var table = DatabaseClientBase.ReadDataTable(reader, string.Empty, adaptColumnTypesToValues: true);
+                ApplyTableName(table, options.TableName);
+                if (!reader.IsClosed && !reader.NextResult()) {
+                    reader.Close();
+                }
+
                 return table;
             }
         }
@@ -205,18 +214,20 @@ internal static class TabularDataTableBuilder {
             table.Columns.Add(column.TableName, column.FieldType);
         }
 
+        var values = new object?[columns.Count];
+        var observedValues = new bool[columns.Count];
         foreach (var item in items) {
             if (item is not IDataRecord record) {
                 throw new ArgumentException("IDataRecord input cannot be mixed with other input types.", nameof(items));
             }
 
             EnsureCompatibleDataRecord(record, columns);
-            var row = table.NewRow();
             for (var index = 0; index < columns.Count; index++) {
-                row[index] = record.IsDBNull(index) ? DBNull.Value : record.GetValue(index);
+                values[index] = record.IsDBNull(index) ? DBNull.Value : record.GetValue(index);
             }
 
-            table.Rows.Add(row);
+            DatabaseClientBase.AdaptColumnTypesToValues(table, values, observedValues);
+            table.Rows.Add(values);
         }
 
         return table;

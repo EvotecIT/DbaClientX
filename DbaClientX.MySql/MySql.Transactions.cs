@@ -83,15 +83,16 @@ public partial class MySql
     public virtual async Task BeginTransactionAsync(string connectionString, IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
     {
         ValidateConnectionString(connectionString);
+        // Reserved outside the try: a rejected start must not release the reservation another caller holds.
+        lock (_syncRoot)
+        {
+            ReserveTransactionStart(_transaction, ref _transactionInitializing);
+        }
+
         MySqlConnection? connection = null;
         MySqlTransaction? transaction = null;
         try
         {
-            lock (_syncRoot)
-            {
-                ReserveTransactionStart(_transaction, ref _transactionInitializing);
-            }
-
             var normalizedConnectionString = NormalizeConnectionString(connectionString);
 
             connection = CreateConnection(connectionString);

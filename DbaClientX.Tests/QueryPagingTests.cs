@@ -271,12 +271,12 @@ public class QueryPagingTests
     }
 
     [Theory]
-    [InlineData(SqlDialect.SqlServer, "0x0AFF")]
-    [InlineData(SqlDialect.PostgreSql, "decode('0AFF', 'hex')")]
-    [InlineData(SqlDialect.MySql, "X'0AFF'")]
-    [InlineData(SqlDialect.SQLite, "X'0AFF'")]
-    [InlineData(SqlDialect.Oracle, "HEXTORAW('0AFF')")]
-    public void Compile_GuidTimeSpanAndBinaryLiterals_AreQuoted(SqlDialect dialect, string binary)
+    [InlineData(SqlDialect.SqlServer, "1 02:03:04", "0x0AFF")]
+    [InlineData(SqlDialect.PostgreSql, "1 02:03:04", "decode('0AFF', 'hex')")]
+    [InlineData(SqlDialect.MySql, "1 02:03:04", "X'0AFF'")]
+    [InlineData(SqlDialect.SQLite, "1.02:03:04", "X'0AFF'")]
+    [InlineData(SqlDialect.Oracle, "1 02:03:04", "HEXTORAW('0AFF')")]
+    public void Compile_GuidTimeSpanAndBinaryLiterals_AreQuoted(SqlDialect dialect, string time, string binary)
     {
         var guid = new Guid("0f8fad5b-d9cb-469f-a165-70867728950e");
 
@@ -286,7 +286,7 @@ public class QueryPagingTests
             .Where("b", new byte[] { 0x0A, 0xFF })
             .Compile(dialect);
 
-        Assert.EndsWith($" = '0f8fad5b-d9cb-469f-a165-70867728950e' AND {Quote(dialect, "d")} = '1 02:03:04' AND {Quote(dialect, "b")} = {binary}", sql);
+        Assert.EndsWith($" = '0f8fad5b-d9cb-469f-a165-70867728950e' AND {Quote(dialect, "d")} = '{time}' AND {Quote(dialect, "b")} = {binary}", sql);
     }
 
     [Fact]
@@ -401,15 +401,15 @@ public class QueryPagingTests
     }
 
     [Theory]
-    [InlineData(SqlDialect.SqlServer)]
-    [InlineData(SqlDialect.PostgreSql)]
-    [InlineData(SqlDialect.MySql)]
-    [InlineData(SqlDialect.SQLite)]
-    [InlineData(SqlDialect.Oracle)]
-    public void Compile_TimeSpanMinValue_DoesNotOverflow(SqlDialect dialect)
+    [InlineData(SqlDialect.SqlServer, "-10675199 02:48:05.4775808")]
+    [InlineData(SqlDialect.PostgreSql, "-10675199 02:48:05.4775800")]
+    [InlineData(SqlDialect.MySql, "-10675199 02:48:05.4775800")]
+    [InlineData(SqlDialect.SQLite, "-10675199.02:48:05.4775808")]
+    [InlineData(SqlDialect.Oracle, "-10675199 02:48:05.4775808")]
+    public void Compile_TimeSpanMinValue_DoesNotOverflow(SqlDialect dialect, string expected)
     {
         var sql = new Query().From("t").Where("duration", TimeSpan.MinValue).Compile(dialect);
-        Assert.EndsWith(" = '-10675199 02:48:05.4775808'", sql);
+        Assert.EndsWith($" = '{expected}'", sql);
     }
 
     private static async Task SeedAsync(DBAClientX.SQLite sqlite, string connectionString)

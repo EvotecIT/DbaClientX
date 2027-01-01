@@ -8,6 +8,10 @@ public partial class SQLite
     // SQLite appends "-journal" when checking or creating a rollback journal.
     private const int WindowsLegacyDatabasePathLimit = 260 - 8;
 
+    // Sales.db and sales.db are two databases where file names are case-sensitive.
+    private static readonly StringComparison TransactionTargetComparison =
+        RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     /// <summary>Preserves URI and named-memory targets and resolves long Windows filenames with caller options intact.</summary>
     internal static void NormalizeSQLiteFileTarget(SqliteConnectionStringBuilder builder)
     {

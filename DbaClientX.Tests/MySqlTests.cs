@@ -315,6 +315,17 @@ public class MySqlTests
     }
 
     [Fact]
+    public void ExecuteNonQuery_WithDatabaseNameInOtherCase_DoesNotUseTheTransaction()
+    {
+        using var mySql = new SeededTransactionMySql();
+        mySql.SeedActiveTransaction(DBAClientX.MySql.BuildConnectionString("h", "Sales", "u", "p"));
+
+        var ex = Assert.Throws<DBAClientX.DbaQueryExecutionException>(() => mySql.ExecuteNonQuery("h", "sales", "u", "p", "UPDATE t SET c = 1", useTransaction: true));
+
+        Assert.IsType<DBAClientX.DbaTransactionException>(ex.InnerException);
+    }
+
+    [Fact]
     public void ExecuteNonQuery_WithMismatchedTransactionConnection_Throws()
     {
         using var mySql = new SeededTransactionMySql();

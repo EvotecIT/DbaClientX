@@ -375,7 +375,7 @@ public partial class SQLite
                 }
 
                 var normalizedConnectionString = NormalizeConnectionString(connectionString);
-                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, StringComparison.OrdinalIgnoreCase))
+                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, TransactionTargetComparison))
                 {
                     throw new DbaTransactionException("The requested connection details do not match the active transaction.");
                 }

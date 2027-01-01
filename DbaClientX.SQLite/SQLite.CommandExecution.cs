@@ -192,7 +192,7 @@ public partial class SQLite
                 }
 
                 var normalizedConnectionString = NormalizeConnectionString(connectionString);
-                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, StringComparison.OrdinalIgnoreCase))
+                if (_transactionConnectionString != null && !string.Equals(_transactionConnectionString, normalizedConnectionString, TransactionTargetComparison))
                 {
                     throw new DbaTransactionException("The requested connection details do not match the active transaction.");
                 }
@@ -220,7 +220,35 @@ public partial class SQLite
     }
 
     private static IDictionary<string, DbType>? ConvertParameterTypes(IDictionary<string, SqliteType>? types) =>
-        DbTypeConverter.ConvertParameterTypes(types, static () => new SqliteParameter(), static (p, t) => p.SqliteType = t);
+        types == null ? null : new SqliteParameterTypeMap(types);
+
+    /// <inheritdoc />
+    protected override void AddParameters(DbCommand command, IDictionary<string, object?>? parameters, IDictionary<string, DbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
+    {
+        base.AddParameters(command, parameters, parameterTypes, parameterDirections);
+        if (parameterTypes is not SqliteParameterTypeMap sqliteTypes || parameters == null)
+        {
+            return;
+        }
+
+        // The storage class is taken from SqliteType only: DbType alone stores a Guid sent as Blob as text.
+        foreach (SqliteParameter parameter in command.Parameters)
+        {
+            if (TryGetDictionaryValue(sqliteTypes.ProviderTypes, parameter.ParameterName, out var sqliteType))
+            {
+                parameter.SqliteType = sqliteType;
+            }
+        }
+    }
+
+    private sealed class SqliteParameterTypeMap : Dictionary<string, DbType>
+    {
+        public SqliteParameterTypeMap(IDictionary<string, SqliteType> providerTypes)
+            : base(DbTypeConverter.ConvertParameterTypes(providerTypes, static () => new SqliteParameter(), static (p, t) => p.SqliteType = t)!)
+            => ProviderTypes = providerTypes;
+
+        public IDictionary<string, SqliteType> ProviderTypes { get; }
+    }
 
     /// <inheritdoc />
     /// <remarks>

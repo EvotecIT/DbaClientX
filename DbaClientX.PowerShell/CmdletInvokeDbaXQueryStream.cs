@@ -63,7 +63,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
             case DbaXProvider.SqlServer:
                 using (var client = ConfigureClient(new DBAClientX.SqlServer { ReturnType = ReturnType }))
                 {
-                    if (RequiresBufferedAggregate())
+                    if (!DbaXResultWriter.StreamsRows(ReturnType))
                     {
                         DbaXResultWriter.WriteResult(await client.QueryAsync(ConnectionString, Query, parameters, UseTransaction.IsPresent, CancelToken).ConfigureAwait(false), ReturnType, WriteObject);
                     }
@@ -76,7 +76,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
             case DbaXProvider.PostgreSql:
                 using (var client = ConfigureClient(new DBAClientX.PostgreSql { ReturnType = ReturnType }))
                 {
-                    if (RequiresBufferedAggregate())
+                    if (!DbaXResultWriter.StreamsRows(ReturnType))
                     {
                         DbaXResultWriter.WriteResult(await client.QueryAsync(ConnectionString, Query, parameters, UseTransaction.IsPresent, CancelToken).ConfigureAwait(false), ReturnType, WriteObject);
                     }
@@ -89,7 +89,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
             case DbaXProvider.MySql:
                 using (var client = ConfigureClient(new DBAClientX.MySql { ReturnType = ReturnType }))
                 {
-                    if (RequiresBufferedAggregate())
+                    if (!DbaXResultWriter.StreamsRows(ReturnType))
                     {
                         DbaXResultWriter.WriteResult(await client.QueryAsync(ConnectionString, Query, parameters, UseTransaction.IsPresent, CancelToken).ConfigureAwait(false), ReturnType, WriteObject);
                     }
@@ -102,7 +102,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
             case DbaXProvider.Oracle:
                 using (var client = ConfigureClient(new DBAClientX.Oracle { ReturnType = ReturnType }))
                 {
-                    if (RequiresBufferedAggregate())
+                    if (!DbaXResultWriter.StreamsRows(ReturnType))
                     {
                         DbaXResultWriter.WriteResult(await client.QueryAsync(ConnectionString, Query, parameters, UseTransaction.IsPresent, CancelToken).ConfigureAwait(false), ReturnType, WriteObject);
                     }
@@ -116,7 +116,7 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
                 using (var client = ConfigureClient(new DBAClientX.SQLite { ReturnType = ReturnType }))
                 {
                     var connectionString = DbaXProviderHelpers.GetValidatedSQLiteConnectionString(ConnectionString);
-                    if (RequiresBufferedAggregate())
+                    if (!DbaXResultWriter.StreamsRows(ReturnType))
                     {
                         DbaXResultWriter.WriteResult(await client.QueryWithConnectionStringAsync(connectionString, Query, parameters, UseTransaction.IsPresent, CancelToken).ConfigureAwait(false), ReturnType, WriteObject);
                     }
@@ -180,9 +180,6 @@ public sealed class CmdletInvokeDbaXQueryStream : AsyncPSCmdlet
         }
 #endif
     }
-
-    private bool RequiresBufferedAggregate()
-        => ReturnType == ReturnType.DataTable || ReturnType == ReturnType.DataSet;
 
     private T ConfigureClient<T>(T client) where T : DatabaseClientBase
     {

@@ -9,6 +9,7 @@ internal sealed class CountingDataReader : IDataReader
 {
     private readonly IDataReader _inner;
     private DataTable? _schemaTable;
+    private bool? _firstRead;
 
     internal CountingDataReader(IDataReader inner)
         => _inner = inner ?? throw new ArgumentNullException(nameof(inner));
@@ -79,11 +80,19 @@ internal sealed class CountingDataReader : IDataReader
 
     public bool IsDBNull(int i) => _inner.IsDBNull(i);
 
-    public bool NextResult() => _inner.NextResult();
+    public bool NextResult()
+    {
+        _firstRead = null;
+        return _inner.NextResult();
+    }
+
+    /// <summary>Whether the result has a row. Reads the first one; the next <see cref="Read"/> returns it.</summary>
+    internal bool HasRow() => _firstRead ??= _inner.Read();
 
     public bool Read()
     {
-        var hasRow = _inner.Read();
+        var hasRow = HasRow();
+        _firstRead = null;
         if (hasRow)
         {
             RowsRead++;

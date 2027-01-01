@@ -74,4 +74,19 @@ public class ParameterTypeConversionTests
         Assert.Equal(DbType.Int32, result[":id"]);
         Assert.Equal(DbType.String, result[":name"]);
     }
+
+    [Fact]
+    public void SQLite_GuidSentAsBlob_IsStoredAsBlob()
+    {
+        var id = Guid.NewGuid();
+        using var sqlite = new DBAClientX.SQLite();
+
+        var stored = sqlite.ExecuteScalar(
+            ":memory:",
+            "SELECT @id",
+            new Dictionary<string, object?> { ["@id"] = id },
+            parameterTypes: new Dictionary<string, SqliteType> { ["@id"] = SqliteType.Blob });
+
+        Assert.Equal(id.ToByteArray(), Assert.IsType<byte[]>(stored));
+    }
 }

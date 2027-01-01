@@ -13,13 +13,18 @@ public partial class SQLite
     private const int DefaultBulkInsertBatchSize = 500;
     internal const int BulkInsertParameterLimit = 999;
 
-    private void BulkInsertCore(
+    /// <summary>
+    /// Writes the rows and returns how many the table took; a conflict rule such as ON CONFLICT IGNORE can skip some.
+    /// <paramref name="clearStatement"/> optionally empties the table in the transaction of the write.
+    /// </summary>
+    internal int BulkInsertCore(
         string database,
         DataTable table,
         string destinationTable,
         bool useTransaction,
         int? batchSize,
-        bool useConnectionString)
+        bool useConnectionString,
+        string? clearStatement = null)
     {
         ValidateBulkInsertInputs(table, destinationTable, batchSize);
 
@@ -38,10 +43,21 @@ public partial class SQLite
                 transaction = connection.BeginTransaction();
             }
 
+            if (clearStatement != null)
+            {
+                using var clear = connection.CreateCommand();
+                clear.Transaction = activeTransaction ?? transaction;
+                clear.CommandText = clearStatement;
+                ApplyCommandTimeout(clear);
+                ExecuteCommandWithRetry(() => clear.ExecuteNonQuery(), connection, clear.Transaction, returnsResults: false);
+            }
+
+            var insertedRows = 0;
             var totalRows = table.Rows.Count;
             if (totalRows == 0)
             {
-                return;
+                transaction?.Commit();
+                return insertedRows;
             }
 
             var columns = GetColumns(table);
@@ -62,7 +78,7 @@ public partial class SQLite
                     }
 
                     ApplyBatchValues(command, columns, table, offset, currentRows);
-                    ExecuteCommandWithRetry(() => command.ExecuteNonQuery(), command.Connection!, command.Transaction, returnsResults: false);
+                    insertedRows += ExecuteCommandWithRetry(() => command.ExecuteNonQuery(), command.Connection!, command.Transaction, returnsResults: false);
                 }
             }
             finally
@@ -74,6 +90,8 @@ public partial class SQLite
             {
                 transaction?.Commit();
             }
+
+            return insertedRows;
         }
         catch (DbaTransactionException)
         {

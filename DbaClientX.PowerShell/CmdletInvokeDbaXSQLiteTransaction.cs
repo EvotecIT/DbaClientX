@@ -2,6 +2,9 @@ namespace DBAClientX.PowerShell;
 
 /// <summary>Runs a script block inside a SQLite transaction.</summary>
 /// <para>Creates a SQLite client, begins a transaction, invokes the script block, and commits on success.</para>
+/// <para>An error that a cmdlet in the script block reports stops the block and rolls the transaction back. To let a cmdlet fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.</para>
+/// <para>Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with -ErrorAction Stop; after a program, check $LASTEXITCODE and throw.</para>
+/// <para>A statement such as INSERT OR ROLLBACK undoes the SQLite transaction itself when it fails, even when the block catches the error.</para>
 /// <example>
 /// <para>Update a row in a SQLite transaction.</para>
 /// <code>Invoke-DbaXSQLiteTransaction -Database '.\app.db' -ScriptBlock { param($client) $client.ExecuteNonQuery('.\app.db', 'UPDATE Jobs SET Enabled = 1 WHERE Id = 42', $null, $true) }</code>

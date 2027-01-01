@@ -68,7 +68,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
     [ValidateRange(0, int.MaxValue)]
     public int QueryTimeout { get; set; }
 
-    /// <summary>Streams results instead of buffering them.</summary>
+    /// <summary>Streams results instead of buffering them. DataTable and DataSet results are complete objects and are still read in full.</summary>
     [Parameter(ParameterSetName = "Query")]
     public SwitchParameter Stream { get; set; }
 
@@ -131,7 +131,7 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
-            if (Stream.IsPresent) {
+            if (Stream.IsPresent && DbaXResultWriter.StreamsRows(ReturnType)) {
                 var enumerable = postgreSql.QueryStreamAsync(Server, Database, resolvedUsername, resolvedPassword, Query, parameters, cancellationToken: CancelToken);
                 await DbaXResultWriter.WriteRowsAsync(enumerable, ReturnType, WriteObject).ConfigureAwait(false);
                 return;
@@ -151,11 +151,11 @@ public sealed class CmdletInvokeDbaXPostgreSql : AsyncPSCmdlet {
             if (!string.IsNullOrEmpty(StoredProcedure)) {
                 result = StoredProcedureOverride is not null
                     ? await PowerShellHelpers.InvokeOverrideAsync<object?>(StoredProcedureOverride, this, parameters, dbParameters, resolvedUsername, resolvedPassword).ConfigureAwait(false)
-                    : postgreSql.ExecuteStoredProcedure(Server, Database, resolvedUsername, resolvedPassword, StoredProcedure, dbParameters);
+                    : await postgreSql.ExecuteStoredProcedureAsync(Server, Database, resolvedUsername, resolvedPassword, StoredProcedure, dbParameters, cancellationToken: CancelToken).ConfigureAwait(false);
             } else {
                 result = QueryOverride is not null
                     ? await PowerShellHelpers.InvokeOverrideAsync<object?>(QueryOverride, this, parameters, dbParameters, resolvedUsername, resolvedPassword).ConfigureAwait(false)
-                    : postgreSql.Query(Server, Database, resolvedUsername, resolvedPassword, Query, parameters);
+                    : await postgreSql.QueryAsync(Server, Database, resolvedUsername, resolvedPassword, Query, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             }
             if (result != null) {
                 if (ReturnType == ReturnType.PSObject) {

@@ -109,7 +109,7 @@ Accept wildcard characters: False
 ```
 
 ### -PassThru
-Returns a small result object with provider, destination table, and row count.
+Returns a small result object with provider, destination table, and row count. For SQLite the count leaves out rows that a conflict rule skipped.
 
 ```yaml
 Type: SwitchParameter

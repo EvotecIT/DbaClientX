@@ -65,43 +65,6 @@ public class DbaXResultWriterTests
     }
 
     [Fact]
-    public async Task WriteRowsAsync_DataTableReturnType_CopiesDetachedRows()
-    {
-        using var rowOwner = new DataTable("Rows");
-        var row = CreateDetachedRow(rowOwner, "Ada");
-        var output = new List<object?>();
-
-        await DbaXResultWriter.WriteRowsAsync(
-            StreamRows(row),
-            ReturnType.DataTable,
-            (value, _) => output.Add(value));
-
-        using var table = Assert.IsType<DataTable>(Assert.Single(output));
-
-        Assert.Single(table.Rows);
-        Assert.Equal("Ada", table.Rows[0]["Name"]);
-    }
-
-    [Fact]
-    public async Task WriteRowsAsync_DataSetReturnType_CopiesDetachedRows()
-    {
-        using var rowOwner = new DataTable("Rows");
-        var row = CreateDetachedRow(rowOwner, "Ada");
-        var output = new List<object?>();
-
-        await DbaXResultWriter.WriteRowsAsync(
-            StreamRows(row),
-            ReturnType.DataSet,
-            (value, _) => output.Add(value));
-
-        using var dataSet = Assert.IsType<DataSet>(Assert.Single(output));
-
-        Assert.Single(dataSet.Tables);
-        Assert.Single(dataSet.Tables[0].Rows);
-        Assert.Equal("Ada", dataSet.Tables[0].Rows[0]["Name"]);
-    }
-
-    [Fact]
     public async Task WriteRowsAsync_PSObjectReturnType_ProjectsDetachedRows()
     {
         using var rowOwner = new DataTable("Rows");

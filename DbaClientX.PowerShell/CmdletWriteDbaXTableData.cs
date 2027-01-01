@@ -30,7 +30,10 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
 {
     internal static ScriptBlock? BulkInsertOverride { get; set; }
 
+    internal static Func<DBAClientX.SqlServer> SqlServerFactory { get; set; } = () => new DBAClientX.SqlServer();
+
     private readonly List<object?> _input = new();
+    private readonly PowerShellRowSnapshot _snapshot = new();
     private ActionPreference _errorAction;
 
     /// <summary>Database provider that should receive the bulk insert.</summary>
@@ -106,7 +109,10 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
 
     /// <summary>
     /// Deletes every row of the destination table before the first row is written, as Copy-DbaXTableData
-    /// -ClearDestination does. A destination that AutoCreateTable will create may be missing.
+    /// -ClearDestination does. A destination that AutoCreateTable will create may be missing. The delete and the write
+    /// are one transaction, so a failed write leaves the previous rows in place; with InputBatchSize that covers the
+    /// first batch only. Oracle bulk copy cannot take part in a transaction: there the delete is committed first, and a
+    /// failed write leaves the table empty or partly filled. Without input rows nothing is deleted.
     /// </summary>
     [Parameter]
     public SwitchParameter ClearDestination { get; set; }
@@ -115,7 +121,7 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
     [Parameter]
     public int? NotifyAfter { get; set; }
 
-    /// <summary>Writes a small result object with provider, destination table, and row count.</summary>
+    /// <summary>Writes a small result object with provider, destination table, and row count. For SQLite the count leaves out rows that a conflict rule skipped.</summary>
     [Parameter]
     public SwitchParameter PassThru { get; set; }
 
@@ -141,7 +147,7 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
             ProcessInputBatchRow();
             return;
         }
-        _input.Add(InputObject);
+        _input.Add(_snapshot.Take(InputObject));
     }
 
     /// <inheritdoc />
@@ -211,6 +217,7 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
 
             var startedAt = DateTimeOffset.UtcNow;
             var timer = System.Diagnostics.Stopwatch.StartNew();
+            var rows = table.Rows.Count;
             var bulkTable = PrepareProviderBulkTable(table);
             using var disposableBulkTable = ReferenceEquals(bulkTable, table) ? null : bulkTable;
             if (BulkInsertOverride != null)
@@ -222,8 +229,7 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
             }
             else
             {
-                ClearDestinationOnce();
-                InvokeProviderBulkInsert(bulkTable);
+                rows = InvokeProviderBulkInsert(bulkTable);
             }
 
             timer.Stop();
@@ -236,7 +242,7 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
                 {
                     Provider,
                     DestinationTable,
-                    Rows = table.Rows.Count,
+                    Rows = rows,
                     StartedAt = startedAt,
                     CompletedAt = DateTimeOffset.UtcNow,
                     ElapsedMilliseconds = Math.Round(timer.Elapsed.TotalMilliseconds, 2)
@@ -283,8 +289,9 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
         }
         else
         {
-            ClearDestinationOnce();
-            InvokeSqlServerReaderBulkInsert(bulkReader, sqlServerOptions);
+            var hasRows = !ClearDestination.IsPresent || HasRows(reader, ref bulkReader);
+            WriteToSqlServer(hasRows, (sqlServer, useTransaction) =>
+                sqlServer.BulkInsert(ConnectionString, bulkReader, DestinationTable, sqlServerOptions, useTransaction, BatchSize, BulkCopyTimeout));
         }
 
         timer.Stop();
@@ -305,6 +312,27 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
         }
 
         return true;
+    }
+
+    // HasRows leaves the reader alone, so SQL Server sources keep their native path. Other readers give up their first
+    // row to the wrapper, which returns it again on the first read.
+    private static bool HasRows(IDataReader reader, ref IDataReader bulkReader)
+    {
+        if (reader is System.Data.Common.DbDataReader dbReader)
+        {
+            try
+            {
+                return dbReader.HasRows;
+            }
+            catch (NotSupportedException)
+            {
+                // A reader lease around a plain IDataReader cannot tell.
+            }
+        }
+
+        var peekingReader = bulkReader as CountingDataReader ?? new CountingDataReader(reader);
+        bulkReader = peekingReader;
+        return peekingReader.HasRow();
     }
 
     private bool TryGetSingleSqlServerReader(out IDataReader reader)
@@ -354,93 +382,116 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
         }
     }
 
-    private void InvokeProviderBulkInsert(DataTable table)
+    /// <summary>Writes the table and returns how many rows were written.</summary>
+    /// <remarks>
+    /// The first write of a run with ClearDestination empties the table in the transaction of that write, so a failed
+    /// write keeps the previous rows. Oracle bulk copy commits on its own and cannot take part in a transaction.
+    /// </remarks>
+    private int InvokeProviderBulkInsert(DataTable table)
     {
+        var rows = table.Rows.Count;
         switch (Provider)
         {
             case DbaXBulkProvider.SqlServer:
-                using (var sqlServer = new DBAClientX.SqlServer())
-                {
-                    var sqlServerOptions = BuildSqlServerOptions(table);
-                    if (sqlServerOptions == null)
-                    {
-                        sqlServer.BulkInsert(ConnectionString, table, DestinationTable, batchSize: BatchSize, bulkCopyTimeout: BulkCopyTimeout);
-                    }
-                    else
-                    {
-                        sqlServer.BulkInsert(ConnectionString, table, DestinationTable, sqlServerOptions, batchSize: BatchSize, bulkCopyTimeout: BulkCopyTimeout);
-                    }
-                }
+                var sqlServerOptions = BuildSqlServerOptions(table);
+                WriteToSqlServer(rows > 0, (sqlServer, useTransaction) =>
+                    sqlServer.BulkInsert(ConnectionString, table, DestinationTable, sqlServerOptions, useTransaction, BatchSize, BulkCopyTimeout));
                 break;
             case DbaXBulkProvider.PostgreSql:
                 using (var postgreSql = new DBAClientX.PostgreSql())
                 {
+                    var clearStatement = TakeClearStatement(postgreSql);
+                    if (clearStatement != null)
+                    {
+                        postgreSql.BeginTransactionAsync(ConnectionString).GetAwaiter().GetResult();
+                        postgreSql.ExecuteNonQuery(ConnectionString, clearStatement, useTransaction: true);
+                    }
+
                     postgreSql.BulkInsert(
                         ConnectionString,
                         table,
                         DbaPostgreSqlBulkCopyNormalizer.NormalizeDestinationTableName(DestinationTable),
+                        useTransaction: clearStatement != null,
                         batchSize: BatchSize,
                         bulkCopyTimeout: BulkCopyTimeout);
+                    if (clearStatement != null)
+                    {
+                        postgreSql.Commit();
+                    }
                 }
                 break;
             case DbaXBulkProvider.MySql:
                 using (var mySql = new DBAClientX.MySql())
                 {
-                    mySql.BulkInsert(ConnectionString, table, DestinationTable, batchSize: BatchSize, bulkCopyTimeout: BulkCopyTimeout);
+                    mySql.BulkInsertCore(ConnectionString, table, DestinationTable, useTransaction: false, BatchSize, BulkCopyTimeout, TakeClearStatement(mySql));
                 }
                 break;
             case DbaXBulkProvider.Oracle:
                 using (var oracle = new DBAClientX.Oracle())
                 {
+                    var clearStatement = TakeClearStatement(oracle);
+                    if (clearStatement != null)
+                    {
+                        oracle.ExecuteNonQuery(ConnectionString, clearStatement);
+                    }
+
                     oracle.BulkInsert(ConnectionString, table, DestinationTable, batchSize: BatchSize, bulkCopyTimeout: BulkCopyTimeout);
                 }
                 break;
             case DbaXBulkProvider.SQLite:
                 using (var sqlite = new DBAClientX.SQLite())
                 {
-                    sqlite.BulkInsertWithConnectionString(ConnectionString, table, DestinationTable, batchSize: BatchSize);
+                    rows = sqlite.BulkInsertCore(ConnectionString, table, DestinationTable, useTransaction: false, BatchSize, useConnectionString: true, TakeClearStatement(sqlite));
                 }
                 break;
             default:
                 throw new PSArgumentException($"Provider '{Provider}' is not supported.", nameof(Provider));
         }
+
+        return rows;
     }
 
-    private void InvokeSqlServerReaderBulkInsert(IDataReader reader, SqlServerBulkInsertOptions? sqlServerOptions)
+    private void WriteToSqlServer(bool hasRows, Action<DBAClientX.SqlServer, bool> write)
     {
-        using var sqlServer = new DBAClientX.SqlServer();
-        if (sqlServerOptions == null)
+        // Disposing the client rolls back a transaction that was not committed.
+        using var sqlServer = SqlServerFactory();
+        // A write that only creates the table must not delete rows.
+        var clearStatement = hasRows ? TakeClearStatement(sqlServer) : null;
+        if (clearStatement == null)
         {
-            sqlServer.BulkInsert(ConnectionString, reader, DestinationTable, batchSize: BatchSize, bulkCopyTimeout: BulkCopyTimeout);
+            write(sqlServer, false);
             return;
         }
 
-        sqlServer.BulkInsert(ConnectionString, reader, DestinationTable, sqlServerOptions, batchSize: BatchSize, bulkCopyTimeout: BulkCopyTimeout);
+        sqlServer.BeginTransaction(ConnectionString, IsolationLevel.ReadCommitted);
+        sqlServer.ExecuteNonQuery(ConnectionString, clearStatement, useTransaction: true);
+        write(sqlServer, true);
+        sqlServer.Commit();
     }
 
     private static string GetProviderAlias(DbaXBulkProvider provider)
         => DbaXProviderHelpers.GetAlias(provider.ToString(), nameof(provider));
 
-    private bool _destinationCleared;
+    private bool _clearStatementTaken;
 
-    // Clears once per invocation, before the first write, through the same provider adapters Copy-DbaXTableData uses.
-    private void ClearDestinationOnce()
+    // Returns the statement for the first write of the run only, built by the same provider adapters Copy-DbaXTableData uses.
+    private string? TakeClearStatement(DatabaseClientBase client)
     {
-        if (!ClearDestination.IsPresent || _destinationCleared)
+        if (!ClearDestination.IsPresent || _clearStatementTaken)
         {
-            return;
+            return null;
         }
 
-        // Rejects an invalid ColumnMap before any row is deleted.
-        _ = BuildSqlServerOptions(totalRows: null);
-        _destinationCleared = true;
+        _clearStatementTaken = true;
         var options = new DbaProviderTableCopyAdapterOptions { ConnectionString = ConnectionString };
+        // Emptying a large table takes longer than an ordinary command.
+        client.CommandTimeout = options.CommandTimeout;
         DbaProviderTableCopyAdapterBase adapter;
         switch (Provider)
         {
             case DbaXBulkProvider.SqlServer:
                 options.Provider = DbaTableCopyProvider.SqlServer;
-                adapter = new SqlServerTableCopyAdapter(options, AutoCreateTable.IsPresent ? new SqlServerBulkInsertOptions { AutoCreateTable = true } : null);
+                adapter = new SqlServerTableCopyAdapter(options);
                 break;
             case DbaXBulkProvider.PostgreSql:
                 options.Provider = DbaTableCopyProvider.PostgreSql;
@@ -462,7 +513,7 @@ public sealed partial class CmdletWriteDbaXTableData : PSCmdlet
                 throw new PSArgumentException($"Provider '{Provider}' is not supported.", nameof(Provider));
         }
 
-        adapter.ClearAsync(new DbaTableCopyDefinition(DestinationTable, DestinationTable)).GetAwaiter().GetResult();
+        return adapter.BuildClearStatement(DestinationTable, allowMissing: AutoCreateTable.IsPresent);
     }
 
     private DataTable PrepareProviderBulkTable(DataTable table)

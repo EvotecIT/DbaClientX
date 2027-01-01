@@ -17,6 +17,12 @@ Invoke-DbaXSQLiteTransaction -Database <string> -ScriptBlock <scriptblock> [-Que
 ## DESCRIPTION
 Creates a SQLite client, begins a transaction, invokes the script block, and commits on success.
 
+An error that a cmdlet in the script block reports stops the block and rolls the transaction back. To let a cmdlet fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.
+
+Errors from functions of script modules and exit codes of programs do not stop the block. Call such functions with -ErrorAction Stop; after a program, check $LASTEXITCODE and throw.
+
+A statement such as INSERT OR ROLLBACK undoes the SQLite transaction itself when it fails, even when the block catches the error.
+
 ## EXAMPLES
 
 ### EXAMPLE 1

@@ -19,7 +19,7 @@ namespace DBAClientX.PowerShell;
 /// <seealso href="https://github.com/EvotecIT/DbaClientX">Project documentation</seealso>
 [Cmdlet(VerbsLifecycle.Invoke, "DbaXPostgreSqlNonQuery", SupportsShouldProcess = true)]
 [CmdletBinding()]
-public sealed class CmdletInvokeDbaXPostgreSqlNonQuery : PSCmdlet {
+public sealed class CmdletInvokeDbaXPostgreSqlNonQuery : AsyncPSCmdlet {
     internal static Func<DBAClientX.PostgreSql> PostgreSqlFactory { get; set; } = () => new DBAClientX.PostgreSql();
     internal static ScriptBlock? NonQueryOverride { get; set; }
 
@@ -67,14 +67,15 @@ public sealed class CmdletInvokeDbaXPostgreSqlNonQuery : PSCmdlet {
     /// <summary>
     /// Initializes cmdlet state before pipeline execution begins.
     /// </summary>
-    protected override void BeginProcessing() {
+    protected override Task BeginProcessingAsync() {
         ErrorAction = this.ResolveErrorAction();
+        return Task.CompletedTask;
     }
 
     /// <summary>
     /// Processes input and performs the cmdlet's primary work.
     /// </summary>
-    protected override void ProcessRecord() {
+    protected override async Task ProcessRecordAsync() {
         using var postgreSql = PowerShellHelpers.WriteProviderMessagesToVerbose(PostgreSqlFactory(), WriteVerbose);
         PowerShellHelpers.ApplyQueryTimeout(postgreSql, QueryTimeout, MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
         if (!ShouldProcess($"{Server}/{Database}", "Execute PostgreSQL non-query")) {
@@ -89,8 +90,8 @@ public sealed class CmdletInvokeDbaXPostgreSqlNonQuery : PSCmdlet {
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
             var affected = NonQueryOverride is not null
-                ? PowerShellHelpers.InvokeOverrideAsync<int>(NonQueryOverride, this, parameters, resolvedUsername, resolvedPassword).GetAwaiter().GetResult()
-                : postgreSql.ExecuteNonQuery(Server, Database, resolvedUsername, resolvedPassword, Query, parameters);
+                ? await PowerShellHelpers.InvokeOverrideAsync<int>(NonQueryOverride, this, parameters, resolvedUsername, resolvedPassword).ConfigureAwait(false)
+                : await postgreSql.ExecuteNonQueryAsync(Server, Database, resolvedUsername, resolvedPassword, Query, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             WriteObject(affected);
         } catch (Exception ex) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXPostgreSqlNonQuery", Database, Query);

@@ -182,7 +182,7 @@ Accept wildcard characters: False
 ```
 
 ### -Stream
-Streams results without buffering.
+Streams results without buffering. DataTable and DataSet results are complete objects and are still read in full.
 
 ```yaml
 Type: SwitchParameter
