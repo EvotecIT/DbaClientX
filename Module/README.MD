@@ -52,7 +52,7 @@ its own host.
 
 ## Run Several SQL Server Commands In One Transaction
 
-Use `Invoke-DbaXTransaction` when the script block should commit only after every command succeeds. If an exception is thrown while the transaction is still active, DbaClientX rolls it back and disposes the client.
+Use `Invoke-DbaXTransaction` when the script block should commit only after every command succeeds. Any error in the block, also one that a command only reports, stops it and rolls the transaction back. To let one command fail without undoing the rest, give it its own `-ErrorAction` or catch its error inside the block.
 
 ```powershell
 Invoke-DbaXTransaction -Server 'sql01' -Database 'App' -ScriptBlock {

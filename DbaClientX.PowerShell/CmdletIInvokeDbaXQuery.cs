@@ -107,7 +107,7 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
     [ValidateRange(0, int.MaxValue)]
     public int QueryTimeout { get; set; }
 
-    /// <summary>Streams results instead of buffering them. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.</summary>
+    /// <summary>Streams results instead of buffering them. DataTable and DataSet results are complete objects and are still read in full. On Windows PowerShell 5.1 a -StoredProcedure result is still read in full and a warning says so.</summary>
     [Parameter(Mandatory = false, ParameterSetName = "Query")]
     [Parameter(Mandatory = false, ParameterSetName = "File")]
     [Parameter(Mandatory = false, ParameterSetName = "StoredProcedure")]
@@ -390,7 +390,7 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
             if (Stream.IsPresent)
             {
-                var streamRows = ReturnType != ReturnType.DataSet;
+                var streamRows = DbaXResultWriter.StreamsRows(ReturnType);
                 if (!string.IsNullOrEmpty(StoredProcedure))
                 {
                     var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => new SqlParameter(name, value));
@@ -424,10 +424,10 @@ public sealed class CmdletIInvokeDbaXQuery : DbaXSqlServerConnectionCmdlet {
             if (!string.IsNullOrEmpty(StoredProcedure)) {
                 var dbParameters = PowerShellHelpers.ToDbParameters(parameters, static (name, value) => new SqlParameter(name, value));
                 var sqlServer = batch.Client;
-                result = sqlServer.ExecuteStoredProcedure(connectionString, StoredProcedure, dbParameters);
+                result = await sqlServer.ExecuteStoredProcedureAsync(connectionString, StoredProcedure, dbParameters, cancellationToken: CancelToken).ConfigureAwait(false);
             } else {
                 var sqlServer = batch.Client;
-                result = sqlServer.Query(connectionString, query, parameters);
+                result = await sqlServer.QueryAsync(connectionString, query, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             }
             if (result != null) {
                 if (ReturnType == ReturnType.PSObject) {

@@ -44,7 +44,7 @@ public sealed class CmdletInvokeDbaXSQLite : AsyncPSCmdlet {
     [ValidateRange(0, int.MaxValue)]
     public int QueryTimeout { get; set; }
 
-    /// <summary>Streams results instead of buffering them.</summary>
+    /// <summary>Streams results instead of buffering them. DataTable and DataSet results are complete objects and are still read in full.</summary>
     [Parameter]
     public SwitchParameter Stream { get; set; }
 
@@ -111,7 +111,7 @@ public sealed class CmdletInvokeDbaXSQLite : AsyncPSCmdlet {
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
-            if (Stream.IsPresent) {
+            if (Stream.IsPresent && DbaXResultWriter.StreamsRows(ReturnType)) {
                 var enumerable = ReadOnly.IsPresent
                     ? sqlite.QueryStreamWithConnectionStringAsync(connectionString, Query, parameters, cancellationToken: CancelToken)
                     : sqlite.QueryStreamAsync(Database, Query, parameters, cancellationToken: CancelToken);
@@ -130,7 +130,7 @@ public sealed class CmdletInvokeDbaXSQLite : AsyncPSCmdlet {
 #endif
             var result = ReadOnly.IsPresent
                 ? await sqlite.QueryWithConnectionStringAsync(connectionString, Query, parameters, cancellationToken: CancelToken).ConfigureAwait(false)
-                : sqlite.Query(Database, Query, parameters);
+                : await sqlite.QueryAsync(Database, Query, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             if (result != null) {
                 if (ReturnType == ReturnType.PSObject) {
                     foreach (DataRow row in ((DataTable)result).Rows) {

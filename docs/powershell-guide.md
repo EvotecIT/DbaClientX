@@ -279,3 +279,5 @@ Invoke-DbaXTransaction -Server 'sql01' -Database 'App' -ScriptBlock {
 ```
 
 Transaction helpers honor `-WhatIf` and `-Confirm`, commit when the script block succeeds, roll back on failure, and dispose the provider client in `finally`.
+
+Any error in the script block rolls the transaction back, also one that a command only reports: the block runs with `$ErrorActionPreference = 'Stop'`. To let one command fail without undoing the rest, give it its own `-ErrorAction` or catch its error inside the block.

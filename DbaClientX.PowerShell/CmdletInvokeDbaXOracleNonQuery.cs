@@ -17,7 +17,7 @@ namespace DBAClientX.PowerShell;
 /// <seealso href="https://github.com/EvotecIT/DbaClientX">Project documentation</seealso>
 [Cmdlet(VerbsLifecycle.Invoke, "DbaXOracleNonQuery", SupportsShouldProcess = true)]
 [CmdletBinding()]
-public sealed class CmdletInvokeDbaXOracleNonQuery : PSCmdlet {
+public sealed class CmdletInvokeDbaXOracleNonQuery : AsyncPSCmdlet {
     internal static Func<DBAClientX.Oracle> OracleFactory { get; set; } = () => new DBAClientX.Oracle();
     internal static ScriptBlock? NonQueryOverride { get; set; }
 
@@ -65,14 +65,15 @@ public sealed class CmdletInvokeDbaXOracleNonQuery : PSCmdlet {
     /// <summary>
     /// Initializes cmdlet state before pipeline execution begins.
     /// </summary>
-    protected override void BeginProcessing() {
+    protected override Task BeginProcessingAsync() {
         ErrorAction = this.ResolveErrorAction();
+        return Task.CompletedTask;
     }
 
     /// <summary>
     /// Processes input and performs the cmdlet's primary work.
     /// </summary>
-    protected override void ProcessRecord() {
+    protected override async Task ProcessRecordAsync() {
         using var oracle = OracleFactory();
         PowerShellHelpers.ApplyQueryTimeout(oracle, QueryTimeout, MyInvocation.BoundParameters.ContainsKey(nameof(QueryTimeout)));
         if (!ShouldProcess($"{Server}/{Database}", "Execute Oracle non-query")) {
@@ -87,8 +88,8 @@ public sealed class CmdletInvokeDbaXOracleNonQuery : PSCmdlet {
         try {
             var parameters = PowerShellHelpers.ToDictionaryOrNull(Parameters);
             var affected = NonQueryOverride is not null
-                ? PowerShellHelpers.InvokeOverrideAsync<int>(NonQueryOverride, this, parameters, resolvedUsername, resolvedPassword).GetAwaiter().GetResult()
-                : oracle.ExecuteNonQuery(Server, Database, resolvedUsername, resolvedPassword, Query, parameters);
+                ? await PowerShellHelpers.InvokeOverrideAsync<int>(NonQueryOverride, this, parameters, resolvedUsername, resolvedPassword).ConfigureAwait(false)
+                : await oracle.ExecuteNonQueryAsync(Server, Database, resolvedUsername, resolvedPassword, Query, parameters, cancellationToken: CancelToken).ConfigureAwait(false);
             WriteObject(affected);
         } catch (Exception ex) {
             PowerShellHelpers.ReportExecutionError(this, ex, ErrorAction, "InvokeDbaXOracleNonQuery", Database, Query);

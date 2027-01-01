@@ -27,7 +27,7 @@ internal static class DbaXTransactionRunner
             }
 
             beginTransaction(client);
-            var results = InvokeScriptBlock(cmdlet, scriptBlock, client, argumentList);
+            var results = InvokeScriptBlock(scriptBlock, client, argumentList);
             InvokeMethod(client, "Commit");
             foreach (var result in results)
             {
@@ -56,7 +56,7 @@ internal static class DbaXTransactionRunner
     internal static void InvokeBeginTransaction(object client, params object?[] args)
         => InvokeMethod(client, "BeginTransaction", args);
 
-    private static IEnumerable<object?> InvokeScriptBlock(PSCmdlet cmdlet, ScriptBlock scriptBlock, object client, object[]? argumentList)
+    private static IEnumerable<object?> InvokeScriptBlock(ScriptBlock scriptBlock, object client, object[]? argumentList)
     {
         var args = new object?[(argumentList?.Length ?? 0) + 1];
         args[0] = client;
@@ -65,9 +65,11 @@ internal static class DbaXTransactionRunner
             Array.Copy(argumentList, 0, args, 1, argumentList.Length);
         }
 
+        // An error that is only reported has to end the block too, otherwise the statements before it would be committed.
+        // -ErrorAction on a command inside the block still takes precedence over the preference.
         var variables = new List<PSVariable>
         {
-            new("ErrorActionPreference", cmdlet.ResolveErrorAction())
+            new("ErrorActionPreference", ActionPreference.Stop)
         };
 
         return scriptBlock

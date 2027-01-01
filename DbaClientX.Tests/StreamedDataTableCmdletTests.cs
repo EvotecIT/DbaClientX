@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Management.Automation;
 using System.Management.Automation.Runspaces;
-using System.Runtime.CompilerServices;
 using DBAClientX;
 using DBAClientX.PowerShell;
 using Microsoft.Data.SqlClient;
@@ -13,7 +12,7 @@ using Oracle.ManagedDataAccess.Client;
 namespace DbaClientX.Tests;
 
 /// <summary>
-/// Covers R-33: <c>-Stream -ReturnType DataTable|DataSet</c> must return every streamed row, typed by the widest schema.
+/// <c>-Stream -ReturnType DataTable|DataSet</c> must return the same result as the query without <c>-Stream</c>.
 /// </summary>
 [Collection(CmdletFactoryCollection.Name)]
 public class StreamedDataTableCmdletTests
@@ -95,7 +94,7 @@ public class StreamedDataTableCmdletTests
     [Theory]
     [InlineData(ReturnType.DataTable)]
     [InlineData(ReturnType.DataSet)]
-    public void InvokeDbaXSQLite_StreamWithNoRows_KeepsEmptyResultContract(ReturnType returnType)
+    public void InvokeDbaXSQLite_StreamWithNoRows_KeepsTheColumns(ReturnType returnType)
     {
         Collection<PSObject> results = Invoke(
             "Invoke-DbaXSQLite",
@@ -104,14 +103,9 @@ public class StreamedDataTableCmdletTests
             ("Database", ":memory:"),
             ("Query", "SELECT 1 AS Value WHERE 1 = 0"));
 
-        if (returnType == ReturnType.DataTable)
-        {
-            Assert.Empty(results);
-        }
-        else
-        {
-            Assert.Empty(Assert.IsType<DataSet>(Assert.Single(results).BaseObject).Tables);
-        }
+        var table = GetTable(results);
+        Assert.Equal("Value", Assert.Single(table.Columns.Cast<DataColumn>()).ColumnName);
+        Assert.Empty(table.Rows);
     }
 
     [Theory]
@@ -129,18 +123,7 @@ public class StreamedDataTableCmdletTests
                 ("Server", "localhost"),
                 ("Database", "tempdb"),
                 ("Query", "SELECT 1"));
-            if (returnType == ReturnType.DataTable)
-            {
-                AssertWidenedRows(GetTable(results));
-            }
-            else
-            {
-                var set = Assert.IsType<DataSet>(Assert.Single(results).BaseObject);
-                Assert.Collection(
-                    set.Tables.Cast<DataTable>(),
-                    first => Assert.Equal(10, Assert.Single(first.Rows.Cast<DataRow>())["FirstValue"]),
-                    second => Assert.Equal(20, Assert.Single(second.Rows.Cast<DataRow>())["SecondValue"]));
-            }
+            AssertResultShape(results, returnType);
         }
         finally
         {
@@ -151,12 +134,12 @@ public class StreamedDataTableCmdletTests
     [Theory]
     [InlineData(ReturnType.DataTable)]
     [InlineData(ReturnType.DataSet)]
-    public void InvokeDbaXMySql_StreamWithDetachedRows_ReturnsEveryRow(ReturnType returnType)
+    public void InvokeDbaXMySql_Stream_PreservesTheRequestedResultShape(ReturnType returnType)
     {
         CmdletInvokeDbaXMySql.MySqlFactory = () => new StreamMySql();
         try
         {
-            AssertWidenedRows(GetTable(InvokeWithCredentials("Invoke-DbaXMySql", typeof(CmdletInvokeDbaXMySql), returnType)));
+            AssertResultShape(InvokeWithCredentials("Invoke-DbaXMySql", typeof(CmdletInvokeDbaXMySql), returnType), returnType);
         }
         finally
         {
@@ -167,12 +150,12 @@ public class StreamedDataTableCmdletTests
     [Theory]
     [InlineData(ReturnType.DataTable)]
     [InlineData(ReturnType.DataSet)]
-    public void InvokeDbaXPostgreSql_StreamWithDetachedRows_ReturnsEveryRow(ReturnType returnType)
+    public void InvokeDbaXPostgreSql_Stream_PreservesTheRequestedResultShape(ReturnType returnType)
     {
         CmdletInvokeDbaXPostgreSql.PostgreSqlFactory = () => new StreamPostgreSql();
         try
         {
-            AssertWidenedRows(GetTable(InvokeWithCredentials("Invoke-DbaXPostgreSql", typeof(CmdletInvokeDbaXPostgreSql), returnType)));
+            AssertResultShape(InvokeWithCredentials("Invoke-DbaXPostgreSql", typeof(CmdletInvokeDbaXPostgreSql), returnType), returnType);
         }
         finally
         {
@@ -183,12 +166,12 @@ public class StreamedDataTableCmdletTests
     [Theory]
     [InlineData(ReturnType.DataTable)]
     [InlineData(ReturnType.DataSet)]
-    public void InvokeDbaXOracle_StreamWithDetachedRows_ReturnsEveryRow(ReturnType returnType)
+    public void InvokeDbaXOracle_Stream_PreservesTheRequestedResultShape(ReturnType returnType)
     {
         CmdletInvokeDbaXOracle.OracleFactory = () => new StreamOracle();
         try
         {
-            AssertWidenedRows(GetTable(InvokeWithCredentials("Invoke-DbaXOracle", typeof(CmdletInvokeDbaXOracle), returnType)));
+            AssertResultShape(InvokeWithCredentials("Invoke-DbaXOracle", typeof(CmdletInvokeDbaXOracle), returnType), returnType);
         }
         finally
         {
@@ -240,73 +223,76 @@ public class StreamedDataTableCmdletTests
         return table;
     }
 
-    private static void AssertWidenedRows(DataTable table)
+    private static void AssertResultShape(Collection<PSObject> results, ReturnType returnType)
     {
-        Assert.Equal(new object[] { 1, 2, 3 }, table.Rows.Cast<DataRow>().Select(row => row["Id"]).ToArray());
-        Assert.Equal(new object[] { 10L, DBNull.Value, "text" }, table.Rows.Cast<DataRow>().Select(row => row["Value"]).ToArray());
-        Assert.Equal(typeof(object), table.Columns["Value"]!.DataType);
+        if (returnType == ReturnType.DataTable)
+        {
+            Assert.Equal(10, Assert.Single(GetTable(results).Rows.Cast<DataRow>())["FirstValue"]);
+            return;
+        }
+
+        var set = Assert.IsType<DataSet>(Assert.Single(results).BaseObject);
+        Assert.Collection(
+            set.Tables.Cast<DataTable>(),
+            first => Assert.Equal(10, Assert.Single(first.Rows.Cast<DataRow>())["FirstValue"]),
+            second => Assert.Equal(20, Assert.Single(second.Rows.Cast<DataRow>())["SecondValue"]));
     }
 
-    /// <summary>
-    /// Yields detached rows the way provider streaming does, switching to a wider source table for the last row.
-    /// </summary>
-    internal static async IAsyncEnumerable<DataRow> StreamDetachedRows([EnumeratorCancellation] CancellationToken cancellationToken = default)
+    /// <summary>A buffered query result with two result sets, as a provider client returns it.</summary>
+    private static Task<object?> TwoResultSets(ReturnType returnType)
     {
-        var first = new DataTable();
-        first.Columns.Add("Id", typeof(int));
-        first.Columns.Add("Value", typeof(long));
-        var widened = new DataTable();
-        widened.Columns.Add("Id", typeof(int));
-        widened.Columns.Add("Value", typeof(string));
+        var set = new DataSet();
+        var first = set.Tables.Add("Table0");
+        first.Columns.Add("FirstValue", typeof(int));
+        first.Rows.Add(10);
+        var second = set.Tables.Add("Table1");
+        second.Columns.Add("SecondValue", typeof(int));
+        second.Rows.Add(20);
+        return Task.FromResult<object?>(returnType == ReturnType.DataTable ? first : set);
+    }
 
-        foreach (var (table, values) in new[]
-        {
-            (first, new object[] { 1, 10L }),
-            (first, new object[] { 2, DBNull.Value }),
-            (widened, new object[] { 3, "text" }),
-        })
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await Task.Yield();
-            var row = table.NewRow();
-            row.ItemArray = values;
-            yield return row;
-        }
+    /// <summary>What a provider row stream yields for the same query: the rows of the first result set.</summary>
+    private static async IAsyncEnumerable<DataRow> StreamFirstResultSet()
+    {
+        await Task.Yield();
+        var table = new DataTable();
+        table.Columns.Add("FirstValue", typeof(int));
+        yield return table.Rows.Add(10);
     }
 
     private sealed class StreamSqlServer : DBAClientX.SqlServer
     {
         public override IAsyncEnumerable<DataRow> QueryStreamAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, SqlDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
-            => StreamDetachedRows(cancellationToken);
+            => StreamFirstResultSet();
 
         public override Task<object?> QueryAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, SqlDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
-        {
-            var set = new DataSet();
-            var first = set.Tables.Add("Table0");
-            first.Columns.Add("FirstValue", typeof(int));
-            first.Rows.Add(10);
-            var second = set.Tables.Add("Table1");
-            second.Columns.Add("SecondValue", typeof(int));
-            second.Rows.Add(20);
-            return Task.FromResult<object?>(set);
-        }
+            => TwoResultSets(ReturnType);
     }
 
     private sealed class StreamMySql : DBAClientX.MySql
     {
         public override IAsyncEnumerable<DataRow> QueryStreamAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, MySqlDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
-            => StreamDetachedRows(cancellationToken);
+            => StreamFirstResultSet();
+
+        public override Task<object?> QueryAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, MySqlDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
+            => TwoResultSets(ReturnType);
     }
 
     private sealed class StreamPostgreSql : DBAClientX.PostgreSql
     {
         public override IAsyncEnumerable<DataRow> QueryStreamAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, NpgsqlDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
-            => StreamDetachedRows(cancellationToken);
+            => StreamFirstResultSet();
+
+        public override Task<object?> QueryAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, NpgsqlDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
+            => TwoResultSets(ReturnType);
     }
 
     private sealed class StreamOracle : DBAClientX.Oracle
     {
         public override IAsyncEnumerable<DataRow> QueryStreamAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, OracleDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
-            => StreamDetachedRows(cancellationToken);
+            => StreamFirstResultSet();
+
+        public override Task<object?> QueryAsync(string connectionString, string query, IDictionary<string, object?>? parameters = null, bool useTransaction = false, CancellationToken cancellationToken = default, IDictionary<string, OracleDbType>? parameterTypes = null, IDictionary<string, ParameterDirection>? parameterDirections = null)
+            => TwoResultSets(ReturnType);
     }
 }

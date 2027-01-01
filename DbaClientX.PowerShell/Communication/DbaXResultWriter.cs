@@ -10,6 +10,13 @@ internal static class DbaXResultWriter
     /// <summary>Name given to tables collected from streamed rows, matching buffered query results.</summary>
     private const string StreamedTableName = "Table0";
 
+    /// <summary>
+    /// Whether rows can be written while they are read. A DataTable or DataSet is written once, complete, so it is read
+    /// through the buffered query: a row stream ends at the first result set and carries no columns when it is empty.
+    /// </summary>
+    internal static bool StreamsRows(ReturnType returnType)
+        => returnType is not (ReturnType.DataTable or ReturnType.DataSet);
+
     internal static void WriteResult(object? result, ReturnType returnType, Action<object?, bool> writeObject)
     {
         if (result == null)
@@ -74,20 +81,11 @@ internal static class DbaXResultWriter
     }
 
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
+    /// <summary>Writes rows while they are read. Only for return types <see cref="StreamsRows"/> accepts.</summary>
     internal static async Task WriteRowsAsync(IAsyncEnumerable<DataRow> rows, ReturnType returnType, Action<object?, bool> writeObject)
     {
         switch (returnType)
         {
-            case ReturnType.DataTable:
-            case ReturnType.DataSet:
-                var collector = new DataRowStreamCollector(StreamedTableName);
-                await foreach (var row in rows.ConfigureAwait(false))
-                {
-                    collector.Add(row);
-                }
-
-                WriteCollected(collector.Table, returnType, writeObject);
-                break;
             case ReturnType.SingleValue:
                 await foreach (var row in rows.ConfigureAwait(false))
                 {

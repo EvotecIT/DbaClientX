@@ -180,6 +180,49 @@ Describe 'Invoke-DbaX*Transaction cmdlets' {
         $state.DisposeCalls | Should -Be 1
     }
 
+    It 'undoes earlier statements when a later one fails with default error handling' {
+        $path = Join-Path ([System.IO.Path]::GetTempPath()) ("dbax-transaction-{0}.db" -f [guid]::NewGuid().ToString('N'))
+        try {
+            Invoke-DbaXSQLite -Database $path -Query 'CREATE TABLE T (Id INTEGER PRIMARY KEY)' -ErrorAction Stop | Out-Null
+
+            try {
+                Invoke-DbaXSQLiteTransaction -Database $path -ScriptBlock {
+                    param($client)
+                    $null = $client.ExecuteNonQuery($path, 'INSERT INTO T VALUES (1)', $null, $true)
+                    $null = $client.ExecuteNonQuery($path, 'INSERT INTO T VALUES (1)', $null, $true)
+                    $null = $client.ExecuteNonQuery($path, 'INSERT INTO T VALUES (2)', $null, $true)
+                }
+            } catch { }
+
+            (Invoke-DbaXSQLite -Database $path -Query 'SELECT COUNT(*) AS Rows FROM T' -ErrorAction Stop).Rows | Should -Be 0
+        } finally {
+            try { [Microsoft.Data.Sqlite.SqliteConnection]::ClearAllPools() } catch { }
+            Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'commits when a command in the block may fail by its own ErrorAction' {
+        $state = @{
+            BeginCalls = 0
+            CommitCalls = 0
+            RollbackCalls = 0
+            DisposeCalls = 0
+            BeginArguments = @()
+        }
+        $global:DbaXTransactionClientFactoryOverrides['SqlServer'] = {
+            New-TransactionTestClient -State $state
+        }
+
+        $result = Invoke-DbaXTransaction -Server 'sql' -Database 'app' -ScriptBlock {
+            Write-Error 'optional step failed' -ErrorAction SilentlyContinue
+            'done'
+        }
+
+        $result | Should -Be 'done'
+        $state.CommitCalls | Should -Be 1
+        $state.RollbackCalls | Should -Be 0
+    }
+
     It 'surfaces rollback failures as aggregate exceptions' {
         $state = @{
             BeginCalls = 0
