@@ -17,6 +17,8 @@ Invoke-DbaXMySqlTransaction -Server <string> -Database <string> -ScriptBlock <sc
 ## DESCRIPTION
 Creates a MySQL client, begins a transaction, invokes the script block, and commits on success.
 
+Any error in the script block, including one that a command only reports, stops the block and rolls the transaction back. To let a command fail without undoing the rest, give it its own -ErrorAction or catch its error inside the block.
+
 ## EXAMPLES
 
 ### EXAMPLE 1
