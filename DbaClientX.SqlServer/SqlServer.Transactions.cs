@@ -147,15 +147,16 @@ public partial class SqlServer
         CancellationToken cancellationToken = default)
     {
         ValidateConnectionString(connectionString);
+        // Reserved outside the try: a rejected start must not release the reservation another caller holds.
+        lock (_syncRoot)
+        {
+            ReserveTransactionStart(_transaction, ref _transactionInitializing);
+        }
+
         SqlConnection? connection = null;
         SqlTransaction? transaction = null;
         try
         {
-            lock (_syncRoot)
-            {
-                ReserveTransactionStart(_transaction, ref _transactionInitializing);
-            }
-
             var normalizedConnectionString = NormalizeConnectionString(connectionString);
 
             connection = CreateConnection(connectionString);

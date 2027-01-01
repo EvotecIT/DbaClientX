@@ -265,6 +265,17 @@ public class PostgreSqlTests
     }
 
     [Fact]
+    public void ExecuteNonQuery_WithDatabaseNameInOtherCase_DoesNotUseTheTransaction()
+    {
+        using var pg = new SeededTransactionPostgreSql();
+        pg.SeedActiveTransaction(DBAClientX.PostgreSql.BuildConnectionString("h", "Sales", "u", "p"));
+
+        var ex = Assert.Throws<DBAClientX.DbaQueryExecutionException>(() => pg.ExecuteNonQuery("h", "sales", "u", "p", "UPDATE t SET c = 1", useTransaction: true));
+
+        Assert.IsType<DBAClientX.DbaTransactionException>(ex.InnerException);
+    }
+
+    [Fact]
     public void ExecuteNonQuery_WithMismatchedTransactionConnection_Throws()
     {
         using var pg = new SeededTransactionPostgreSql();
