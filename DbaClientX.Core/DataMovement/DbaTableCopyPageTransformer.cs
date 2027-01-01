@@ -172,6 +172,7 @@ internal static class DbaTableCopyPageTransformer
         {
             var passthroughColumn = table.Columns.Add(destinationName, sourceColumn.DataType);
             passthroughColumn.AllowDBNull = sourceColumn.AllowDBNull;
+            KeepDateTimeMode(sourceColumn, passthroughColumn);
             return;
         }
 
@@ -186,6 +187,14 @@ internal static class DbaTableCopyPageTransformer
             _ => table.Columns.Add(destinationName, typeof(object))
         };
         destinationColumn.AllowDBNull = sourceColumn.AllowDBNull;
+        KeepDateTimeMode(sourceColumn, destinationColumn);
+    }
+
+    // A new DateTime column turns every stored value into an unspecified one, which loses UTC.
+    private static void KeepDateTimeMode(DataColumn source, DataColumn destination)
+    {
+        if (source.DataType == typeof(DateTime) && destination.DataType == typeof(DateTime))
+            destination.DateTimeMode = source.DateTimeMode;
     }
 
     private static object ConvertValue(object? value, DbaTableCopyColumnType conversion)
@@ -201,11 +210,19 @@ internal static class DbaTableCopyPageTransformer
             DbaTableCopyColumnType.Int32 => ParseText(value, typeof(int)) ?? Convert.ToInt32(value, CultureInfo.InvariantCulture),
             DbaTableCopyColumnType.Int64 => ParseText(value, typeof(long)) ?? Convert.ToInt64(value, CultureInfo.InvariantCulture),
             DbaTableCopyColumnType.Decimal => ParseText(value, typeof(decimal)) ?? Convert.ToDecimal(value, CultureInfo.InvariantCulture),
-            DbaTableCopyColumnType.String => value as string ??
-                (DbaInvariantText.TryFormat(value, out string text) ? text : Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty),
+            DbaTableCopyColumnType.String => ConvertToText(value),
             DbaTableCopyColumnType.DateTime => ParseText(value, typeof(DateTime)) ?? Convert.ToDateTime(value, CultureInfo.InvariantCulture),
             _ => value
         };
+    }
+
+    private static string ConvertToText(object value)
+    {
+        if (value is string text || DbaInvariantText.TryFormat(value, out text)) return text;
+        // ToString returns the type name for binary values and arrays, and that text would be written for every row.
+        if (value is Array)
+            throw new InvalidOperationException($"A value of type {value.GetType().Name} has no text form for a String conversion. Copy the column without the conversion, or convert it in the source query.");
+        return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
     // Text goes through the shared parser, which rejects thousands separators; other values convert directly.
@@ -213,7 +230,7 @@ internal static class DbaTableCopyPageTransformer
     {
         if (value is not string text) return null;
         if (DbaInvariantText.TryParse(text, target, out object parsed)) return parsed;
-        throw new FormatException($"A text value cannot be converted to {target.Name}; numbers must not contain thousands separators.");
+        throw new FormatException($"A text value cannot be converted to {target.Name}; numbers must not contain thousands separators or more digits than the type holds.");
     }
 
     private static bool ConvertToBoolean(object value)

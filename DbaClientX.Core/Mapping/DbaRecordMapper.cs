@@ -209,13 +209,20 @@ public static class DbaRecordMapper
                         dateTime.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(dateTime, DateTimeKind.Utc) : dateTime),
                     DateTimeOffset dateTimeOffset when target == typeof(DateTime) => dateTimeOffset.UtcDateTime,
                     string text when target == typeof(TimeSpan) => TimeSpan.Parse(text, CultureInfo.InvariantCulture),
+                    // ChangeType accepts thousands separators and would read "14,5" as 145.
+                    string text when target == typeof(decimal) => decimal.Parse(text, NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture),
+                    string text when target == typeof(double) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture),
+                    string text when target == typeof(float) => float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture),
                     _ => System.Convert.ChangeType(value, target, CultureInfo.InvariantCulture)!,
                 };
             }
             catch (Exception exception) when (exception is InvalidCastException or FormatException or OverflowException or ArgumentException)
             {
+                var hint = value is string && (target == typeof(decimal) || target == typeof(double) || target == typeof(float))
+                    ? " Number text must use a dot as the decimal separator and no thousands separators."
+                    : string.Empty;
                 throw new InvalidCastException(
-                    $"Cannot convert column '{column}' value of type '{value.GetType().Name}' to property '{property.Name}' of type '{property.PropertyType.Name}'.",
+                    $"Cannot convert column '{column}' value of type '{value.GetType().Name}' to property '{property.Name}' of type '{property.PropertyType.Name}'.{hint}",
                     exception);
             }
         }

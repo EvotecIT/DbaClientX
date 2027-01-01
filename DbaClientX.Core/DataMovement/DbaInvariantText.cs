@@ -75,7 +75,7 @@ internal static class DbaInvariantText
     private static bool TryParse(string text, Type target, CultureInfo culture, out object value)
     {
         bool parsed;
-        if (target == typeof(decimal)) { parsed = decimal.TryParse(text, DecimalStyle, culture, out decimal result); value = result; }
+        if (target == typeof(decimal)) { parsed = decimal.TryParse(text, DecimalStyle, culture, out decimal result) && KeepsEveryDigit(text, culture, result); value = result; }
         else if (target == typeof(double)) { parsed = double.TryParse(text, FloatStyle, culture, out double result); value = result; }
         else if (target == typeof(float)) { parsed = float.TryParse(text, FloatStyle, culture, out float result); value = result; }
         else if (target == typeof(long)) { parsed = long.TryParse(text, IntegerStyle, culture, out long result); value = result; }
@@ -89,6 +89,14 @@ internal static class DbaInvariantText
 
         if (!parsed) value = text;
         return parsed;
+    }
+
+    // decimal.TryParse rounds text with more than 28 significant digits instead of refusing it.
+    private static bool KeepsEveryDigit(string text, CultureInfo culture, decimal parsed)
+    {
+        if (text.Length <= 28) return true;
+        string exact = text.Trim().Replace(culture.NumberFormat.NumberDecimalSeparator, ".");
+        return new DbaArbitraryDecimal(exact) == new DbaArbitraryDecimal(parsed.ToString(CultureInfo.InvariantCulture));
     }
 
     // ISO text with Z or an offset keeps the written date and time, as CAST to datetime2 does. DateTime.TryParse

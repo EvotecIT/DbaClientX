@@ -223,6 +223,11 @@ public partial class QueryCompiler
     /// </remarks>
     private string FormatValue(object value)
     {
+        if (_dialect is SqlDialect.PostgreSql or SqlDialect.MySql)
+        {
+            value = TruncateToMicroseconds(value);
+        }
+
         return value switch
         {
             string text => FormatStringLiteral(text),
@@ -230,10 +235,12 @@ public partial class QueryCompiler
             null => "NULL",
             DBNull => "NULL",
             bool boolean => FormatBooleanLiteral(boolean),
-            DateTime dateTime => $"'{dateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}'",
+            DateTime dateTime => FormatDateTimeLiteral(dateTime),
+            DateTimeOffset dateTimeOffset when _dialect == SqlDialect.SQLite => $"'{dateTimeOffset.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture)}'",
             DateTimeOffset dateTimeOffset => $"'{dateTimeOffset.ToString("yyyy-MM-ddTHH:mm:ss.fffffffzzz", CultureInfo.InvariantCulture)}'",
 #if NET6_0_OR_GREATER
             DateOnly date => $"'{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}'",
+            TimeOnly time when _dialect == SqlDialect.SQLite && time.Ticks % TimeSpan.TicksPerSecond == 0 => $"'{time.ToString("HH:mm:ss", CultureInfo.InvariantCulture)}'",
             TimeOnly time => $"'{time.ToString("HH:mm:ss.fffffff", CultureInfo.InvariantCulture)}'",
 #endif
             decimal number => number.ToString(CultureInfo.InvariantCulture),
@@ -242,10 +249,48 @@ public partial class QueryCompiler
             Enum enumeration => Convert.ToString(Convert.ChangeType(enumeration, Enum.GetUnderlyingType(enumeration.GetType()), CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)!,
             sbyte or byte or short or ushort or int or uint or long or ulong => ((IFormattable)value).ToString(null, CultureInfo.InvariantCulture),
             Guid guid => $"'{guid.ToString("D", CultureInfo.InvariantCulture)}'",
+            TimeSpan time when _dialect == SqlDialect.SQLite => $"'{time.ToString("c", CultureInfo.InvariantCulture)}'",
             TimeSpan time => FormatTimeSpanLiteral(time),
             byte[] bytes => FormatBinaryLiteral(bytes),
             _ => throw new NotSupportedException(
                 $"A value of type '{value.GetType().FullName}' has no literal SQL form. Use CompileWithParameters.")
+        };
+    }
+
+    /// <summary>Formats a date and time with every digit the value has, in a form each column type of the dialect accepts.</summary>
+    /// <remarks>
+    /// SQLite compares dates as text, so the literal has to match the text its client stores for a parameter. The same
+    /// applies to the other temporal literals for SQLite.
+    /// </remarks>
+    private string FormatDateTimeLiteral(DateTime value)
+    {
+        var literal = $"'{value.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture)}'";
+        return _dialect switch
+        {
+            // Text converts to datetime only with up to three fractional digits; datetime2 converts to every date type.
+            SqlDialect.SqlServer when value.Ticks % TimeSpan.TicksPerMillisecond != 0 => $"CAST({literal} AS datetime2(7))",
+            // Session date formats usually reject a fraction; the typed literal does not depend on them.
+            SqlDialect.Oracle when value.Ticks % TimeSpan.TicksPerSecond != 0 => $"TIMESTAMP {literal}",
+            _ => literal
+        };
+    }
+
+    /// <summary>
+    /// Cuts temporal values to the microseconds PostgreSQL and MySQL store, as their clients do for parameters. The
+    /// servers would round the seventh digit of a literal instead, and miss a row written with a parameter.
+    /// </summary>
+    private static object TruncateToMicroseconds(object value)
+    {
+        const long ticksPerMicrosecond = TimeSpan.TicksPerMillisecond / 1000;
+        return value switch
+        {
+            DateTime dateTime => dateTime.AddTicks(-(dateTime.Ticks % ticksPerMicrosecond)),
+            DateTimeOffset dateTimeOffset => dateTimeOffset.AddTicks(-(dateTimeOffset.Ticks % ticksPerMicrosecond)),
+            TimeSpan time => new TimeSpan(time.Ticks - time.Ticks % ticksPerMicrosecond),
+#if NET6_0_OR_GREATER
+            TimeOnly time => new TimeOnly(time.Ticks - time.Ticks % ticksPerMicrosecond),
+#endif
+            _ => value
         };
     }
 
